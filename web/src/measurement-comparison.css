@@ -372,12 +372,6 @@
   max-height: calc(100dvh - 24px);
   padding: 0;
 }
-.measurement-comparison-modal .modal-heading {
-  justify-content: flex-end;
-}
-.measurement-comparison-modal .modal-heading h2 {
-  display: none;
-}
 .measurement-comparison-modal .modal-content {
   min-width: 0;
   padding: 16px;
@@ -386,4 +380,13 @@
   .measurement-comparison-toolbar button {
     font-size: var(--font-size-small);
   }
+}
+/* Beside the form, the chart sits under the fields instead of under the
+   table, so a long table does not leave empty space below the form. */
+.measurement-comparison-chart-slot {
+  min-width: 0;
+  margin-block-start: 8px;
+}
+.measurement-comparison-chart-slot:empty {
+  display: none;
 }

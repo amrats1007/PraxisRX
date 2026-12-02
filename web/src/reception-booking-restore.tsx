@@ -6,7 +6,6 @@ import {
   existingScopedRecord,
 } from "./visit-preparation-form";
 import { useApp } from "./ui";
-import { PatientName } from "./patient-name";
 import {
   registrationPolicyBlock,
   useRegistrationPolicy,
@@ -83,7 +82,10 @@ export function ReceptionBookingRestore({
               ? "هل تريد إرجاع الزيارة إلى «محجوز»؟ ستُضاف إلى آخر الدور في قائمة الحجز للتاريخ المحدد."
               : "Restore this visit to Booked? It will be added at the end of the booking list for its scheduled date.",
           confirmLabel: lang === "ar" ? "تأكيد الإرجاع" : "Confirm Restore",
-          subject: <PatientName>{row.patientName}</PatientName>,
+          subtitle:
+            lang === "ar"
+              ? "إعادة الزيارة إلى قائمة الحجز"
+              : "Return the visit to the booking list",
           disabled,
         }}
         recoveryReview={{ scope: row.id, read, onAdopt: onSaved }}

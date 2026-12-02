@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Table2 } from "lucide-react";
 import type { Row } from "./api";
 import Modal from "./modal";
@@ -63,6 +64,9 @@ export function MeasurementComparison({
     () => window.matchMedia("(min-width: 1200px)").matches,
   );
   const [, renderDraft] = useState(0);
+  // Beside the form, the chart sits under the fields so the panel holds only
+  // the table and the two columns stay close in height.
+  const [chartSlot, setChartSlot] = useState<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const open = permitted && openScope === scope;
@@ -95,6 +99,7 @@ export function MeasurementComparison({
       visit={visit}
       revision={revision}
       dirty={dirty}
+      chartTarget={wide ? chartSlot : null}
     />
   ) : null;
   return (
@@ -121,7 +126,15 @@ export function MeasurementComparison({
           </button>
         </div>
       )}
-      <div className="measurement-comparison-form">{children}</div>
+      <div className="measurement-comparison-form">
+        {children}
+        {open && wide && (
+          <div
+            ref={setChartSlot}
+            className="measurement-comparison-chart-slot"
+          />
+        )}
+      </div>
       {open &&
         (wide ? (
           <aside
@@ -136,6 +149,11 @@ export function MeasurementComparison({
             id={id}
             className="measurement-comparison-panel measurement-comparison-modal"
             title={title}
+            subtitle={
+              ar
+                ? "مقارنة القياسات عبر الزيارات"
+                : "Measurements compared across visits"
+            }
             closeLabel={ar ? "إغلاق المقارنة" : "Close Comparison"}
             onClose={close}
           >
@@ -152,11 +170,14 @@ export function MeasurementComparisonContent({
   revision,
   dirty,
   layout = "stacked",
+  chartTarget,
 }: {
   patientId: string;
   visit?: Row;
   revision: number;
   dirty: boolean;
+  /** Renders the chart here instead of under the table. */
+  chartTarget?: HTMLElement | null;
   /** "split" lists every visit in one table with the chart beside it. */
   layout?: "stacked" | "split";
 }) {
@@ -198,6 +219,69 @@ export function MeasurementComparisonContent({
   // Every visit is listed in one table at its full height; the chart only
   // marks the chosen row.
   const select = (id: string) => setHighlight(id);
+  const chartArea = (
+    <div className="measurement-comparison-chart-area">
+      <div className="measurement-comparison-chart-controls">
+        {numeric.length > 0 && (
+          <label>
+            {ar ? "القياس المعروض" : "Measurement to Display"}
+            <select
+              aria-label={ar ? "القياس المعروض" : "Measurement to Display"}
+              value={key}
+              onChange={(event) => {
+                setMeasurement(event.target.value);
+                setUnit(null);
+                setHighlight("");
+              }}
+            >
+              {numeric.map((field) => (
+                <option key={field.key} value={field.key}>
+                  {comparisonLabel(field, lang)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {units.length > 1 && (
+          <label>
+            {ar ? "وحدة القياس" : "Measurement Unit"}
+            <select
+              aria-label={ar ? "وحدة القياس" : "Measurement Unit"}
+              value={unit}
+              onChange={(event) => setUnit(event.target.value)}
+            >
+              {units.map((value) => (
+                <option key={value} value={value}>
+                  {value
+                    ? measurementUnitOptionLabel(value, lang)
+                    : ar
+                      ? "دون وحدة مسجلة"
+                      : "No Saved Unit"}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {numeric.length ? (
+        <ComparisonChart
+          series={series}
+          label={comparisonLabel(
+            columns.find((field) => field.key === key) || { key },
+            lang,
+          )}
+          unit={unit}
+          current={visit?.id}
+          highlight={highlight}
+          onSelect={select}
+        />
+      ) : (
+        <p data-empty-state="true">
+          {emptyDataText(ar, "clinicalComparisonNumericMeasurements")}
+        </p>
+      )}
+    </div>
+  );
   const initialLoading =
     (history.loading && !history.authorized) || fields.loading;
   if (initialLoading)
@@ -321,69 +405,7 @@ export function MeasurementComparisonContent({
                 </table>
               </div>
             </div>
-            <div className="measurement-comparison-chart-area">
-              <div className="measurement-comparison-chart-controls">
-                {numeric.length > 0 && (
-                  <label>
-                    {ar ? "القياس المعروض" : "Measurement to Display"}
-                    <select
-                      aria-label={
-                        ar ? "القياس المعروض" : "Measurement to Display"
-                      }
-                      value={key}
-                      onChange={(event) => {
-                        setMeasurement(event.target.value);
-                        setUnit(null);
-                        setHighlight("");
-                      }}
-                    >
-                      {numeric.map((field) => (
-                        <option key={field.key} value={field.key}>
-                          {comparisonLabel(field, lang)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {units.length > 1 && (
-                  <label>
-                    {ar ? "وحدة القياس" : "Measurement Unit"}
-                    <select
-                      aria-label={ar ? "وحدة القياس" : "Measurement Unit"}
-                      value={unit}
-                      onChange={(event) => setUnit(event.target.value)}
-                    >
-                      {units.map((value) => (
-                        <option key={value} value={value}>
-                          {value
-                            ? measurementUnitOptionLabel(value, lang)
-                            : ar
-                              ? "دون وحدة مسجلة"
-                              : "No Saved Unit"}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </div>
-              {numeric.length ? (
-                <ComparisonChart
-                  series={series}
-                  label={comparisonLabel(
-                    columns.find((field) => field.key === key) || { key },
-                    lang,
-                  )}
-                  unit={unit}
-                  current={visit?.id}
-                  highlight={highlight}
-                  onSelect={select}
-                />
-              ) : (
-                <p data-empty-state="true">
-                  {emptyDataText(ar, "clinicalComparisonNumericMeasurements")}
-                </p>
-              )}
-            </div>
+            {chartTarget ? createPortal(chartArea, chartTarget) : chartArea}
           </div>
         )
       )}

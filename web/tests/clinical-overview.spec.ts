@@ -3,14 +3,38 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 import {
-  vaccinationEntries,
-  vaccinationPreview,
-} from "../src/clinical-overview-model";
-import {
   startLayoutSampling,
   finishLayoutSampling,
   attachLayoutFrames,
 } from "./helpers/layout-sampling";
+
+// Patient p1 was born 2021-05-17 and the clinic day is 2026-10-17.
+const nextVaccineSchedule = [
+  {
+    id: "school",
+    nameAr: "تطعيم المدرسة",
+    nameEn: "School booster",
+    doseAr: "منشطة",
+    doseEn: "Booster",
+    targetAge: { years: 6, months: 0, days: 0 },
+    doseAmount: 0.5,
+    doseUnit: "ml",
+    enabled: true,
+  },
+  {
+    id: "teen",
+    nameAr: "تطعيم المراهقة",
+    nameEn: "Teen booster",
+    doseAr: "منشطة",
+    doseEn: "Booster",
+    targetAge: { years: 11, months: 0, days: 0 },
+    enabled: true,
+  },
+];
+const nextVaccineText = (ar: boolean) =>
+  ar
+    ? "تطعيم المدرسة · منشطة"
+    : "School booster · Booster";
 
 test.use({ serviceWorkers: "block" });
 
@@ -1493,10 +1517,9 @@ for (const lang of ["ar", "en"] as const)
       const meta = orderedResults
         .locator(".clinical-ordered-test-meta")
         .first();
+      // The test name stands on its own; only the other fields are labelled.
       await expect(meta.locator("dt")).toHaveText(
-        ar
-          ? ["الفحص:", "الفئة:", "ملاحظات:"]
-          : ["Test:", "Category:", "Notes:"],
+        ar ? ["الفئة:", "ملاحظات:"] : ["Category:", "Notes:"],
       );
       await expect(meta.locator("dd")).toHaveText([
         "CBC",
@@ -1633,6 +1656,50 @@ for (const lang of ["ar", "en"] as const)
       expect(f.writes).toEqual([]);
       expect(f.runtimeErrors).toEqual([]);
     });
+
+test("doctor investigations count the team's external results separately", async ({
+  page,
+}) => {
+  await fixture(page, { lang: "ar" });
+  const teamResults = ["CBC", "X-ray"].map((name, index) => ({
+    id: `team-result-${index}`,
+    patientId: "p1",
+    visitId: "v1",
+    name,
+    category: "laboratory",
+    status: "captured",
+    result: { text: "Recorded by the clinic" },
+    attachmentIds: [],
+  }));
+  await page.route("**/api/v1/staff/external-results**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const data = path.endsWith("/external-results")
+      ? teamResults
+      : teamResults.find(({ id }) => path.endsWith(`/${id}`));
+    return route.fulfill({ json: { data } });
+  });
+  await page.route("**/api/v1/staff/visits/v1/booking-test-results", (route) =>
+    route.fulfill({
+      json: { data: { testResults: [{ name: "Guardian report" }] } },
+    }),
+  );
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  // The overview badge counts the guardian's reported results with the team's.
+  await expect(
+    page.locator(".clinical-overview-tests .reception-pill").last(),
+  ).toHaveText("3 نتيجة فحص خارجي");
+  await page
+    .locator(".clinical-workflow-tabs")
+    .getByRole("button", { name: "الفحوصات", exact: true })
+    .click();
+  const panel = page.locator("#clinical-tab-panel");
+  await expect(
+    panel.locator(".team-recorded-results-heading .booking-test-results-count"),
+  ).toHaveText("2");
+  await expect(
+    panel.locator(".booking-test-results h3 .booking-test-results-count"),
+  ).toHaveText("1");
+});
 
 async function externalCaptureFixture(
   page: Page,
@@ -2629,7 +2696,8 @@ for (const lang of ["ar", "en"] as const)
           .click();
         const panel = page.locator(".measurement-comparison-panel");
         if (width === 390) {
-          await expect(panel.locator(".modal-heading h2")).toBeHidden();
+          await expect(panel.locator(".modal-heading h2")).toBeVisible();
+          await expect(panel.locator(".modal-subtitle")).toBeVisible();
           await expect(panel).toHaveAccessibleName(
             ar
               ? "مقارنة القياسات والعلامات الحيوية"
@@ -3065,9 +3133,7 @@ for (const lang of ["ar", "en"] as const)
       exact: true,
     });
     await expect(externalSection.locator(".visit-result-name > h4")).toHaveText(
-      ar
-        ? ["الفحص: external-here", "الفحص: external-document-here"]
-        : ["Test: external-here", "Test: external-document-here"],
+      ["external-here", "external-document-here"],
     );
     await expect(externalSection).not.toContainText("Record outside badge");
     await expect(externalSection).not.toContainText("superseded-here");
@@ -3203,6 +3269,7 @@ test("single recorded tests and vaccines have no all-history button", async ({
 }) => {
   const f = await fixture(page, {
     lang: "en",
+    vaccinationSchedule: nextVaccineSchedule,
     previousVisits: [
       {
         id: "old-visit",
@@ -3238,7 +3305,7 @@ test("single recorded tests and vaccines have no all-history button", async ({
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-  ).toHaveText("Only vaccine · — · — · 24/10/2026 · — · —");
+  ).toHaveText(nextVaccineText(false));
   await expect(
     page.locator(".clinical-overview-tests .reception-pill"),
   ).toHaveText(["0 Ordered Test Results", "0 External Test Results"]);
@@ -3251,10 +3318,10 @@ test("single recorded tests and vaccines have no all-history button", async ({
     ).toHaveCount(0);
 });
 
-test("latest recorded vaccine summary scans later pages before choosing a saved dose", async ({
+test("next vaccine summary scans later pages before skipping a recorded dose", async ({
   page,
 }) => {
-  await fixture(page, { lang: "en" });
+  await fixture(page, { lang: "en", vaccinationSchedule: nextVaccineSchedule });
   await page.route("**/api/v1/staff/records?**", (route) => {
     const q = new URL(route.request().url()).searchParams;
     if (!q.get("kind")?.includes("vaccination")) return route.fallback();
@@ -3269,8 +3336,9 @@ test("latest recorded vaccine summary scans later pages before choosing a saved 
             status: "saved",
             createdAt: later ? "2026-10-17T09:00:00Z" : "2026-10-16T09:00:00Z",
             body: {
-              vaccineName: later ? "Latest recorded vaccine" : "Older vaccine",
+              vaccineName: later ? "School booster" : "Older vaccine",
               administeredDate: later ? "2026-01-01" : "2026-10-16",
+              ...(later ? { scheduleDoseId: "school" } : {}),
             },
           },
         ],
@@ -3280,10 +3348,10 @@ test("latest recorded vaccine summary scans later pages before choosing a saved 
   await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
   await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-  ).toContainText("Latest recorded vaccine");
+  ).toContainText("Teen booster");
   await expect(
     page.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-  ).not.toContainText("Older vaccine");
+  ).not.toContainText("School booster");
 });
 
 for (const permission of ["results.read", "results.create"])
@@ -3346,13 +3414,14 @@ test("doctor tests tab keeps external and ordered results read only without muta
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1100, 1440])
-    test(`${lang} latest recorded vaccine and current visit result badges retain test access at ${width}px`, async ({
+    test(`${lang} next vaccine and current visit result badges retain test access at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 1000 });
       const ar = lang === "ar";
       const f = await fixture(page, {
         lang,
+        vaccinationSchedule: nextVaccineSchedule,
         previousVisits: [
           {
             id: "old-visit",
@@ -3420,15 +3489,9 @@ for (const lang of ["ar", "en"] as const)
           ? ["0 نتيجة فحص مطلوب", "0 نتيجة فحص خارجي"]
           : ["0 Ordered Test Results", "0 External Test Results"],
       );
-      await expect(vaccines.locator(".clinical-summary-preview")).toContainText(
-        "MMR",
+      await expect(vaccines.locator(".clinical-summary-preview")).toHaveText(
+        nextVaccineText(ar),
       );
-      await expect(
-        vaccines.locator(".clinical-summary-preview"),
-      ).not.toContainText("Influenza");
-      await expect(
-        vaccines.locator(".clinical-summary-preview"),
-      ).not.toContainText("Hepatitis A");
       for (const section of [vaccines])
         expect(
           await section
@@ -3451,19 +3514,16 @@ for (const lang of ["ar", "en"] as const)
       await expect(vaccineView).toBeVisible();
       await vaccineView.click();
       await expect(page.getByRole("dialog")).toHaveAccessibleName(
-        ar
-          ? "آخر تطعيم مسجل للمريض"
-          : "Latest Recorded Vaccination for This Patient",
+        ar ? "التطعيم القادم للمريض" : "Next Vaccination for This Patient",
       );
-      await expect(page.getByRole("dialog")).toContainText("MMR");
+      await expect(page.getByRole("dialog")).toContainText(
+        ar ? "تطعيم المدرسة" : "School booster",
+      );
       await expect(
         page
           .getByRole("dialog")
           .locator(".clinical-summary-vaccination-details > dl"),
       ).toHaveCount(1);
-      await expect(page.getByRole("dialog")).not.toContainText(
-        "Synthetic physician recommendation",
-      );
       await page.keyboard.press("Escape");
       await expect(
         tests.getByRole("button", { name: ar ? "الكل" : "All", exact: true }),
@@ -4962,9 +5022,10 @@ for (const lang of ["ar", "en"] as const)
     await expect(edit).toBeEnabled();
     await expect(print).toBeEnabled();
     await print.click();
-    await expect(
-      plan.frameLocator("iframe").locator("body"),
-    ).toHaveAttribute("data-printed", "true");
+    await expect(plan.frameLocator("iframe").locator("body")).toHaveAttribute(
+      "data-printed",
+      "true",
+    );
     await expect(
       plan.getByRole("link", {
         name: ar ? "فتح ملف الطباعة" : "Open Print Output",
@@ -5593,7 +5654,7 @@ for (const lang of ["ar", "en"] as const)
     });
     await expect(name).toBeFocused();
     await expect(add).toBeDisabled();
-    await expect(dialog.locator(".modal-title-icon")).toBeVisible();
+    await expect(dialog.locator(".modal-title-icon")).toHaveCount(0);
     const viewport = page.viewportSize()!;
     await page.setViewportSize({ width: 320, height: 360 });
     await expect(add).toBeInViewport({ ratio: 1 });
@@ -8160,7 +8221,7 @@ for (const lang of ["ar", "en"] as const)
         "white-space",
         "pre-wrap",
       );
-      await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+      await expect(dialog.locator(".modal-subtitle")).toBeVisible();
       await expect(dialog.locator("form, input, textarea, select")).toHaveCount(
         0,
       );
@@ -8278,7 +8339,7 @@ for (const lang of ["ar", "en"] as const)
         3,
       );
       expect(await dialogPresentation()).toEqual(reference);
-      await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+      await expect(dialog.locator(".modal-subtitle")).toBeVisible();
       await expect(
         dialog.getByRole("img", {
           name: ar ? "وضع قياس الطول: مستلقي" : "Height Posture: Recumbent",
@@ -8378,7 +8439,7 @@ for (const lang of ["ar", "en"] as const)
         .getByRole("button", { name: ar ? "عرض التفاصيل" : "View Details" })
         .click();
       const dialog = page.getByRole("dialog");
-      await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+      await expect(dialog.locator(".modal-subtitle")).toBeVisible();
       await expect(dialog).not.toContainText(
         ar ? "بيانات الزيارة السابقة" : "Previous visit data",
       );
@@ -8489,7 +8550,7 @@ for (const lang of ["ar", "en"] as const)
       .getByRole("button", { name: ar ? "عرض التفاصيل" : "View Details" })
       .click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+    await expect(dialog.locator(".modal-subtitle")).toBeVisible();
     await expect(dialog).not.toContainText(
       ar ? "بيانات الزيارة السابقة" : "Previous visit data",
     );
@@ -8977,8 +9038,7 @@ for (const width of [390, 1440])
         .getByRole("button", { name: "عرض التفاصيل", exact: true })
         .click();
       const dialog = page.getByRole("dialog");
-      await expect(dialog.locator(".modal-title-icon")).toBeVisible();
-      await expect(dialog.locator(".modal-title-icon svg")).toBeVisible();
+      await expect(dialog.locator(".modal-title-icon")).toHaveCount(0);
       if (tab === "الفحوصات") {
         await dialog.screenshot({
           path: testInfo.outputPath("historical-test-collapsed.png"),
@@ -8989,7 +9049,7 @@ for (const width of [390, 1440])
         await expect(dialog.getByText(detail, { exact: true })).toBeVisible();
       }
       await expect(dialog).toContainText(detail);
-      await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
+      await expect(dialog.locator(".modal-subtitle")).toBeVisible();
       await expect(dialog).not.toContainText("بيانات الزيارة السابقة");
       await expect(dialog.getByText("المرفقات", { exact: true })).toHaveCount(
         tab === "الفحوصات" ? 1 : 0,
@@ -10629,158 +10689,63 @@ for (const lang of ["ar", "en"] as const)
         const dialog = page.getByRole("dialog");
         const allergy = selector === ".clinical-allergies";
         await expect(dialog).toContainText(full);
-        const entries = dialog.locator(".clinical-history-detail-card");
+        const entries = dialog.locator("table tbody tr");
         await expect(entries).toHaveCount(8);
-        await expect(dialog.locator(".modal-title-icon")).toBeVisible();
+        await expect(dialog.locator(".modal-title-icon")).toHaveCount(0);
         await expect(dialog).toHaveAccessibleName(
           allergy
             ? ar
-              ? "الحساسية 8"
-              : "Allergies 8"
+              ? "الحساسية"
+              : "Allergies"
             : ar
-              ? "الأمراض المزمنة 8"
-              : "Chronic Conditions 8",
+              ? "الأمراض المزمنة"
+              : "Chronic Conditions",
         );
-        await expect(dialog.locator(".modal-subtitle")).toHaveCount(0);
-        await expect(
-          dialog.locator(".modal-heading .clinical-history-detail-count"),
-        ).toHaveText("8");
+        await expect(dialog.locator(".modal-subtitle")).toBeVisible();
+        await expect(dialog.locator(".modal-subtitle")).toHaveText(
+          ar ? "عدد العناصر المسجلة: 8" : "Recorded items: 8",
+        );
         await expect(
           dialog.locator(".clinical-history-detail-heading"),
         ).toHaveCount(0);
         await expect(
           dialog.locator("input,textarea,[contenteditable=true]"),
         ).toHaveCount(0);
-        await expect(entries.first().locator("dt")).toHaveCount(
-          allergy ? 3 : 4,
+        await expect(dialog.locator("table thead th")).toHaveText(
+          allergy
+            ? ar
+              ? ["المسبب", "التفاعل", "الشدة"]
+              : ["Allergen", "Reaction", "Severity"]
+            : ar
+              ? ["المرض", "الحالة", "التاريخ", "ملاحظات"]
+              : ["Condition", "Status", "Date", "Notes"],
         );
         if (allergy) {
-          await expect(entries.nth(1).locator("dt")).toHaveText(
-            ar
-              ? ["المسبب:", "الشدة:", "التفاعل:"]
-              : ["Allergen:", "Severity:", "Reaction:"],
-          );
-          await expect(entries.nth(1).locator("dd")).toHaveText([
+          await expect(entries.nth(1).locator("td")).toHaveText([
             "Allergen 2",
-            ar ? "شديدة" : "Severe",
             "Full reaction 2",
+            ar ? "شديدة" : "Severe",
           ]);
-          await expect(
-            entries.locator(".clinical-history-detail-number"),
-          ).toHaveText(
-            Array.from({ length: 8 }, (_, index) => String(index + 1)),
-          );
-          for (const entry of await entries.all()) {
-            const fields = await entry
-              .locator("dl > div")
-              .evaluateAll((nodes) =>
-                nodes.map((node) => {
-                  const { top, bottom } = node.getBoundingClientRect();
-                  return { top, bottom };
-                }),
-              );
-            expect(fields[1].top).toBeGreaterThanOrEqual(fields[0].bottom);
-            expect(fields[2].top).toBeGreaterThanOrEqual(fields[1].bottom);
-          }
           await expect(entries.last()).toContainText(
             "Custom recorded severity",
           );
-          expect(
-            await entries.first().locator("dd").last().textContent(),
-          ).toContain("\n");
-          await expect(entries.first().locator("dd").last()).toHaveCSS(
-            "white-space",
-            "normal",
-          );
         } else {
-          await expect(entries.nth(1).locator("dt")).toHaveText(
-            ar
-              ? ["المرض:", "الحالة:", "تاريخ البداية:", "ملاحظات:"]
-              : ["Condition:", "Status:", "Start Date:", "Notes:"],
-          );
-          await expect(entries.nth(1).locator("dd")).toHaveText([
+          await expect(entries.nth(1).locator("td")).toHaveText([
             "Condition 2",
             ar ? "نشط" : "Active",
-            "02/01/2020",
+            ar ? "2020/01/02" : "02/01/2020",
             "Full condition notes 2",
           ]);
-          await expect(
-            entries.locator(".clinical-history-detail-number"),
-          ).toHaveText(
-            Array.from({ length: 8 }, (_, index) => String(index + 1)),
-          );
-          for (const entry of await entries.all()) {
-            const positions = await entry.evaluate((entry) => ({
-              headingBottom: entry
-                .querySelector("header")!
-                .getBoundingClientRect().bottom,
-              detailsTop: entry
-                .querySelector(".clinical-history-condition-secondary")!
-                .getBoundingClientRect().top,
-              headingStart: entry
-                .querySelector("header dl")!
-                .getBoundingClientRect().x,
-              headingEnd: entry
-                .querySelector("header dl")!
-                .getBoundingClientRect().right,
-              detailsStart: entry
-                .querySelector(".clinical-history-condition-secondary")!
-                .getBoundingClientRect().x,
-              detailsEnd: entry
-                .querySelector(".clinical-history-condition-secondary")!
-                .getBoundingClientRect().right,
-              firstLine: Array.from(
-                entry.querySelectorAll("header dl > div"),
-                (field) => {
-                  const { top, bottom } = field.getBoundingClientRect();
-                  return { top, bottom };
-                },
-              ),
-              secondLine: Array.from(
-                entry.querySelectorAll(
-                  ".clinical-history-condition-secondary > div",
-                ),
-                (field) => field.getBoundingClientRect().top,
-              ),
-            }));
-            expect(positions.detailsTop).toBeGreaterThan(
-              positions.headingBottom,
-            );
-            expect(positions.firstLine[1].top).toBeGreaterThanOrEqual(
-              positions.firstLine[0].bottom,
-            );
-            expect(positions.firstLine[2].top).toBeGreaterThanOrEqual(
-              positions.firstLine[1].bottom,
-            );
-            expect(positions.firstLine).toHaveLength(3);
-            expect(positions.secondLine).toHaveLength(1);
-            expect(
-              Math.abs(
-                ar
-                  ? positions.detailsEnd - positions.headingEnd
-                  : positions.detailsStart - positions.headingStart,
-              ),
-            ).toBeLessThanOrEqual(1);
-          }
-          await expect(
-            entries.first().locator(".clinical-history-detail-date dd"),
-          ).toContainText("02/01/2020");
           expect(
             await entries
               .first()
-              .locator(".clinical-history-detail-notes dd")
+              .locator(".clinical-history-detail-notes")
               .textContent(),
           ).toBe("Full condition notes 1\nRecorded follow-up details.");
+          await expect(entries.nth(6).locator("td").nth(2)).toHaveText("—");
           await expect(
-            entries
-              .nth(6)
-              .locator(
-                ".clinical-history-detail-date dd, .clinical-history-detail-notes dd",
-              ),
-          ).toHaveText(["—", "—"]);
-          await expect(
-            entries.nth(6).locator(".clinical-history-detail-notes dd"),
-          ).toHaveCSS("direction", ar ? "rtl" : "ltr");
+            entries.nth(6).locator(".clinical-history-detail-notes"),
+          ).toHaveText("—");
           await expect(
             entries.last().locator(".clinical-history-condition-status"),
           ).toContainText(ar ? "منتهٍ" : "Resolved");
@@ -12125,30 +12090,6 @@ async function fixture(
       }),
       createdAt: "2026-08-12T09:00:00Z",
     },
-    {
-      id: "next-dose",
-      patientId: "p1",
-      kind: "vaccination_recommendation",
-      status: "saved",
-      body: JSON.stringify({
-        vaccineName: "Influenza",
-        targetDate: "2026-10-24",
-        instructions: "Synthetic physician recommendation",
-      }),
-      createdAt: "2026-10-10T09:00:00Z",
-    },
-    {
-      id: "old-dose",
-      patientId: "p1",
-      kind: "vaccination_recommendation",
-      status: "saved",
-      body: JSON.stringify({
-        vaccineName: "Hepatitis A",
-        targetDate: "2026-10-10",
-        instructions: "Synthetic previous recommendation",
-      }),
-      createdAt: "2026-10-01T09:00:00Z",
-    },
   ];
   const writes: { path: string; body: any }[] = [],
     reads: string[] = [];
@@ -12750,7 +12691,10 @@ for (const lang of ["ar", "en"] as const)
     page,
   }) => {
     await page.setViewportSize({ width: 1985, height: 1000 });
-    const f = await fixture(page, { lang });
+    const f = await fixture(page, {
+      lang,
+      vaccinationSchedule: nextVaccineSchedule,
+    });
     const rooms = page.locator(".clinical-room-list");
     await expect(rooms.locator("button[data-visit-id]")).toHaveCount(3);
     await rooms.locator('[data-visit-id="v1"]').click();
@@ -12784,11 +12728,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(overview).toContainText("108");
     await expect(
       overview.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-    ).not.toContainText("Influenza");
-    await expect(overview).toContainText("MMR");
-    await expect(
-      overview.locator(".clinical-overview-vaccines .clinical-summary-preview"),
-    ).toHaveText("MMR · — · — · — · — · —");
+    ).toHaveText(nextVaccineText(lang === "ar"));
     const box = await page.locator(".clinical-overview").boundingBox();
     expect(box?.height).toBeLessThanOrEqual(540);
     await page.locator(".clinical-overview").screenshot({
@@ -14726,79 +14666,6 @@ for (const width of [390, 1985])
       fullPage: true,
     });
   });
-
-test("vaccination preview respects saved revisions, completed orders, unknown dates and calendar-day boundaries", () => {
-  const recommendation = {
-    id: "plan",
-    kind: "vaccination_recommendation",
-    status: "saved",
-    body: { vaccineName: "MMR", targetDate: "2026-10-18" },
-  };
-  const records = [
-    recommendation,
-    {
-      id: "old",
-      kind: "vaccination_history",
-      status: "saved",
-      body: { vaccineName: "Old dose", administeredDate: "2026-01-02" },
-    },
-    {
-      id: "corrected",
-      sourceId: "old",
-      kind: "vaccination_history",
-      status: "saved",
-      body: { vaccineName: "Corrected dose", administeredDate: "2026-01-03" },
-    },
-    {
-      id: "replaced",
-      kind: "vaccination_recommendation",
-      status: "superseded",
-      body: { vaccineName: "Replaced", targetDate: "2026-10-17" },
-    },
-    {
-      id: "undated",
-      kind: "vaccination_history",
-      status: "saved",
-      signedAt: "2026-10-17T08:00:00Z",
-      body: { vaccineName: "Unknown date" },
-    },
-  ];
-  const entries = vaccinationEntries(records, "2026-10-17");
-  expect(entries.map((e) => e.record.id)).not.toContain("old");
-  expect(entries.map((e) => e.record.id)).not.toContain("replaced");
-  expect(entries.find((e) => e.record.id === "undated")?.date).toBe("");
-  expect(entries.find((e) => e.record.id === "plan")?.days).toBe(1);
-  expect(
-    vaccinationEntries(records, "2026-10-18").find(
-      (e) => e.record.id === "plan",
-    )?.days,
-  ).toBe(0);
-  const completed = [
-    ...records,
-    {
-      id: "given",
-      kind: "vaccination",
-      status: "saved",
-      productName: "MMR",
-      body: {
-        doctorOrderId: "plan",
-        productId: "product",
-        administeredAt: "2026-10-17T08:00:00Z",
-      },
-    },
-  ];
-  expect(
-    vaccinationEntries(completed, "2026-10-17").map((e) => e.record.id),
-  ).not.toContain("plan");
-  expect(
-    vaccinationPreview(completed, "2026-10-17").map((e) => e.record.id),
-  ).toEqual([]);
-  expect(
-    vaccinationEntries(completed, "2026-10-17").find(
-      (e) => e.record.id === "given",
-    )?.name,
-  ).toBe("MMR");
-});
 
 async function openSummaryOrder(page: Page, name: string) {
   await page

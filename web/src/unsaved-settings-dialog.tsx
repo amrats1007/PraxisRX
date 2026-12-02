@@ -22,6 +22,11 @@ export function UnsavedSettingsDialog() {
     <Modal
       className="unsaved-settings-dialog"
       title={ar ? "تعديلات غير محفوظة" : "Unsaved Changes"}
+      subtitle={
+        ar
+          ? "احفظ التعديلات أو تجاهلها قبل المغادرة"
+          : "Save or discard your changes before leaving"
+      }
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={() => finish(false)}
       footer={

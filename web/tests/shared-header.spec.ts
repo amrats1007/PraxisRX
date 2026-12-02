@@ -431,7 +431,7 @@ test("an existing guardian workspace closes when the server disables the portal"
 
 for (const lang of ["ar", "en"] as const)
   for (const role of ["doctor", "assistant", "admin"] as const)
-    test(`${lang} ${role} workspace footer keeps its attribution without policy links`, async ({
+    test(`${lang} ${role} footer limits policy removal to team workspaces`, async ({
       page,
     }) => {
       const { show } = await fixture(page, {
@@ -474,27 +474,13 @@ for (const lang of ["ar", "en"] as const)
             path: test.info().outputPath(`team-footer-${lang}-${width}.png`),
           });
       }
+      for (const surface of ["staff-login", "guardian", "public"] as const) {
+        await show(surface);
+        await expect(footer.locator(".footer-policy-links button")).toHaveCount(
+          3,
+        );
+      }
     });
-
-for (const lang of ["ar", "en"] as const)
-  test(`${lang} public footers omit policy links and the signed-in guardian footer keeps them`, async ({
-    page,
-  }) => {
-    const { show } = await fixture(page, { lang });
-    const footer = page.locator("footer.attribution");
-    for (const surface of [
-      "setup",
-      "public",
-      "staff-login",
-      "guardian-login",
-    ] as const) {
-      await show(surface);
-      await expect(footer.locator(".footer-copyright")).toBeVisible();
-      await expect(footer.locator(".footer-policy-links")).toHaveCount(0);
-    }
-    await show("guardian");
-    await expect(footer.locator(".footer-policy-links button")).toHaveCount(3);
-  });
 
 for (const lang of ["ar", "en"] as const) {
   for (const width of [390, 768, 1440]) {

@@ -5,7 +5,10 @@ import { fileDate } from "./patient-file-date";
 import { fieldPlaceholder } from "./field-placeholder";
 import { NumericDateInput } from "./numeric-date-input";
 import { RequiredMark } from "./required-mark";
-import { investigationCategories, investigationCategoryLabel } from "./investigation-categories";
+import {
+  investigationCategories,
+  investigationCategoryLabel,
+} from "./investigation-categories";
 import type { BookingTestResult } from "./reception-model";
 import Modal from "./modal";
 import { ResultAttachment } from "./result-attachment";
@@ -235,7 +238,10 @@ export function BookingTestResultsEditor({
                     update(entry.key, { category: e.target.value })
                   }
                 >
-                  {investigationCategories({ investigationCategories: categories }, entry.category).map((category) => (
+                  {investigationCategories(
+                    { investigationCategories: categories },
+                    entry.category,
+                  ).map((category) => (
                     <option key={category} value={category}>
                       {investigationCategoryLabel(category, ar)}
                     </option>
@@ -347,11 +353,6 @@ export function BookingTestResultsEditor({
                     ))}
                   </ul>
                 )}
-                {!!entry.files.length && (
-                  <small dir="auto">
-                    {entry.files.map((file) => file.name).join(", ")}
-                  </small>
-                )}
                 {(badFiles(entry.files) ||
                   entry.files.length + (entry.attachments?.length ?? 0) >
                     maxFilesPerResult) && (
@@ -416,7 +417,9 @@ function BookingTestResultMeta({
         </strong>
         {fields.map((field) => (
           <small key={field.label}>
-            <span className="booking-test-result-meta-label">{field.label}:</span>{" "}
+            <span className="booking-test-result-meta-label">
+              {field.label}:
+            </span>{" "}
             <bdi>{field.value}</bdi>
           </small>
         ))}
@@ -526,7 +529,11 @@ export function BookingTestResultsList({
                     </small>
                   )}
                 </span>
-                <button type="button" aria-haspopup="dialog" onClick={() => setShownResult(entry)}>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => setShownResult(entry)}
+                >
                   {ar ? "النتيجة" : "Result"}
                 </button>
               </li>
@@ -539,7 +546,11 @@ export function BookingTestResultsList({
                 <summary>
                   <BookingTestResultMeta name={entry.name} fields={fields} />
                 </summary>
-                <BookingTestResultDetails entry={entry} ar={ar} portal={portal} />
+                <BookingTestResultDetails
+                  entry={entry}
+                  ar={ar}
+                  portal={portal}
+                />
               </details>
             </li>
           );
@@ -548,6 +559,11 @@ export function BookingTestResultsList({
       {shownResult && (
         <Modal
           title={ar ? "نتيجة الفحص" : "Test Result"}
+          subtitle={
+            ar
+              ? "تفاصيل النتيجة والمرفقات المسجلة"
+              : "Recorded result details and attachments"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setShownResult(null)}
           className="booking-test-result-dialog"
@@ -556,7 +572,11 @@ export function BookingTestResultsList({
             name={shownResult.name}
             fields={bookingTestResultFields(shownResult, lang)}
           />
-          <BookingTestResultDetails entry={shownResult} ar={ar} portal={portal} />
+          <BookingTestResultDetails
+            entry={shownResult}
+            ar={ar}
+            portal={portal}
+          />
         </Modal>
       )}
     </>
@@ -589,13 +609,20 @@ export function BookingTestResultsList({
 }
 
 /** Heads the external results the clinic team captured itself. */
-export function TeamRecordedResultsHeading({ lang }: { lang: string }) {
+export function TeamRecordedResultsHeading({
+  lang,
+  count,
+}: {
+  lang: string;
+  count: number;
+}) {
   return (
     <h4 className="team-recorded-results-heading">
       <UsersRound size={15} aria-hidden="true" />
       {lang === "ar"
         ? "النتائج المسجلة بواسطة الفريق"
         : "Results Recorded by the Team"}
+      <span className="booking-test-results-count">{count}</span>
     </h4>
   );
 }

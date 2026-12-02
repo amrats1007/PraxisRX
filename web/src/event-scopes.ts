@@ -1,5 +1,7 @@
 export function resourceScope(path: string | null) {
   if (!path) return "";
+  if (/^\/staff\/messages\/[^/?]+\/avatar$/.test(path))
+    return "message-avatars";
   if (/^\/(?:staff|guardian)\/messages(?:[/?]|$)/.test(path)) return "messages";
   if (path.includes("/notification-settings")) return "notification-settings";
   if (path.includes("/holidays/availability")) return "holiday-availability";
@@ -14,7 +16,8 @@ export function resourceScope(path: string | null) {
     return "settings";
   if (/\/reception\/(?:visits|appointments)\/[^/]+\/refund/.test(path))
     return "finance";
-  if (path.includes("/clinical-master-data") || path.includes("/booking-rules")) return "settings";
+  if (path.includes("/clinical-master-data") || path.includes("/booking-rules"))
+    return "settings";
   if (path.includes("/growth-standards")) return "settings";
   if (path.includes("/registration-sources")) return "settings";
   if (path.includes("/payment-methods")) return "settings";
@@ -53,6 +56,8 @@ export function resourceScope(path: string | null) {
 }
 function baseEventScopes(action: string): string[] {
   if (action === "conversation.typing") return [];
+  if (action === "conversation.avatar.changed")
+    return ["messages", "message-avatars"];
   if (action.startsWith("conversation.")) return ["messages"];
   if (action.startsWith("system_role."))
     return ["settings", "identity", "attachments"];

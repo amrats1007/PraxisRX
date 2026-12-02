@@ -21,8 +21,7 @@ export function doctorBirthDate(patient: Row, lang: Lang) {
 }
 
 export function doctorAge(patient: Row, referenceDay: string, lang: Lang) {
-  const age = receptionAge(patient.dob, referenceDay, lang);
-  return patient.dob && patient.dobEstimated ? `≈ ${age}` : age;
+  return receptionAge(patient.dob, referenceDay, lang);
 }
 
 export function DoctorPatientMeta({

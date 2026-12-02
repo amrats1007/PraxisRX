@@ -178,8 +178,6 @@ function VitalsSettingsEditor({
   const fixedDetail = fixedMeasurements.find(
     (entry) => entry.field.key === fixedDetailKey,
   )?.field;
-  const FixedDetailIcon =
-    fixedMeasurementIcons[fixedDetail?.key || ""] || Ruler;
   const selected =
     section === "complaint"
       ? rows.find((entry) => entry.field.key === "chiefComplaint")
@@ -1394,7 +1392,11 @@ function VitalsSettingsEditor({
         <Modal
           className="vitals-system-dialog"
           title={name(fixedDetail)}
-          titleIcon={<FixedDetailIcon size={23} aria-hidden="true" />}
+          subtitle={
+            ar
+              ? "تفاصيل القياس الثابت في النظام"
+              : "Details of this built-in measurement"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setFixedDetailKey("")}
           footer={

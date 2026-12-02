@@ -55,7 +55,6 @@ type ClinicalMasters struct {
 	MedicalHistoryFields            []ExaminationField   `json:"medicalHistoryFields"`
 	VaccinationHistoryFields        []ExaminationField   `json:"vaccinationHistoryFields"`
 	VaccinationAdministrationFields []ExaminationField   `json:"vaccinationAdministrationFields"`
-	VaccinationRecommendationFields []ExaminationField   `json:"vaccinationRecommendationFields"`
 	VaccinationSchedule             *VaccinationSchedule `json:"vaccinationSchedule,omitempty"`
 	ClinicalTabs                    *ClinicalTabs        `json:"clinicalTabs,omitempty"`
 	// TreatmentPlans are ready-made plans a doctor may start a visit plan from.
@@ -121,5 +120,5 @@ func (m ClinicalMasters) Valid() bool {
 	if !validTreatmentPlans(m.TreatmentPlans) {
 		return false
 	}
-	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields) && ValidExaminationFields(m.VaccinationHistoryFields) && ValidExaminationFields(m.VaccinationAdministrationFields) && ValidExaminationFields(m.VaccinationRecommendationFields) && (m.VaccinationSchedule == nil || m.VaccinationSchedule.Valid()) && m.ClinicalTabs.Valid()
+	return ValidExaminationFields(m.ExaminationFields) && ValidMedicalHistoryFields(m.MedicalHistoryFields) && ValidExaminationFields(m.VaccinationHistoryFields) && ValidExaminationFields(m.VaccinationAdministrationFields) && (m.VaccinationSchedule == nil || m.VaccinationSchedule.Valid()) && m.ClinicalTabs.Valid()
 }

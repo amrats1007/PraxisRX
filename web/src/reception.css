@@ -1062,9 +1062,6 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
 #reception-registration-dialog {
   width: min(700px, calc(100vw - 24px));
 }
-#reception-registration-dialog .modal-heading {
-  padding: 15px 19px;
-}
 #reception-registration-dialog .modal-content {
   padding: 18px;
 }
@@ -1280,12 +1277,6 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
   padding-top: 14px;
   margin-top: 18px;
   border-top: 1px solid var(--border);
-}
-.modal-subtitle {
-  margin: 5px 0 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  font-weight: 400;
 }
 @media (max-width: 720px) {
   .reception-panel {

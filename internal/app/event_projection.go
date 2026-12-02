@@ -48,7 +48,7 @@ func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor,
 	}
 	if user.Portal == "guardian" {
 		switch event.Action {
-		case "record.create", "profile.create", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "external.capture":
+		case "record.create", "profile.create", "record.vaccination_history", "record.vaccination_encounter", "external.capture":
 			return a.initialGuardianClinicalEvent(ctx, user, actor, event)
 		}
 	}
@@ -176,11 +176,9 @@ func (a *App) initialGuardianClinicalEvent(ctx context.Context, user core.Actor,
 		id, _ := response["recordId"].(string)
 		ids = append(ids, id)
 	} else if event.Action == "record.vaccination_encounter" {
-		for _, key := range []string{"history", "next"} {
-			part, _ := response[key].(map[string]any)
-			id, _ := part["id"].(string)
-			ids = append(ids, id)
-		}
+		part, _ := response["history"].(map[string]any)
+		id, _ := part["id"].(string)
+		ids = append(ids, id)
 	} else {
 		id, _ := response["id"].(string)
 		ids = append(ids, id)

@@ -49,7 +49,9 @@ for (const lang of ["ar", "en"] as const) {
       summary.getByRole("heading", { name: child.name }),
     ).toBeVisible();
     await expect(summary.locator(".guardian-booking-tag")).toHaveText(
-      ar ? ["كشف", "2026/10/12"] : ["Consultation", "12/10/2026"],
+      ar
+        ? ["2026/10/12", "كشف", "عادية"]
+        : ["12/10/2026", "Consultation", "Normal"],
     );
     const back = page.getByRole("button", {
       name: ar ? "كل الزيارات" : "All Visits",
@@ -73,19 +75,32 @@ for (const lang of ["ar", "en"] as const) {
             .querySelector(".guardian-booking-tags")!
             .getBoundingClientRect()
             .toJSON(),
-          date: card
-            .querySelector(".guardian-visit-date")!
-            .getBoundingClientRect()
-            .toJSON(),
+          tags: [...card.querySelectorAll(".guardian-booking-tag")].map(
+            (tag) => ({
+              date: tag.classList.contains("guardian-visit-date"),
+              rect: tag.getBoundingClientRect().toJSON(),
+            }),
+          ),
         };
       });
-      const { name, badges, date, summaryCard, backButton } = layout;
+      const { name, badges, tags, summaryCard, backButton } = layout;
+      const date = tags[0].rect;
+      expect(tags[0].date).toBe(true);
+      const last = tags[tags.length - 1].rect;
       const centerDifference =
         name.y + name.height / 2 - badges.y - badges.height / 2;
       expect(Math.abs(centerDifference)).toBeLessThan(1);
       if (ar) expect(badges.right).toBeLessThan(name.left);
       else expect(name.right).toBeLessThan(badges.left);
-      expect(ar ? date.left : date.right).toBeCloseTo(
+      // Reading order: date, then visit type, then priority; the run ends
+      // at the card's far edge.
+      for (let i = 1; i < tags.length; i++) {
+        if (tags[i].rect.top !== tags[i - 1].rect.top) continue;
+        if (ar) expect(tags[i].rect.right).toBeLessThan(tags[i - 1].rect.left);
+        else expect(tags[i].rect.left).toBeGreaterThan(tags[i - 1].rect.right);
+      }
+      expect(date.width).toBeGreaterThan(0);
+      expect(ar ? last.left : last.right).toBeCloseTo(
         ar ? badges.left : badges.right,
         0,
       );
@@ -153,9 +168,6 @@ for (const lang of ["ar", "en"] as const) {
                 vaccineName: "Previously Received Vaccine",
                 administrationLocation: "outside",
               },
-            }),
-            record("recommendation", "vaccination_recommendation", {
-              vaccineName: "Recommended Vaccine",
             }),
             record("outside-legacy", "vaccination", {
               vaccineName: "Outside Legacy Vaccine",

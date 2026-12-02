@@ -20,12 +20,7 @@ export const clinicalHistoryKinds: Record<string, string[]> = {
   diagnosis: ["diagnosis"],
   treatmentPlan: ["treatment_plan"],
   prescription: ["prescription"],
-  vaccine: [
-    "vaccination",
-    "vaccination_administration",
-    "vaccination_history",
-    "vaccination_recommendation",
-  ],
+  vaccine: ["vaccination", "vaccination_administration", "vaccination_history"],
   followup: ["followup"],
   test: ["external_test_result", "test_result"],
 };
@@ -346,11 +341,9 @@ export function clinicalHistorySummaryFields(
         for (const finding of body.findings || [])
           add("finding", finding.finding ?? "—", finding.item);
     } else if (
-      [
-        "vaccination_administration",
-        "vaccination_history",
-        "vaccination_recommendation",
-      ].includes(record.kind) &&
+      ["vaccination_administration", "vaccination_history"].includes(
+        record.kind,
+      ) &&
       Array.isArray(body.fields)
     ) {
       for (const field of visibleExaminationFields(body.fields, body.answers))

@@ -82,6 +82,9 @@ func (s *Service) saveAccountAvatar(w http.ResponseWriter, r *http.Request) {
 		} else {
 			_, err = tx.ExecContext(r.Context(), "INSERT INTO account_photos(user_id,avatar) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET avatar=excluded.avatar", a.ID, avatar)
 		}
+		if err == nil && a.Portal == "guardian" {
+			_, err = tx.ExecContext(r.Context(), "INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,?,'conversation.avatar.changed','messages',?)", core.ID(), a.ID, core.Time(s.e.CommandTime(tx)))
+		}
 		return map[string]any{"avatar": avatar}, err
 	})
 	core.Handle(w, r, result, err)

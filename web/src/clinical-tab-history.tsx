@@ -2,19 +2,11 @@ import { emptyDataText } from "./i18n";
 import type { EmptyMessageContext } from "./empty-messages";
 import { useEffect, useState } from "react";
 import {
-  BarChart3,
   CalendarDays,
   ClipboardCheck,
-  ClipboardList,
   Eye,
-  FilePenLine,
   FileText,
-  FlaskConical,
   History,
-  Pill,
-  Ruler,
-  Stethoscope,
-  Syringe,
 } from "lucide-react";
 import { api, parse, type Row } from "./api";
 import Modal from "./modal";
@@ -62,18 +54,6 @@ import {
 } from "./clinical-history-timeline";
 
 type HistoryResource = ReturnType<typeof useResource<Row[]>>;
-const historyDetailIcons: Record<string, typeof History> = {
-  visitIntake: Ruler,
-  growth: BarChart3,
-  clinicalProfile: ClipboardList,
-  medicalExamination: Stethoscope,
-  diagnosis: ClipboardCheck,
-  treatmentPlan: FilePenLine,
-  prescription: Pill,
-  vaccine: Syringe,
-  followup: CalendarDays,
-  test: FlaskConical,
-};
 const historyEmptyContexts: Record<
   string,
   readonly [EmptyMessageContext, EmptyMessageContext]
@@ -494,7 +474,6 @@ export function ClinicalVisitDetails({
   const guardianResults = useGuardianBookingResults(
     tab === "test" && inline ? entry.visitId : undefined,
   );
-  const DetailIcon = historyDetailIcons[tab] || History;
   const detailRecordTitle = (kind: string) =>
     kind === "prescription"
       ? ar
@@ -797,7 +776,11 @@ export function ClinicalVisitDetails({
     <DetailsModal
       id={id}
       title={sectionTitle}
-      titleIcon={<DetailIcon size={22} aria-hidden="true" />}
+      subtitle={
+        ar
+          ? "تفاصيل السجل المحفوظ لهذه الزيارة"
+          : "Saved record details for this visit"
+      }
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
       className={`${summaryDialog ? "" : "clinical-history-dialog "}${contentClass}`}

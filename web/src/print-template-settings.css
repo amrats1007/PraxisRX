@@ -704,15 +704,6 @@
   padding: 0;
   border: 0;
 }
-.print-template-publish-dialog .modal-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.print-template-publish-dialog .modal-title-icon {
-  display: inline-flex;
-  color: var(--admin-accent, var(--teal));
-}
 .print-template-publish-dialog .print-template-publish-form > fieldset {
   grid-template-columns: minmax(0, 1fr);
 }

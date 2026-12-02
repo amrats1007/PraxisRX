@@ -188,3 +188,16 @@
     max-width: 145px;
   }
 }
+
+/* Vaccinations given on the same target date, listed one after another. */
+.file-medical-data-vaccine-records {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.file-medical-data-vaccine-records
+  > .vaccination-record-details
+  + .vaccination-record-details {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}

@@ -575,6 +575,15 @@ export function DiagnosisCatalogSettings({
                   ? "حذف التشخيص"
                   : "Remove Diagnosis"
           }
+          subtitle={
+            dialog.mode === "delete"
+              ? ar
+                ? "تأكيد إزالة التشخيص من القائمة"
+                : "Confirm removing the diagnosis from the list"
+              : ar
+                ? "اسم التشخيص وتصنيفه في القائمة"
+                : "Diagnosis name and its place in the list"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={closeDialog}
         >

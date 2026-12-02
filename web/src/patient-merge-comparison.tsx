@@ -37,8 +37,7 @@ export function MergeComparison({ preview }: { preview: Row }) {
     {
       key: "age",
       label: ar ? "السن" : "Age",
-      value: (p: Row) =>
-        (p.dobEstimated ? "≈ " : "") + receptionAge(p.dob, day(), lang),
+      value: (p: Row) => receptionAge(p.dob, day(), lang),
     },
     {
       key: "gender",

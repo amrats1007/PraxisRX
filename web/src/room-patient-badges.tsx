@@ -11,7 +11,11 @@ import {
 import type { Row } from "./api";
 import { displayLocale, type Lang } from "./i18n";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
-import { receptionAge, requestBookingDay } from "./reception-model";
+import {
+  receptionAge,
+  receptionLabel,
+  requestBookingDay,
+} from "./reception-model";
 import { ReceptionPill } from "./reception-record";
 
 export function roomPatientDetailBadges(visit: Row, lang: Lang) {
@@ -44,7 +48,6 @@ export function roomPatientDetailBadges(visit: Row, lang: Lang) {
       Icon={UserRound}
       title={ar ? "السن" : "Age"}
     >
-      {estimated ? "≈ " : ""}
       {validDOB
         ? receptionAge(
             dob,
@@ -145,7 +148,7 @@ export function RoomPatientBadges({
     <>
       {visit.priority === "urgent" && (
         <ReceptionPill Icon={AlertTriangle} tone="danger">
-          {ar ? "عاجل" : "Urgent"}
+          {receptionLabel("urgent", lang)}
         </ReceptionPill>
       )}
       <ReceptionPill Icon={Folder} title={ar ? "الملف" : "Record"}>

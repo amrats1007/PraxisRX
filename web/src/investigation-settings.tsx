@@ -289,13 +289,7 @@ export function InvestigationSettings({
     }
   }
   async function remove() {
-    if (
-      !deleteTarget ||
-      !canDelete ||
-      blocked ||
-      draft ||
-      submitting.current
-    )
+    if (!deleteTarget || !canDelete || blocked || draft || submitting.current)
       return;
     await persist(
       catalogWithoutInvestigation(snapshot.value, deleteTarget.id),
@@ -728,11 +722,15 @@ export function InvestigationSettings({
           </AdministrationRecordPrompt>
         )}
       </AdministrationEditorLayout>
-      <div className="investigation-setting-controls">
-      </div>
+      <div className="investigation-setting-controls"></div>
       {categoryOpen && (
         <Modal
           title={ar ? "إضافة فئة" : "Add Category"}
+          subtitle={
+            ar
+              ? "أدخل اسم فئة الفحوصات الجديدة"
+              : "Enter the new test category name"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => {
             if (!busy) setCategoryOpen(false);
@@ -790,6 +788,11 @@ export function InvestigationSettings({
       {deleteTarget && (
         <Modal
           title={ar ? "حذف الفحص" : "Delete Investigation"}
+          subtitle={
+            ar
+              ? "تأكيد حذف الفحص من قائمة الفحوصات"
+              : "Confirm removing the test from the list"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => {
             if (!busy) setDeleteTarget(null);

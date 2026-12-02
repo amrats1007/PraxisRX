@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarCheck,
   CalendarDays,
+  CircleCheck,
   ClipboardList,
   ExternalLink,
   FilePenLine,
@@ -11,6 +12,7 @@ import {
   Pill,
   Stethoscope,
   Syringe,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 import { children, parse, type Row } from "./api";
@@ -536,7 +538,7 @@ function VisitClinicalRecords({ records }: { records: Row[] }) {
 }
 
 function VisitSummary({ visit, clinic }: { visit: Row; clinic: Row }) {
-  const { lang } = useApp(),
+  const { lang, t } = useApp(),
     ar = lang === "ar";
   const visitDate = visitDateValue(visit);
   const visitType = visitTypeName(visit, clinic, ar);
@@ -551,18 +553,31 @@ function VisitSummary({ visit, clinic }: { visit: Row; clinic: Row }) {
           <PatientName>{visit.patientName}</PatientName>
         </h2>
         <div className="guardian-booking-tags">
-          {visitType && (
-            <span className="guardian-booking-tag">
-              <Stethoscope size={14} aria-hidden="true" />
-              <bdi>{visitType}</bdi>
-            </span>
-          )}
           <span className="guardian-booking-tag guardian-visit-date">
             <CalendarDays size={14} aria-hidden="true" />
             <time dateTime={visitDate || undefined} dir="ltr">
               {fileDate(visitDate, lang)}
             </time>
           </span>
+          {visitType && (
+            <span className="guardian-booking-tag">
+              <Stethoscope size={14} aria-hidden="true" />
+              <bdi>{visitType}</bdi>
+            </span>
+          )}
+          {(visit.priority === "normal" || visit.priority === "urgent") && (
+            <span
+              className="guardian-booking-tag guardian-visit-priority"
+              data-tone={visit.priority}
+            >
+              {visit.priority === "urgent" ? (
+                <TriangleAlert size={14} aria-hidden="true" />
+              ) : (
+                <CircleCheck size={14} aria-hidden="true" />
+              )}
+              {t(visit.priority)}
+            </span>
+          )}
         </div>
       </header>
     </section>

@@ -201,7 +201,11 @@ function GuardianBookingCancellation({
             ? "إلغاء الموعد"
             : "Cancel Appointment"
       }
-      titleIcon={<TriangleAlert size={20} aria-hidden="true" />}
+      subtitle={
+        ar
+          ? "تأكيد الإلغاء لا يمكن التراجع عنه"
+          : "Cancellation cannot be undone"
+      }
       onClose={onClose}
       closeLabel={t("close")}
       footer={
@@ -1234,7 +1238,10 @@ export function GuardianBookingRequests({
                                 </p>
                               )}
                               <BookingTestResultsList
-                                results={row.testResults as BookingTestResult[] | undefined}
+                                results={
+                                  row.testResults as
+                                    BookingTestResult[] | undefined
+                                }
                                 lang={lang}
                                 portal="guardian"
                                 className="guardian-booking-test-results"

@@ -759,8 +759,11 @@ function PublishTemplateDialog({
     <Modal
       className="print-template-publish-dialog"
       title={ar ? "اعتماد القالب للطبيب" : "Publish Template for the Doctor"}
-      titleIcon={<ClipboardCheck size={20} aria-hidden="true" />}
-      subtitle={<bdi>{template.name}</bdi>}
+      subtitle={
+        ar
+          ? "إتاحة القالب للطبيب عند الطباعة"
+          : "Make the template available to the doctor for printing"
+      }
       closeLabel={t("close")}
       onClose={onClose}
       footer={

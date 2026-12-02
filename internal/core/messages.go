@@ -204,6 +204,7 @@ func init() {
 		{[]string{"future_history_date"}, "تاريخ التطعيم السابق لا يمكن أن يكون بعد اليوم", "A past vaccination date cannot be later than today"},
 		{[]string{"history_source_required"}, "حدد مصدر معلومة التطعيم السابق: ولي الأمر أو وثيقة أو عيادة أخرى", "Select the source of the past vaccination: guardian report, document or another clinic"},
 		{[]string{"clinical_approval_retired"}, "خطوة الاعتماد أو التوقيع لم تعد مستخدمة؛ السجلات السريرية المحفوظة نافذة مباشرة", "Signing and approval steps are no longer used; saved clinical records take effect directly"},
+		{[]string{"vaccination_recommendation_retired"}, "توصيات التطعيم القادم لم تعد مستخدمة؛ التطعيم القادم يُحسب من جدول التطعيمات", "Next vaccination recommendations are no longer used; the next vaccination comes from the vaccination schedule"},
 		{[]string{"clinical_visibility_retired"}, "تقييد ظهور السجلات السريرية لم يعد متاحاً", "Restricting clinical record visibility is no longer available"},
 		// Documents, printing, exports and reports.
 		{[]string{"document_work_busy"}, "يجري تجهيز مستندات أخرى؛ انتظر لحظات ثم أعد المحاولة", "Other documents are being prepared; wait a moment and try again"},

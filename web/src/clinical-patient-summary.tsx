@@ -1,5 +1,6 @@
 import { emptyDataText } from "./i18n";
 import {
+  CalendarClock,
   ClipboardList,
   FilePenLine,
   FileText,
@@ -7,7 +8,6 @@ import {
   HeartPulse,
   Ruler,
   ShieldAlert,
-  Syringe,
 } from "lucide-react";
 import { list, type Row } from "./api";
 import { ReceptionPill } from "./reception-record";
@@ -49,12 +49,7 @@ export function EmptyClinicalPatientSummary() {
           {title}
         </strong>
       )}
-      <ClinicalSummaryValue
-        title={title}
-        hasData={false}
-        text=""
-        detailsDialog={{ titleIcon: <Icon size={22} aria-hidden="true" /> }}
-      />
+      <ClinicalSummaryValue title={title} hasData={false} text="" />
     </section>
   );
   return (
@@ -115,7 +110,12 @@ export function EmptyClinicalPatientSummary() {
           FlaskConical,
           true,
         )}
-        {card("clinical-overview-vaccines", t("vaccine"), Syringe, true)}
+        {card(
+          "clinical-overview-vaccines",
+          ar ? "التطعيم القادم" : "Next Vaccination",
+          CalendarClock,
+          true,
+        )}
       </div>
     </section>
   );
@@ -179,7 +179,9 @@ export function ClinicalPatientSummary({
           title={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
           hasData={!!doctorNote.trim()}
           detailsDialog={{
-            titleIcon: <FileText size={22} aria-hidden="true" />,
+            subtitle: ar
+              ? "ملاحظة الاستقبال المسجلة لهذه الزيارة"
+              : "Reception note recorded for this visit",
           }}
           text={
             doctorNote.trim()
@@ -217,7 +219,9 @@ export function ClinicalPatientSummary({
               intakeRead && !!String(currentVisit?.chiefComplaint ?? "").trim()
             }
             detailsDialog={{
-              titleIcon: <FileText size={22} aria-hidden="true" />,
+              subtitle: ar
+                ? "الشكوى كما سُجلت عند الاستقبال"
+                : "Complaint as recorded at intake",
             }}
             text={
               !intakeRead
@@ -240,7 +244,9 @@ export function ClinicalPatientSummary({
               ar ? "القياسات والعلامات الحيوية" : "Measurements and Vital Signs"
             }
             detailsDialog={{
-              titleIcon: <Ruler size={22} aria-hidden="true" />,
+              subtitle: ar
+                ? "القياسات المسجلة لهذه الزيارة"
+                : "Measurements recorded for this visit",
             }}
             text={
               observations.length

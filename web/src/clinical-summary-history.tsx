@@ -32,14 +32,12 @@ export function useSummaryHistoryScan(
 
 export function ClinicalSummaryHistory({
   label,
-  titleIcon,
   entries,
   resource,
   dateOf,
   renderEntry,
 }: {
   label: string;
-  titleIcon: ReactNode;
   entries: Row[];
   resource: SummaryHistoryResource;
   dateOf: (entry: Row) => string;
@@ -83,7 +81,9 @@ export function ClinicalSummaryHistory({
         <ClinicalDetailsModal
           id={id}
           title={label}
-          titleIcon={titleIcon}
+          subtitle={
+            ar ? "السجلات السابقة من الأحدث" : "Earlier records, newest first"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           className="clinical-summary-history-dialog"
           onClose={() => setOpened(false)}

@@ -80,8 +80,6 @@ func vaccinationRetirementRevisionFixture(t *testing.T, kind string) (*harness, 
 	switch kind {
 	case "vaccination_history":
 		id = h.create("vaccination-history", `{"patientId":"p","vaccineName":"Reported","administeredDate":"2024-10-06","doseStatus":"known","doseAmount":0.5,"doseUnit":"ml","source":"document","evidenceNote":"Reviewed card","lotNumber":"OLD"}`, "history")
-	case "vaccination_recommendation":
-		id = h.create("vaccination-recommendations", `{"patientId":"p","vaccineName":"Next","doseAmount":0.5,"doseUnit":"ml","targetDate":"2026-10-07","instructions":"Clinical plan","lotNumber":"OLD"}`, "recommendation")
 	case "vaccination_administration":
 		out := h.expect("staff", "vaccination-encounters", `{"patientId":"p","visitId":"v","mode":"administration","history":{"body":{"answers":{"vaccineName":"Given","administeredDate":"2026-10-06","doseAmount":0.5,"doseUnit":"ml","lotNumber":"OLD"}}}}`, "administration", 200)
 		id = out["data"].(map[string]any)["history"].(map[string]any)["id"].(string)
@@ -98,7 +96,7 @@ func vaccinationRetirementRevisionFixture(t *testing.T, kind string) (*harness, 
 }
 
 func TestVaccinationDocumentationRevisionsRejectInventedInventoryReferences(t *testing.T) {
-	for _, kind := range []string{"vaccination_history", "vaccination_recommendation", "vaccination_administration"} {
+	for _, kind := range []string{"vaccination_history", "vaccination_administration"} {
 		t.Run(kind, func(t *testing.T) {
 			h, id, body := vaccinationRetirementRevisionFixture(t, kind)
 			for _, field := range []string{"productId", "quantity", "containerId", "lotId", "stockDiscrepancyId"} {
@@ -111,7 +109,7 @@ func TestVaccinationDocumentationRevisionsRejectInventedInventoryReferences(t *t
 }
 
 func TestVaccinationDocumentationRevisionsPreserveArchivedInventoryReferences(t *testing.T) {
-	for _, kind := range []string{"vaccination_history", "vaccination_recommendation", "vaccination_administration"} {
+	for _, kind := range []string{"vaccination_history", "vaccination_administration"} {
 		t.Run(kind, func(t *testing.T) {
 			h, id, body := vaccinationRetirementRevisionFixture(t, kind)
 			archived := map[string]any{"productId": "archived-product", "quantity": float64(1), "containerId": "archived-container", "lotId": "archived-lot", "stockDiscrepancyId": "archived-discrepancy"}

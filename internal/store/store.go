@@ -163,6 +163,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyChildRequestRetirement(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyVaccinationRecommendationRetirement(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyPolicyTitleRename(ctx, tx); err != nil {
 		return fail(err)
 	}

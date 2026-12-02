@@ -4,16 +4,6 @@
   max-height: calc(100dvh - 48px);
   margin-block: 24px auto;
 }
-.app-modal[id^="reception-"] .modal-heading,
-.app-modal:has(.reception-visit-refunds) .modal-heading {
-  padding: 15px 19px;
-  gap: 12px;
-}
-.app-modal[id^="reception-"] .modal-subtitle {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
 .app-modal[id^="reception-"] .modal-content,
 .app-modal:has(.reception-visit-refunds) .modal-content {
   padding: 18px;
@@ -243,7 +233,7 @@
 .registration-price select {
   max-width: 235px;
 }
-.app-modal[id^="reception-"] details,
+.app-modal[id^="reception-"] details:not(:where(.booking-test-results *)),
 .reception-visit-refunds details {
   border: 0;
   border-top: 1px solid var(--border);
@@ -252,13 +242,15 @@
   margin: 0;
   min-width: 0;
 }
-.app-modal[id^="reception-"] summary,
+.app-modal[id^="reception-"] summary:not(:where(.booking-test-results *)),
 .reception-visit-refunds summary {
   cursor: pointer;
   font-size: var(--font-size-small);
   font-weight: 600;
 }
-.app-modal[id^="reception-"] details[open] > :not(summary) {
+.app-modal[id^="reception-"]
+  details[open]:not(:where(.booking-test-results *))
+  > :not(summary) {
   margin-top: 12px;
 }
 .app-modal[id^="reception-"]

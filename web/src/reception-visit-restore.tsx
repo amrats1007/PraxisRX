@@ -3,7 +3,6 @@ import { api, type Row } from "./api";
 import type { ReceptionRow } from "./reception-model";
 import { PreparationForm } from "./visit-preparation-form";
 import { useApp } from "./ui";
-import { PatientName } from "./patient-name";
 import {
   registrationPolicyBlock,
   useRegistrationPolicy,
@@ -75,7 +74,10 @@ export function ReceptionVisitRestore({
               ? "هل تريد إرجاع الزيارة إلى «منتظر»؟ ستُضاف إلى آخر الدور في قائمة الانتظار."
               : "Restore this visit to Waiting? It will be added at the end of the waiting list.",
           confirmLabel: lang === "ar" ? "تأكيد الإرجاع" : "Confirm Restore",
-          subject: <PatientName>{row.patientName}</PatientName>,
+          subtitle:
+            lang === "ar"
+              ? "إعادة الزيارة إلى قائمة الانتظار"
+              : "Return the visit to the waiting list",
           disabled,
         }}
         recoveryReview={{ scope: row.visitId, read, onAdopt: onSaved }}

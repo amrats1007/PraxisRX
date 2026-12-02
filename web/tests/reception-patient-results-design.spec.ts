@@ -194,9 +194,10 @@ for (const lang of ["ar", "en"] as const) {
       ar ? /^تاريخ الميلاد:/ : /^Date of Birth:/,
     );
     await expect(first.locator('[data-field="dob"]')).toContainText(
-      "01/05/2023",
+      ar ? "2023/05/01" : "01/05/2023",
     );
     await expect(first.locator('[data-field="dob"]')).toContainText("≈");
+    await expect(first.locator('[data-field="age"]')).not.toContainText("≈");
     for (const index of [1, 3])
       await expect(
         results.getByRole("option").nth(index).locator('[data-field="dob"]'),

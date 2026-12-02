@@ -161,13 +161,7 @@ function GuardianClinicHours({ clinic, lang }: { clinic: Row; lang: Lang }) {
 }
 
 /** The services the clinic offers. */
-function GuardianClinicServices({
-  clinic,
-  lang,
-}: {
-  clinic: Row;
-  lang: Lang;
-}) {
+function GuardianClinicServices({ clinic, lang }: { clinic: Row; lang: Lang }) {
   const arabic = lang === "ar";
   const name = (row: Row) => field(row, arabic ? "nameAr" : "nameEn");
   const services = list(clinic.services).filter(
@@ -429,7 +423,7 @@ export function GuardianHome({ clinic }: { clinic: Row }) {
                               key={child.id}
                             >
                               <div className="guardian-child-identity">
-                                <PatientNameIcon className="guardian-child-avatar" />
+                                <PatientNameIcon />
                                 <div>
                                   <h3>{child.name}</h3>
                                   {fileNumber !== "—" && (

@@ -70,7 +70,7 @@ func operationalRequest(r *http.Request) bool {
 		return false // Account administration, not patient bindings.
 	}
 	switch first {
-	case "patients", "guardians", "bindings", "appointments", "booking-requests", "patient-visit-history", "visits", "reception", "records", "clinical-profiles", "test-orders", "external-results", "vaccination-encounters", "vaccination-history", "vaccination-recommendations", "attachments", "print-artifacts", "financial-summary", "payments", "charges", "refunds", "register", "dashboard", "messages":
+	case "patients", "guardians", "bindings", "appointments", "booking-requests", "patient-visit-history", "visits", "reception", "records", "clinical-profiles", "test-orders", "external-results", "vaccination-encounters", "vaccination-history", "attachments", "print-artifacts", "financial-summary", "payments", "charges", "refunds", "register", "dashboard", "messages":
 		return true
 	case "print-templates":
 		return strings.HasSuffix(path, "/preview")

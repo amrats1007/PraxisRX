@@ -541,11 +541,6 @@
 .admin-modal {
   border-radius: var(--radius-card);
 }
-
-.admin-modal > .modal-heading {
-  padding: var(--space-4) var(--admin-padding);
-}
-
 .admin-modal > .modal-content {
   padding: var(--admin-padding);
 }

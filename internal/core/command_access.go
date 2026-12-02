@@ -95,7 +95,7 @@ func applicationPermissionLevel(id, p string) int {
 
 func defaultCommandApplicationLevel(action, id string) int {
 	switch action {
-	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "diagnosis.catalog.add", "record.vaccination_history", "record.vaccination_recommendation", "test.create", "external.capture", "attachment.upload", "external.attachment", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload", "conversation.message":
+	case "patient.create", "binding.verify", "appointment.book", "booking_request.create", "user.create", "access_role.create", "record.create", "diagnosis.catalog.add", "record.vaccination_history", "test.create", "external.capture", "attachment.upload", "external.attachment", "payment.cash", "payment.advance", "register.open", "refund.request", "refund.visit.request", "record.print", "backup.snapshot", "backup.r2.upload", "print_paper.upload", "conversation.message":
 		return 2
 	case "visit.arrive":
 		if id == "visits" || id == "intake" {
@@ -119,7 +119,7 @@ func settingsApplicationValue(key, id string, value any) any {
 	case "schedule":
 		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "workday": "hours", "holidayCalendar": "hours", "visitTypes": "visit-types", "dailyLimits": "daily-capacity", "portalLimits": "portal-capacity"}
 	case "clinicalMasterData":
-		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "clinicalTabs": "clinical-tabs", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations", "treatmentPlans": "treatment-plans"}
+		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "clinicalTabs": "clinical-tabs", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationSchedule": "vaccinations", "treatmentPlans": "treatment-plans"}
 	default:
 		return value
 	}

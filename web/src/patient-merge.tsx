@@ -718,6 +718,9 @@ export function PatientMerge() {
         <Modal
           className="merge-success-dialog"
           title={ar ? "تم تأكيد الدمج" : "Merge Confirmed"}
+          subtitle={
+            ar ? "نتيجة دمج ملفي المريض" : "Result of merging the patient files"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setMerged(null)}
           footer={

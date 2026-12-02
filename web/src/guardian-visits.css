@@ -119,6 +119,9 @@
   flex: 0 0 auto;
   color: var(--teal);
 }
+.guardian-visit-summary .guardian-visit-priority[data-tone="urgent"] > svg {
+  color: currentColor;
+}
 .guardian-visit-summary h2 {
   min-inline-size: 0;
   max-inline-size: 45%;

@@ -89,7 +89,10 @@
   align-items: center;
   gap: 4px 6px;
   margin: 0;
-  font-size: var(--text-sm, 0.875rem);
+}
+.booking-test-results > h3,
+.team-recorded-results-heading {
+  font-size: var(--font-size-label);
   font-weight: 600;
 }
 .booking-test-results > h3 > svg {
@@ -112,6 +115,12 @@
   padding: 8px 12px;
   font-size: inherit;
   font-weight: inherit;
+}
+:is(.booking-test-result-dialog, .visit-results-guardian)
+  .booking-test-result-item
+  > details
+  > summary {
+  padding-block: 13px;
 }
 .booking-test-result-item > details > summary::after {
   content: "";
@@ -204,19 +213,10 @@
 .booking-test-result-meta-label {
   font-weight: 600;
 }
-.booking-test-result-dialog .booking-test-result-meta {
+.booking-test-result-dialog .modal-content > .booking-test-result-meta {
   margin-block-end: 10px;
 }
 /* The window title keeps the guardian attribution quiet, as the list header did. */
-.booking-test-result-dialog .modal-heading h2 > small {
-  color: var(--muted);
-  font-size: var(--text-sm, 0.875rem);
-  font-weight: 400;
-}
-.booking-test-result-dialog .modal-title-icon {
-  margin-inline-end: 6px;
-  color: var(--teal);
-}
 .booking-test-results .booking-test-result-summary {
   display: flex;
   align-items: center;
@@ -363,11 +363,10 @@
 }
 .team-recorded-results-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin: 4px 0 0;
-  font-size: var(--text-sm, 0.875rem);
-  font-weight: 600;
 }
 .team-recorded-results-heading > svg {
   flex: none;

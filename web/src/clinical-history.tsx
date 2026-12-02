@@ -1,6 +1,7 @@
 import { fieldPlaceholder } from "./field-placeholder";
 import { emptyDataText } from "./i18n";
 import { emptyValueProps } from "./empty-value";
+import { numericDate } from "./clinic-date";
 import { hasOperation, resourceAccess } from "./permissions";
 import { useEffect, useRef, useState } from "react";
 import { ConfiguredVaccination } from "./vaccination-documentation";
@@ -244,7 +245,11 @@ export function ProfileSummary({
         columns={[
           { key: "name", title: lang === "ar" ? "المسبب" : "Allergen" },
           { key: "reaction", title: lang === "ar" ? "التفاعل" : "Reaction" },
-          { key: "severity", title: lang === "ar" ? "الشدة" : "Severity" },
+          {
+            key: "severity",
+            title: lang === "ar" ? "الشدة" : "Severity",
+            render: (entry) => (entry.severity ? t(entry.severity) : "—"),
+          },
         ]}
       />
       <h4 className="medical-history-assessment-subheading">
@@ -261,8 +266,25 @@ export function ProfileSummary({
         rows={p.chronicConditions || []}
         columns={[
           { key: "name", title: lang === "ar" ? "المرض" : "Condition" },
-          { key: "status", title: t("status") },
-          { key: "sinceDate", title: t("date") },
+          {
+            key: "status",
+            title: t("status"),
+            render: (entry) => t(entry.status || "unknown"),
+          },
+          {
+            key: "sinceDate",
+            title: t("date"),
+            render: (entry) => (
+              <bdi dir="ltr">
+                {numericDate(
+                  String(entry.sinceDate || "").slice(0, 10),
+                  lang,
+                ) ||
+                  entry.sinceDate ||
+                  "—"}
+              </bdi>
+            ),
+          },
           { key: "notes", title: t("notes") },
         ]}
       />
@@ -1270,23 +1292,13 @@ export function VaccineRevision({ record }: { record: Row }) {
   const [doseStatus, setDoseStatus] = useState(b.doseStatus || "known");
   const historical = record.kind === "vaccination_history";
   const administration = record.kind === "vaccination_administration";
-  const recommendation = record.kind === "vaccination_recommendation";
-  if (
-    (historical || administration || recommendation) &&
-    Array.isArray(b.fields)
-  )
+  if ((historical || administration) && Array.isArray(b.fields))
     return (
       <ConfiguredVaccination
         source={record}
         patientId={record.patientId}
         visitId={record.visitId}
-        mode={
-          administration
-            ? "administration"
-            : historical
-              ? "history"
-              : "recommendation"
-        }
+        mode={administration ? "administration" : "history"}
       />
     );
   return (
@@ -1311,14 +1323,6 @@ export function VaccineRevision({ record }: { record: Row }) {
             lotNumber: v.lotNumber || undefined,
           });
         }
-        if (recommendation) {
-          Object.assign(body, {
-            vaccineName: v.vaccineName,
-            targetDate: v.targetDate || undefined,
-            timeframe: v.timeframe || undefined,
-            instructions: v.instructions,
-          });
-        }
         if (!historical || doseStatus === "known") {
           body.doseAmount = Number(v.doseAmount);
           body.doseUnit = v.doseUnit;
@@ -1338,7 +1342,7 @@ export function VaccineRevision({ record }: { record: Row }) {
           ? "تعديل بيانات التطعيم يحفظ بيانات الإعطاء الأصلية؛ لا يتم تسجيل تطعيم جديد."
           : "Editing vaccination details preserves the original administration details; no new administration is recorded."}
       </p>
-      {(historical || recommendation) && (
+      {historical && (
         <Field
           name="vaccineName"
           label={t("vaccineName")}
@@ -1388,28 +1392,6 @@ export function VaccineRevision({ record }: { record: Row }) {
             name="lotNumber"
             label={lang === "ar" ? "رقم التشغيلة" : "Lot Number"}
             defaultValue={b.lotNumber}
-          />
-        </>
-      )}
-      {recommendation && (
-        <>
-          <Field
-            name="targetDate"
-            label={t("targetDate")}
-            type="date"
-            defaultValue={b.targetDate}
-          />
-          <Field
-            name="timeframe"
-            label={t("timeframe")}
-            defaultValue={b.timeframe}
-          />
-          <Field
-            name="instructions"
-            label={t("treatment")}
-            type="textarea"
-            required
-            defaultValue={b.instructions}
           />
         </>
       )}

@@ -88,7 +88,9 @@ test("preparation identifies the selected patient without requiring registry acc
     patientRow(page).locator(".reception-patient-reference bdi"),
   ).toHaveText("2468");
   const dialog = await openAction(page);
-  await expect(dialog.locator(".modal-subtitle")).toHaveText("Maya Synthetic");
+  await expect(dialog.locator(".modal-subtitle")).toHaveText(
+    "Chief complaint and measurements before the consultation",
+  );
   await expect(
     dialog.getByLabel("Chief Complaint", { exact: true }),
   ).toBeVisible();

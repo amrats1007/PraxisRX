@@ -317,8 +317,7 @@ export function ClinicalTestOrder({
                 </dd>
               </div>
             )}
-            <div>
-              <dt>{ar ? "الفحص:" : "Test:"}</dt>
+            <div className="clinical-ordered-test-name">
               <dd>
                 <h4 dir="auto">{test.name}</h4>
               </dd>

@@ -92,7 +92,7 @@ export function PatientDetails({ patient }: { patient: Row }) {
       ar ? "الرقم القومى" : "National ID",
       patientNationalId(patient),
     ],
-    ["age", ar ? "السن" : "Age", estimatedDob ? `≈ ${age}` : age],
+    ["age", ar ? "السن" : "Age", age],
     ["dob", t("dob"), estimatedDob ? `≈ ${birthDate}` : birthDate],
     ["gender", t("gender"), patient.gender ? t(String(patient.gender)) : ""],
     ["phone", t("phone"), patient.phone],
@@ -226,9 +226,12 @@ export function PatientResultHistory({
   const query = `patientId=${encodeURIComponent(patientId)}${visitId ? "&visitId=" + encodeURIComponent(visitId) : ""}&limit=25`;
   const tests = useResource<Row[]>(
     guardian ||
-      ["clinical.read", "clinical.write", "results.capture", "results.read"].some(
-        (permission) => resourceAccess(actor, permission),
-      )
+      [
+        "clinical.read",
+        "clinical.write",
+        "results.capture",
+        "results.read",
+      ].some((permission) => resourceAccess(actor, permission))
       ? `${prefix}/test-orders?${query}${guardian ? "&requested=1" : ""}`
       : null,
   );

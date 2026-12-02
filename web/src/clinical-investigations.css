@@ -123,9 +123,9 @@
 .clinical-investigation-results > :only-child {
   grid-column: 1 / -1;
 }
-.clinical-investigation-results.clinical-ordered-test-results {
-  grid-template-columns: minmax(0, 1fr);
-}
+/* On wide screens the visit cards sit two per row, an opened visit takes the
+   full row, and the tests inside it sit two per row (see the min-width rule
+   below). */
 .clinical-ordered-test-meta {
   display: flex;
   flex-wrap: wrap;
@@ -291,24 +291,8 @@
 .clinical-saved-test-attachments p {
   margin: 0;
 }
-@media (min-width: 900px) {
-  .clinical-saved-test-layout:has(> .clinical-saved-test-attachments),
-  /* A saved result shown alone takes half the row, like attachments alone. */
-  .clinical-saved-test-layout:not(:has(> .clinical-saved-test-attachments)):has(
-      > .clinical-saved-test-value > .clinical-ordered-test-preview
-    ):not(:has(.clinical-test-result-form:not([data-edit-locked="true"]))) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-  .clinical-saved-test-layout:has(> .clinical-saved-test-value:empty),
-  .clinical-saved-test-layout:has(
-    > .clinical-saved-test-value:not(
-        :has(> .clinical-ordered-test-preview)
-      ):has(> .clinical-test-result-form[data-edit-locked="true"])
-  ) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+/* A saved result and its attachments stack at the card's full width: result
+   first, attachments below. */
 .clinical-saved-test-layout
   > .clinical-saved-test-value:not(:has(> .clinical-ordered-test-preview)):has(
     > .clinical-test-result-form[data-edit-locked="true"]
@@ -364,15 +348,7 @@
 .clinical-test-attachment-list .result-attachment-actions {
   flex-wrap: nowrap;
 }
-.clinical-test-attachment-queue {
-  margin: 0;
-  padding-inline-start: 20px;
-  overflow-wrap: anywhere;
-}
-.clinical-ordered-test-preview,
-.clinical-ordered-test-result
-  .clinical-test-result-form
-  .field:has(> textarea[name="text"]) {
+.clinical-ordered-test-preview {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
@@ -383,13 +359,14 @@
   font-size: var(--font-size-label);
   font-weight: 600;
 }
-@media (min-width: 700px) {
-  .clinical-ordered-test-result
-    .clinical-test-result-form
-    .field:has(> textarea[name="text"])
-    > span {
-    align-self: center;
-  }
+/* The result label sits above its field, like a saved result. */
+.clinical-ordered-test-result
+  .clinical-test-result-form
+  .field:has(> textarea[name="text"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
 }
 .clinical-ordered-test-result
   .clinical-ordered-test-preview
@@ -405,30 +382,29 @@
   border-top: 0;
   padding-top: 12px;
 }
-@media (min-width: 900px) {
-  .clinical-ordered-test-result
-    .clinical-test-result-form:not([data-edit-locked="true"])
-    > fieldset:has(> .clinical-test-attachments) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-column: 1 / -1;
-    align-items: stretch;
-  }
-  .clinical-ordered-test-result
-    .clinical-test-result-form:not([data-edit-locked="true"])
-    > fieldset:has(> .clinical-test-attachments)
-    > .field:has(> textarea[name="text"]) {
-    grid-column: 1;
-    grid-row: 1;
-    align-items: stretch;
-  }
-  .clinical-ordered-test-result
-    .clinical-test-result-form:not([data-edit-locked="true"])
-    > fieldset
-    > .clinical-test-attachments {
-    grid-column: 2;
-    grid-row: 1;
-  }
+/* The result text and its attachments stack: text first, attachments below. */
+.clinical-ordered-test-result
+  .clinical-test-result-form:not([data-edit-locked="true"])
+  > fieldset:has(> .clinical-test-attachments) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1 / -1;
+  align-items: stretch;
+}
+.clinical-ordered-test-result
+  .clinical-test-result-form:not([data-edit-locked="true"])
+  > fieldset:has(> .clinical-test-attachments)
+  > .field:has(> textarea[name="text"]) {
+  grid-column: 1;
+  grid-row: 1;
+  align-items: stretch;
+}
+.clinical-ordered-test-result
+  .clinical-test-result-form:not([data-edit-locked="true"])
+  > fieldset
+  > .clinical-test-attachments {
+  grid-column: 1;
+  grid-row: 2;
 }
 .clinical-ordered-test-result textarea[name="text"] {
   height: auto;
@@ -446,18 +422,6 @@
   .clinical-test-result-form[data-edit-locked="true"]
   > fieldset {
   display: none;
-}
-.clinical-ordered-test-result.external-result-body
-  .clinical-test-result-form
-  .field:has(> textarea[name="text"]) {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.clinical-ordered-test-result.external-result-body
-  .clinical-test-result-form
-  .field:has(> textarea[name="text"])
-  > span {
-  align-self: start;
 }
 .external-result-actions > .form-actions {
   justify-content: flex-end;
@@ -514,7 +478,6 @@
   background: var(--teal-soft);
   color: var(--teal);
 }
-.clinical-ordered-test-heading > .clinical-ordered-test-meta,
 .clinical-investigations .clinical-result-text,
 .clinical-ordered-test-result .clinical-result-text {
   padding: 14px;
@@ -522,8 +485,11 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
 }
-.clinical-ordered-test-heading > .clinical-ordered-test-meta {
-  border-inline-start: 3px solid var(--teal);
+/* Plain-text heading: test details on one side, actions opposite, then a
+   divider before the result body. */
+.clinical-ordered-test-heading {
+  padding-block-end: 14px;
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 .clinical-investigations .clinical-result-text,
 .clinical-ordered-test-result .clinical-result-text {
@@ -659,8 +625,12 @@
 .clinical-investigation-results > .pagination {
   grid-column: 1 / -1;
 }
-.clinical-investigations .clinical-external-results {
-  grid-template-columns: minmax(0, 1fr);
+/* External results sit two per row on wide screens; headings, the guardian's
+   results and empty states keep the full row. */
+.clinical-investigations
+  .clinical-external-results
+  > :not(.clinical-external-result) {
+  grid-column: 1 / -1;
 }
 .clinical-investigations .visit-result-card.clinical-external-result {
   padding: 0;
@@ -669,18 +639,23 @@
   .clinical-investigation-results {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Results the guardian sent with the booking also sit two per row. */
+  .clinical-investigations .visit-results-guardian .booking-test-results > ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  /* An opened visit card takes the full row, so its tests never leave an
+     empty space beside it. */
+  .clinical-ordered-test-results.visit-test-groups
+    > [data-result-visit-id]:has(> article > details[open]),
+  .clinical-external-results > .clinical-external-result:has(> details[open]) {
+    grid-column: 1 / -1;
+  }
 }
 @media (max-width: 699px) {
   .clinical-ordered-test-preview {
     display: grid;
     gap: 8px;
-  }
-  .clinical-ordered-test-result
-    .clinical-test-result-form
-    .field:has(> textarea[name="text"]) {
-    display: flex;
-    align-items: stretch;
-    gap: var(--space-2);
   }
   .clinical-investigations .clinical-ordered-test-result .clinical-result-text {
     margin-block-start: 0;

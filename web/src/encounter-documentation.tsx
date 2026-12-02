@@ -5,7 +5,6 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   CirclePlus,
   ClipboardList,
-  ClipboardPlus,
   Info,
   Stethoscope,
   Trash2,
@@ -511,7 +510,11 @@ function AddDiagnosisDialog({
   return (
     <Modal
       title={ar ? "إضافة تشخيص جديد" : "Add New Diagnosis"}
-      titleIcon={<ClipboardPlus size={22} aria-hidden="true" />}
+      subtitle={
+        ar
+          ? "إضافة تشخيص غير موجود إلى قائمة التشخيصات"
+          : "Add a diagnosis that is not in the list yet"
+      }
       className="add-diagnosis-dialog"
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={() => !busy && onClose()}

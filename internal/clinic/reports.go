@@ -107,7 +107,6 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 		{"outstandingMinor", "SELECT COALESCE(SUM(c.amount_minor+COALESCE((SELECT SUM(x.amount_minor) FROM charges x WHERE x.original_id=c.id),0)-COALESCE((SELECT SUM(x.amount_minor) FROM payment_allocations x WHERE x.charge_id=c.id),0)),0) FROM charges c WHERE c.original_id IS NULL", nil},
 		{"accountBalanceMinor", "SELECT COALESCE((SELECT SUM(amount_minor) FROM charges),0)-COALESCE((SELECT SUM(amount_minor) FROM payments),0)+COALESCE((SELECT SUM(amount_minor) FROM refunds WHERE status='executed'),0)", nil},
 		{"unallocatedMinor", "SELECT COALESCE(SUM(p.amount_minor-COALESCE((SELECT SUM(r.amount_minor) FROM refunds r WHERE r.payment_id=p.id AND r.status='executed'),0)-COALESCE((SELECT SUM(a.amount_minor) FROM payment_allocations a WHERE a.payment_id=p.id),0)),0) FROM payments p", nil},
-		{"recommendations", "SELECT COUNT(*) FROM records r WHERE kind='vaccination_recommendation' AND status='saved' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='saved' AND child.patient_id=r.patient_id AND child.kind=r.kind AND COALESCE(child.visit_id,'')=COALESCE(r.visit_id,'')) AND " + periodCreated, []any{a, b}},
 		{"waitingCount", "SELECT COUNT(*) FROM visits WHERE status='waiting' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
 		{"cancelledVisits", "SELECT COUNT(*) FROM visits WHERE status='cancelled' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
 	}
@@ -261,7 +260,6 @@ func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Ti
 	if err != nil {
 		return nil, err
 	}
-	vaccinations["recommendations"] = counts["recommendations"]
 	out["vaccinations"] = vaccinations
 	if err := addReportMetricContract(ctx, tx, out, from, to, a, b); err != nil {
 		return nil, err

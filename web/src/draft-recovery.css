@@ -39,30 +39,6 @@
   max-block-size: min(88dvh, calc(100dvh - 32px));
   --draft-recovery-padding: clamp(12px, 3vw, 22px);
 }
-.draft-recovery-dialog .modal-heading {
-  align-items: flex-start;
-  padding: var(--draft-recovery-padding);
-}
-.draft-recovery-dialog .modal-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.draft-recovery-dialog .modal-title-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 36px;
-  block-size: 36px;
-  border-radius: var(--radius-control);
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-.draft-recovery-dialog .modal-subtitle {
-  margin: var(--space-2) 0 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
 .draft-recovery-dialog .modal-content {
   padding: var(--draft-recovery-padding);
 }

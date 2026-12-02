@@ -46,20 +46,57 @@
 .app-modal::backdrop {
   background: #091e32a6;
 }
-.modal-heading {
+/* Every dialog heading is the same: a title, a one-line subtitle and the close
+   button, at one fixed height and one type scale. Dialogs never restyle it. */
+.app-modal {
+  --modal-heading-height: 84px;
+}
+.app-modal > .modal-heading {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
   gap: 16px;
-  padding: 16px 20px;
+  block-size: var(--modal-heading-height) !important;
+  min-block-size: var(--modal-heading-height) !important;
+  padding: 0 22px !important;
   border-bottom: 1px solid var(--border);
 }
-.modal-heading h2 {
-  min-width: 0;
-  margin: 0;
-  font-size: var(--font-size-section);
-  overflow-wrap: anywhere;
+.app-modal > .modal-heading > .modal-title-meta {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  padding: 0 !important;
+}
+.app-modal > .modal-heading :is(h2, .modal-subtitle) {
+  display: block !important;
+  min-inline-size: 0;
+  margin: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-modal > .modal-heading h2 {
+  color: var(--navy) !important;
+  font-size: var(--font-size-section) !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+}
+.app-modal > .modal-heading .modal-subtitle {
+  color: var(--muted) !important;
+  font-size: var(--font-size-small) !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+}
+.app-modal > .modal-heading > .modal-close {
+  flex: none;
+  inline-size: 48px;
+  block-size: 48px;
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  padding: 0;
 }
 .modal-content {
   min-height: 0;

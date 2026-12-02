@@ -624,6 +624,15 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
                 ? "تفعيل حساب ولي الأمر"
                 : "Activate Guardian Account"
           }
+          subtitle={
+            activation === "deactivate"
+              ? ar
+                ? "منع ولي الأمر من الدخول إلى البوابة"
+                : "Stop the guardian from signing in to the portal"
+              : ar
+                ? "السماح لولي الأمر بالدخول إلى البوابة"
+                : "Allow the guardian to sign in to the portal"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => {
             if (!activationBusy) {
@@ -683,6 +692,11 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
         <Modal
           id="reception-guardian-unlink-dialog"
           title={ar ? "إلغاء ربط المريض" : "Unlink Patient"}
+          subtitle={
+            ar
+              ? "إزالة ربط المريض بحساب ولي الأمر"
+              : "Remove the patient from the guardian account"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={closeUnlink}
         >
@@ -757,7 +771,6 @@ export function ReceptionGuardianPortal({ clinic }: { clinic: Row }) {
               ? "إنشاء الحساب لا يربطه بأي طفل تلقائيًا."
               : "Creating an account does not automatically link a child."
           }
-          titleIcon={<UserPlus size={20} aria-hidden="true" />}
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={closeCreate}
           footer={

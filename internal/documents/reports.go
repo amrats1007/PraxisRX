@@ -104,7 +104,7 @@ func (s *Service) exportReport(ctx context.Context, kind string, start, end time
 		title = "التطعيمات / Vaccinations"
 		heads = []string{"التطعيم أو المقياس / Vaccine or Metric", "الاسم التجاري / Brand", "عدد التسجيلات / Registrations", "مقدار الجرعة / Dose Amount", "وحدة الجرعة / Dose Unit", "الكمية المسجلة / Recorded Quantity", "وحدة الكمية / Quantity Unit"}
 		v := report["vaccinations"].(map[string]any)
-		for _, pair := range [][2]string{{"إعطاء بالعيادة / Clinic Administrations", "clinicAdministrations"}, {"تاريخ مسجل (يشمل خارج العيادة) / History Entries (Including Outside)", "historyEntries"}, {"منها خارج العيادة / Of Which Outside the Clinic", "outsideEntries"}, {"توصيات مسجلة / Recorded Recommendations", "recommendations"}} {
+		for _, pair := range [][2]string{{"إعطاء بالعيادة / Clinic Administrations", "clinicAdministrations"}, {"تاريخ مسجل (يشمل خارج العيادة) / History Entries (Including Outside)", "historyEntries"}, {"منها خارج العيادة / Of Which Outside the Clinic", "outsideEntries"}} {
 			data = append(data, []string{pair[0], "", reportValue(v[pair[1]]), "", "", "", ""})
 		}
 		table(v["byProduct"], "productName", "vaccineType", "administrations", "doseAmount", "doseUnit", "units", "legacyUnit")

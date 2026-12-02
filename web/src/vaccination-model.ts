@@ -125,7 +125,7 @@ export function vaccinationStatusLabel(
   ar: boolean,
 ): string {
   if (entry.record) return ar ? "مسجل" : "Recorded";
-  if (entry.current) return ar ? "مناسب للعمر الحالي" : "Current Age Stage";
+  if (entry.current) return ar ? "التطعيم القادم" : "Next Vaccination";
   if (entry.targetDate && today && entry.targetDate > today)
     return ar ? "قادمة" : "Upcoming";
   return ar ? "غير مسجل" : "Unrecorded";
@@ -201,28 +201,49 @@ export function vaccinationScheduleRows(
         ? a.targetDate.localeCompare(b.targetDate)
         : Number(!!b.targetDate) - Number(!!a.targetDate),
     );
-  const reached =
-    birthDate && birthDate <= today
+  // The next vaccination follows the patient's age, not earlier gaps: the
+  // earliest target date today or later that still has an unrecorded dose.
+  // Every unrecorded dose sharing that date belongs to the next vaccination.
+  const next =
+    birthDate && today && birthDate <= today
       ? entries
+          .filter(
+            (entry) =>
+              !entry.record && entry.targetDate && entry.targetDate >= today,
+          )
           .map((entry) => entry.targetDate)
-          .filter((date) => date && date <= today)
-          .sort()
-          .at(-1)
+          .sort()[0]
       : undefined;
   return entries.map((entry) => ({
     ...entry,
-    current: !!reached && entry.targetDate === reached && !entry.record,
+    current: !!next && entry.targetDate === next && !entry.record,
   }));
 }
 
-export type VaccinationMode = "history" | "administration" | "recommendation";
+export type VaccinationMode = "history" | "administration";
+export type RecordedVaccination = VaccinationScheduleEntry & {
+  record: Row;
+  hasTargetAge: boolean;
+};
+
 export function latestRecordedVaccination(
   records: Row[],
   rows: Row[],
   birthDate: string,
-):
-  | (VaccinationScheduleEntry & { record: Row; hasTargetAge: boolean })
-  | undefined {
+): RecordedVaccination | undefined {
+  return latestRecordedVaccinations(records, rows, birthDate)[0];
+}
+
+/**
+ * The latest recorded vaccination first, followed by every other recorded
+ * vaccination that shares its target date (given together on one schedule
+ * date). Without a target date only the latest record is returned.
+ */
+export function latestRecordedVaccinations(
+  records: Row[],
+  rows: Row[],
+  birthDate: string,
+): RecordedVaccination[] {
   const saved = records.filter((record) => record.status === "saved");
   const replaced = new Set(
     saved.map((record) => record.sourceId).filter(Boolean),
@@ -231,7 +252,7 @@ export function latestRecordedVaccination(
     const time = Date.parse(record.createdAt || record.signedAt || "");
     return Number.isFinite(time) ? time : 0;
   };
-  const record = saved
+  const ordered = saved
     .filter(
       (record) =>
         !replaced.has(record.id) &&
@@ -245,8 +266,23 @@ export function latestRecordedVaccination(
       (a, b) =>
         recordedAt(b) - recordedAt(a) ||
         String(b.id || "").localeCompare(String(a.id || "")),
-    )[0];
-  if (!record) return undefined;
+    );
+  const entries = ordered.map((record) =>
+    recordedVaccinationEntry(record, rows, birthDate),
+  );
+  const latest = entries[0];
+  if (!latest) return [];
+  if (!latest.targetDate) return [latest];
+  return entries.filter(
+    (entry, index) => index === 0 || entry.targetDate === latest.targetDate,
+  );
+}
+
+function recordedVaccinationEntry(
+  record: Row,
+  rows: Row[],
+  birthDate: string,
+): RecordedVaccination {
   const body = parse(record.body) || {};
   const value = (key: string) => body.answers?.[key] ?? body[key];
   // Prefer the saved dose even when its catalog row was renamed or retired.
@@ -279,32 +315,64 @@ export function latestRecordedVaccination(
   };
 }
 
-export function nextScheduledVaccination(
+/** All unrecorded doses that make up the patient's next vaccination. */
+export function nextScheduledVaccinations(
   rows: Row[],
   birthDate: string,
   today: string,
   records: Row[],
-): VaccinationScheduleEntry | undefined {
+): VaccinationScheduleEntry[] {
   const birth = vaccinationTargetDate(birthDate, { age: 0, ageUnit: "days" });
   const day = vaccinationTargetDate(today, { age: 0, ageUnit: "days" });
-  if (!birth || !day || birth > day) return undefined;
-  return vaccinationScheduleRows(rows, birth, day, records).find(
-    (entry) => !entry.record && entry.targetDate && entry.targetDate >= day,
+  if (!birth || !day || birth > day) return [];
+  return vaccinationScheduleRows(rows, birth, day, records).filter(
+    (entry) => entry.current,
   );
+}
+
+/** One summary for the next vaccination; differing values are listed together. */
+export function nextVaccinationSummary(
+  doses: VaccinationScheduleEntry[],
+  ar: boolean,
+): Record<
+  "name" | "dose" | "age" | "targetDate" | "amount" | "site" | "notes",
+  string
+> {
+  const join = (values: unknown[]) =>
+    [
+      ...new Set(
+        values.map((value) => String(value ?? "").trim()).filter(Boolean),
+      ),
+    ].join(" / ") || "—";
+  const pick = (dose: Row, key: "name" | "dose") =>
+    key === "name"
+      ? dose[ar ? "nameAr" : "nameEn"] || dose.nameAr || dose.nameEn
+      : dose[ar ? "doseAr" : "doseEn"] || dose.doseAr || dose.doseEn;
+  return {
+    name: join(doses.map((dose) => pick(dose, "name"))),
+    dose: join(doses.map((dose) => pick(dose, "dose"))),
+    age: doses.length ? vaccinationAgeLabel(doses[0], ar, true) : "—",
+    targetDate: doses[0]?.targetDate || "",
+    amount: join(
+      doses.map((dose) =>
+        dose.doseAmount != null && dose.doseAmount !== ""
+          ? `${dose.doseAmount}${dose.doseUnit ? ` ${vaccinationDoseUnitLabel(dose.doseUnit, ar)}` : ""}`
+          : "",
+      ),
+    ),
+    site: join(doses.map((dose) => dose.site)),
+    notes: join(doses.map((dose) => dose.notes)),
+  };
 }
 
 export const vaccinationFieldKey = (mode: VaccinationMode) =>
   mode === "administration"
     ? "vaccinationAdministrationFields"
-    : mode === "history"
-      ? "vaccinationHistoryFields"
-      : "vaccinationRecommendationFields";
+    : "vaccinationHistoryFields";
 export const vaccinationKind = (mode: VaccinationMode) =>
   mode === "administration"
     ? "vaccination_administration"
-    : mode === "history"
-      ? "vaccination_history"
-      : "vaccination_recommendation";
+    : "vaccination_history";
 
 export function configuredVaccinationFields(
   catalog: Row,
@@ -351,55 +419,38 @@ export function defaultVaccinationFields(mode: VaccinationMode): Row[] {
     field("doseAmount", "مقدار الجرعة", "Dose Amount", "number"),
     field("doseUnit", "وحدة الجرعة", "Dose Unit"),
   ];
-  return mode === "history"
-    ? [
-        ...common,
-        field(
-          "administeredDate",
-          "تاريخ التطعيم",
-          "Vaccination Date",
-          "date",
-          true,
-        ),
-        ...doses,
+  return [
+    ...common,
+    field(
+      "administeredDate",
+      "تاريخ التطعيم",
+      "Vaccination Date",
+      "date",
+      true,
+    ),
+    ...doses,
+    {
+      ...field("source", "مصدر المعلومة", "Information Source", "select"),
+      options: [
         {
-          ...field("source", "مصدر المعلومة", "Information Source", "select"),
-          options: [
-            {
-              id: "guardian_report",
-              nameAr: "ولي الأمر",
-              nameEn: "Guardian Report",
-            },
-            { id: "document", nameAr: "وثيقة", nameEn: "Document" },
-            {
-              id: "other_clinic",
-              nameAr: "عيادة أخرى",
-              nameEn: "Other Clinic",
-            },
-          ],
+          id: "guardian_report",
+          nameAr: "ولي الأمر",
+          nameEn: "Guardian Report",
         },
-        field(
-          "evidenceNote",
-          "تفاصيل المصدر والتحقق",
-          "Source and Verification Note",
-          "textarea",
-        ),
-        field("site", "موضع التطعيم", "Vaccination Site"),
-        field("lotNumber", "رقم التشغيلة", "Lot Number"),
-        field("notes", "ملاحظات", "Notes", "textarea"),
-      ]
-    : [
-        ...common,
-        field(
-          "targetDate",
-          "تاريخ التطعيم القادم",
-          "Next Vaccination Date",
-          "date",
-          true,
-        ),
-        ...doses,
-        field("instructions", "التعليمات", "Instructions", "textarea"),
-      ];
+        { id: "document", nameAr: "وثيقة", nameEn: "Document" },
+        { id: "other_clinic", nameAr: "عيادة أخرى", nameEn: "Other Clinic" },
+      ],
+    },
+    field(
+      "evidenceNote",
+      "تفاصيل المصدر والتحقق",
+      "Source and Verification Note",
+      "textarea",
+    ),
+    field("site", "موضع التطعيم", "Vaccination Site"),
+    field("lotNumber", "رقم التشغيلة", "Lot Number"),
+    field("notes", "ملاحظات", "Notes", "textarea"),
+  ];
 }
 
 export function vaccinationTargetDate(

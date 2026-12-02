@@ -307,18 +307,9 @@
   gap: 4px;
   min-width: 0;
 }
-/* Outranks the shared .patient-name-icon avatar treatment. */
-.guardian-home .guardian-child-avatar {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  height: 48px;
+.guardian-child-identity > .patient-name-icon {
   width: 48px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--teal);
-  color: var(--on-primary);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal) 16%, transparent);
+  height: 48px;
 }
 .guardian-child-card h3 {
   margin: 0;

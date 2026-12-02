@@ -13,22 +13,22 @@ import { ClinicalHistorySummary } from "./clinical-history-summary";
 import { ClinicalEncounterSummary } from "./clinical-encounter-summary";
 import { ClinicalSummaryValue } from "./clinical-summary-value";
 import { ClinicalVaccinationDetails } from "./clinical-vaccination-details";
+import { VaccinationRecordDetails } from "./vaccination-record-details";
 import { MeasurementComparisonContent } from "./measurement-comparison";
 import { PatientFilePanel } from "./patient-file-panel";
 import { GrowthPanel } from "./growth";
 import { fileDate } from "./patient-file-date";
+import { vaccinationKinds } from "./clinical-overview-model";
 import {
-  vaccinationKinds,
-  vaccinationPreview,
-} from "./clinical-overview-model";
-import {
-  latestRecordedVaccination,
-  nextScheduledVaccination,
+  latestRecordedVaccinations,
+  nextScheduledVaccinations,
+  nextVaccinationSummary,
   vaccinationAgeLabel,
   vaccinationDoseUnitLabel,
 } from "./vaccination-model";
 import "./clinical-overview.css";
 import "./patient-file-medical-data.css";
+import "./vaccination.css";
 
 /** Patient-wide clinical picture: the latest of each record, not one visit. */
 export function PatientFileMedicalData({
@@ -131,12 +131,19 @@ function PatientVaccinations({
   const today = String(catalog.data?.today || "");
   const scheduleRows = catalog.data?.value?.vaccinationSchedule?.rows || [];
   const saved = records.data || [];
-  const latest = latestRecordedVaccination(saved, scheduleRows, birthDate);
-  const recommended = today ? vaccinationPreview(saved, today)[0] : undefined;
+  // Vaccinations given together share the latest one's target date; the
+  // dialog lists them all.
+  const latestGroup = latestRecordedVaccinations(
+    saved,
+    scheduleRows,
+    birthDate,
+  );
+  const latest = latestGroup[0];
   const scheduled =
-    !recommended && today && birthDate
-      ? nextScheduledVaccination(scheduleRows, birthDate, today, saved)
-      : undefined;
+    today && birthDate
+      ? nextScheduledVaccinations(scheduleRows, birthDate, today, saved)
+      : [];
+  const next = nextVaccinationSummary(scheduled, ar);
   const state = {
     ...records,
     loading:
@@ -186,79 +193,21 @@ function PatientVaccinations({
         },
       ]
     : [];
-  const recommendedBody = recommended?.body || {};
-  const recommendedValue = (key: string) =>
-    recommendedBody.answers?.[key] ??
-    recommendedBody[key] ??
-    recommendedBody.scheduleDose?.[key];
-  const nextFields = recommended
+  const nextFields = scheduled.length
     ? [
-        {
-          label: ar ? "التطعيم" : "Vaccine",
-          value: recommended.name || "—",
-        },
-        {
-          label: ar ? "الجرعة / المرحلة" : "Dose / Stage",
-          value: String(
-            recommended.body.answers?.doseLabel ||
-              recommended.body.doseLabel ||
-              "—",
-          ),
-        },
+        { label: ar ? "التطعيم" : "Vaccine", value: next.name },
+        { label: ar ? "الجرعة / المرحلة" : "Dose / Stage", value: next.dose },
+        { label: ar ? "العمر المستهدف" : "Target Age", value: next.age },
         {
           label: ar ? "التاريخ المستهدف" : "Target Date",
-          value: fileDate(recommended.date, lang),
+          value: fileDate(next.targetDate, lang),
           date: true,
         },
-        {
-          label: ar ? "مقدار الجرعة" : "Dose Amount",
-          value: doseAmount(
-            recommendedValue("doseAmount"),
-            recommendedValue("doseUnit"),
-          ),
-        },
-        {
-          label: ar ? "مكان الجرعة" : "Dose Site",
-          value: String(recommendedValue("site") || "—"),
-        },
+        { label: ar ? "مقدار الجرعة" : "Dose Amount", value: next.amount },
+        { label: ar ? "مكان الجرعة" : "Dose Site", value: next.site },
+        { label: ar ? "ملاحظات الجرعة" : "Dose Notes", value: next.notes },
       ]
-    : scheduled
-      ? [
-          {
-            label: ar ? "التطعيم" : "Vaccine",
-            value:
-              scheduled[ar ? "nameAr" : "nameEn"] ||
-              scheduled.nameAr ||
-              scheduled.nameEn ||
-              "—",
-          },
-          {
-            label: ar ? "الجرعة / المرحلة" : "Dose / Stage",
-            value:
-              scheduled[ar ? "doseAr" : "doseEn"] ||
-              scheduled.doseAr ||
-              scheduled.doseEn ||
-              "—",
-          },
-          {
-            label: ar ? "العمر المستهدف" : "Target Age",
-            value: vaccinationAgeLabel(scheduled, ar, true),
-          },
-          {
-            label: ar ? "التاريخ المستهدف" : "Target Date",
-            value: fileDate(scheduled.targetDate, lang),
-            date: true,
-          },
-          {
-            label: ar ? "مقدار الجرعة" : "Dose Amount",
-            value: doseAmount(scheduled.doseAmount, scheduled.doseUnit),
-          },
-          {
-            label: ar ? "مكان الجرعة" : "Dose Site",
-            value: String(scheduled.site || "—"),
-          },
-        ]
-      : [];
+    : [];
   const card = (
     key: "latest" | "next",
     title: string,
@@ -267,15 +216,24 @@ function PatientVaccinations({
     empty: string,
     Icon: typeof Syringe,
   ) => {
-    // The next vaccination's target date shares the line with its name and
-    // dose; the latest vaccination shows only its name and dose.
-    const preview = [
-      ...fields.slice(0, 2),
-      ...(key === "next" ? fields.filter((field) => field.date) : []),
-    ]
-      .map((field) => field.value)
-      .filter((value) => value !== "—")
-      .join(" · ");
+    // Both summary lines show only the vaccine name and dose; everything else
+    // stays in the details dialog.
+    const preview =
+      key === "latest" && latestGroup.length > 1
+        ? [
+            latestGroup.map((entry) => entry[ar ? "nameAr" : "nameEn"]),
+            latestGroup.map((entry) => entry[ar ? "doseAr" : "doseEn"]),
+          ]
+            .map((values) =>
+              values.filter((value) => value && value !== "—").join(" / "),
+            )
+            .filter(Boolean)
+            .join(" · ")
+        : fields
+            .slice(0, 2)
+            .map((field) => field.value)
+            .filter((value) => value !== "—")
+            .join(" · ");
     return (
       <section
         className={`clinical-intake-summary-card file-medical-data-vaccine-${key}`}
@@ -290,12 +248,29 @@ function PatientVaccinations({
             title={dialogTitle}
             hasData={fields.length > 0}
             forceDetails={fields.length > 0}
-            detailsDialog={{ titleIcon: <Icon size={22} aria-hidden="true" /> }}
             text={fields.length ? preview || "—" : empty}
+            detailsDialog={
+              key === "latest"
+                ? { className: "vaccination-record-dialog" }
+                : undefined
+            }
             details={
-              fields.length ? (
+              !fields.length ? undefined : key === "latest" && latest ? (
+                // The latest vaccination opens the full saved record: its
+                // vaccine and dose details plus the administration details.
+                <div className="file-medical-data-vaccine-records">
+                  {latestGroup.map((entry) => (
+                    <VaccinationRecordDetails
+                      key={String(entry.record.id)}
+                      record={entry.record}
+                      scheduleDose={entry}
+                      birthDate={birthDate}
+                    />
+                  ))}
+                </div>
+              ) : (
                 <ClinicalVaccinationDetails fields={fields} />
-              ) : undefined
+              )
             }
           />
         </State>

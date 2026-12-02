@@ -1,6 +1,6 @@
 import { emptyDataText } from "./i18n";
 import { useEffect, useId, useState } from "react";
-import { FlaskConical, Syringe } from "lucide-react";
+import { CalendarClock, FlaskConical } from "lucide-react";
 import { type Row } from "./api";
 import { State, useApp, useResource } from "./ui";
 import { hasPermission } from "./workspace-model";
@@ -12,11 +12,11 @@ import { ReceptionPill } from "./reception-record";
 import { fileDate } from "./patient-file-date";
 import type { ExternalResult } from "./external-result-form";
 import { ClinicalVisitDetails } from "./clinical-tab-history";
+import { useGuardianBookingResultsResource } from "./clinical-history-test-card";
 import { clinicalVisitTime } from "./clinical-tab-history-model";
 import {
-  latestRecordedVaccination,
-  vaccinationAgeLabel,
-  vaccinationDoseUnitLabel,
+  nextScheduledVaccinations,
+  nextVaccinationSummary,
 } from "./vaccination-model";
 
 function useCompletePages(resource: SummaryHistoryResource, enabled: boolean) {
@@ -50,7 +50,7 @@ export function ClinicalFollowupSummary({
   birthDate?: string;
   tests: SummaryHistoryResource;
 }) {
-  const { actor, lang, t } = useApp(),
+  const { actor, lang } = useApp(),
     ar = lang === "ar";
   const can = (permission: string) => hasPermission(actor, permission);
   const clinicalRead = can("clinical.read");
@@ -88,39 +88,35 @@ export function ClinicalFollowupSummary({
         (result) => result.status === "captured" && result.visitId === visitId,
       )
     : [];
+  // Results the guardian sent with the booking request count beside the
+  // team's captured results; the results dialog lists both.
+  const guardianReported = useGuardianBookingResultsResource(visitId);
   const orderedResults = orderedRows.length;
-  const externalResults = externalRows.length;
-  const latestDose = latestRecordedVaccination(
-    vaccines.data || [],
-    vaccinationCatalog.data?.value?.vaccinationSchedule?.rows || [],
-    birthDate,
-  );
-  const latestValues = latestDose
-    ? {
-        name: latestDose[ar ? "nameAr" : "nameEn"] || "—",
-        dose: latestDose[ar ? "doseAr" : "doseEn"] || "—",
-        age: latestDose.hasTargetAge
-          ? vaccinationAgeLabel(latestDose, ar, true)
-          : "—",
-        date: fileDate(latestDose.targetDate, lang),
-        amount:
-          latestDose.doseAmount != null
-            ? `${latestDose.doseAmount}${latestDose.doseUnit ? ` ${vaccinationDoseUnitLabel(latestDose.doseUnit, ar)}` : ""}`
-            : "—",
-        site: latestDose.site || "—",
-        notes: latestDose.notes || "—",
-      }
+  const externalResults =
+    externalRows.length + (guardianReported.data?.testResults || []).length;
+  // The next vaccination follows the patient's age: the unrecorded schedule
+  // doses with the earliest target date today or later, whatever came before.
+  const today = String(vaccinationCatalog.data?.today || "");
+  const nextDoses =
+    today && birthDate
+      ? nextScheduledVaccinations(
+          vaccinationCatalog.data?.value?.vaccinationSchedule?.rows || [],
+          birthDate,
+          today,
+          vaccines.data || [],
+        )
+      : [];
+  const nextSummary = nextVaccinationSummary(nextDoses, ar);
+  const nextValues = nextDoses.length
+    ? { ...nextSummary, date: fileDate(nextSummary.targetDate, lang) }
     : undefined;
-  const latestText = latestValues
-    ? [
-        latestValues.name,
-        latestValues.dose,
-        latestValues.age,
-        latestValues.date,
-        latestValues.amount,
-        latestValues.site,
-      ].join(" · ")
-    : emptyDataText(ar, "clinicalLatestVaccination");
+  const nextText = nextValues
+    ? // The summary line shows only the vaccine and its dose; the rest stays
+      // in the details dialog.
+      [nextValues.name, nextValues.dose]
+        .filter((value) => value && value !== "—")
+        .join(" · ")
+    : emptyDataText(ar, "clinicalNoUnrecordedNextVaccination");
   const vaccinesState = {
     ...vaccines,
     loading:
@@ -146,11 +142,15 @@ export function ClinicalFollowupSummary({
     hasMore: false,
   };
   const testsState = {
-    loading: orderedResultsResource.loading || external.loading,
-    error: tests.error || external.error,
+    loading:
+      orderedResultsResource.loading ||
+      external.loading ||
+      guardianReported.loading,
+    error: tests.error || external.error || guardianReported.error,
     reload: () => {
       tests.reload();
       external.reload();
+      guardianReported.reload();
     },
   };
   const canViewResults =
@@ -236,11 +236,14 @@ export function ClinicalFollowupSummary({
           onClose={() => setResultsOpen(false)}
         />
       )}
-      <section className="clinical-overview-vaccines" aria-label={t("vaccine")}>
+      <section
+        className="clinical-overview-vaccines"
+        aria-label={ar ? "التطعيم القادم" : "Next Vaccination"}
+      >
         <header>
           <h3>
-            <Syringe size={17} aria-hidden="true" />
-            {t("vaccine")}
+            <CalendarClock size={17} aria-hidden="true" />
+            {ar ? "التطعيم القادم" : "Next Vaccination"}
           </h3>
         </header>
         {!clinicalRead ? (
@@ -252,49 +255,47 @@ export function ClinicalFollowupSummary({
         ) : (
           <State resource={vaccinesState}>
             <ClinicalSummaryValue
-              hasData={!!latestDose}
+              hasData={!!nextValues}
               title={
                 ar
-                  ? "آخر تطعيم مسجل للمريض"
-                  : "Latest Recorded Vaccination for This Patient"
+                  ? "التطعيم القادم للمريض"
+                  : "Next Vaccination for This Patient"
               }
-              detailsDialog={{
-                titleIcon: <Syringe size={22} aria-hidden="true" />,
-              }}
-              text={latestText}
-              forceDetails={!!latestDose}
+              detailsDialog={{}}
+              text={nextText}
+              forceDetails={!!nextValues}
               details={
-                latestValues ? (
+                nextValues ? (
                   <ClinicalVaccinationDetails
                     fields={[
                       {
                         label: ar ? "التطعيم" : "Vaccine",
-                        value: latestValues.name,
+                        value: nextValues.name,
                       },
                       {
                         label: ar ? "الجرعة / المرحلة" : "Dose / Stage",
-                        value: latestValues.dose,
+                        value: nextValues.dose,
                       },
                       {
                         label: ar ? "العمر المستهدف" : "Target Age",
-                        value: latestValues.age,
+                        value: nextValues.age,
                       },
                       {
                         label: ar ? "التاريخ المستهدف" : "Target Date",
-                        value: latestValues.date,
+                        value: nextValues.date,
                         date: true,
                       },
                       {
                         label: ar ? "مقدار الجرعة" : "Dose Amount",
-                        value: latestValues.amount,
+                        value: nextValues.amount,
                       },
                       {
                         label: ar ? "مكان الجرعة" : "Dose Site",
-                        value: latestValues.site,
+                        value: nextValues.site,
                       },
                       {
                         label: ar ? "ملاحظات الجرعة" : "Dose Notes",
-                        value: latestValues.notes,
+                        value: nextValues.notes,
                       },
                     ]}
                   />

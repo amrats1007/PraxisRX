@@ -371,8 +371,7 @@
   border: 1px solid var(--booking-hairline);
   border-radius: var(--booking-tile-radius);
   background: var(--surface);
-  box-shadow: 0 1px 2px
-    color-mix(in srgb, var(--navy, #1b3a54) 6%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--navy, #1b3a54) 6%, transparent);
   min-width: 0;
   transition:
     border-color 0.15s ease,
@@ -425,10 +424,10 @@
   --status-tone: var(--teal);
 }
 .guardian-booking-request-item:is(
-    [data-status="rejected"],
-    [data-status="cancelled"],
-    [data-status="expired"]
-  ) {
+  [data-status="rejected"],
+  [data-status="cancelled"],
+  [data-status="expired"]
+) {
   --status-tone: var(--danger);
 }
 /* Confirmed appointments reuse the request card; only the tone differs. */
@@ -460,7 +459,9 @@
   margin-inline-start: auto;
 }
 .guardian-booking-request-actions > button.system-action,
-.guardian-booking-request-item > header > button.system-action.guardian-booking-cancel {
+.guardian-booking-request-item
+  > header
+  > button.system-action.guardian-booking-cancel {
   --action-height: 28px;
   margin-inline-start: auto;
   padding-block: 2px;
@@ -552,21 +553,6 @@
 .app-modal.guardian-booking-cancellation {
   inline-size: min(500px, calc(100% - 32px));
 }
-.guardian-booking-cancellation .modal-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.guardian-booking-cancellation .modal-title-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 36px;
-  block-size: 36px;
-  border-radius: 10px;
-  background: var(--danger-soft);
-  color: var(--danger);
-}
 .guardian-booking-cancellation > .modal-content {
   display: grid;
   gap: 16px;
@@ -617,7 +603,10 @@
   background: var(--danger);
   color: var(--surface);
 }
-:root button.system-action.guardian-booking-cancellation-confirm:hover:not(:disabled) {
+:root
+  button.system-action.guardian-booking-cancellation-confirm:hover:not(
+    :disabled
+  ) {
   background: var(--danger-soft);
   border-color: var(--danger);
   color: var(--danger);

@@ -2,7 +2,6 @@ import { ActionButton } from "./action-button";
 import { useState, type ReactNode } from "react";
 import type { Row } from "./api";
 import Modal from "./modal";
-import { PatientName } from "./patient-name";
 import { receptionCapabilities } from "./reception-model";
 import { PreparationForm } from "./visit-preparation-form";
 import { Field, useApp } from "./ui";
@@ -95,7 +94,11 @@ export function RoomExitAction({
       {open && (
         <Modal
           title={ar ? "خروج من الغرفة" : "Exit Room"}
-          subtitle={patientName && <PatientName>{patientName}</PatientName>}
+          subtitle={
+            ar
+              ? "اختر ما يحدث للزيارة عند الخروج"
+              : "Choose what happens to the visit"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setOpen(false)}
         >

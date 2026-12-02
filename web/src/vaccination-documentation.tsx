@@ -14,7 +14,6 @@ import {
   vaccinationFieldKey,
   vaccinationKind,
   defaultVaccinationFields,
-  vaccinationTargetDate,
   vaccinationTemplateAnswer,
   type VaccinationMode,
 } from "./vaccination-model";
@@ -92,21 +91,13 @@ export function ConfiguredVaccination({
                       (ar ? "تطعيم مسجل" : "Recorded Vaccination")}{" "}
                     ·{" "}
                     {body.administeredDate ||
-                      body.targetDate ||
                       body.answers?.administeredDate ||
-                      body.answers?.targetDate ||
                       "—"}
                   </button>
                 );
               })}
               <button type="button" onClick={() => setSelected(null)}>
-                {ar
-                  ? mode === "history"
-                    ? "تسجيل تطعيم آخر"
-                    : "إضافة تطعيم قادم"
-                  : mode === "history"
-                    ? "Record Another Vaccination"
-                    : "Add Next Vaccination"}
+                {ar ? "تسجيل تطعيم آخر" : "Record Another Vaccination"}
               </button>
             </div>
           )}
@@ -178,9 +169,7 @@ function VaccinationEditor({
       <p data-empty-state="true" className="empty">
         {emptyDataText(
           ar,
-          mode === "recommendation"
-            ? "clinicalVaccinationRecommendationFieldsUnavailable"
-            : "clinicalVaccinationAdministrationFieldsUnavailable",
+          "clinicalVaccinationAdministrationFieldsUnavailable",
         )}
       </p>
     );
@@ -242,13 +231,11 @@ function VaccinationEditor({
                 v.reason ||
                 (ar ? "تحديث بيانات التطعيم" : "Update vaccination details"),
             })
-          : await api(
-              mode === "history"
-                ? "/staff/vaccination-history"
-                : "/staff/vaccination-recommendations",
-              "POST",
-              { patientId, visitId: visitId || undefined, ...nextBody },
-            );
+          : await api("/staff/vaccination-history", "POST", {
+              patientId,
+              visitId: visitId || undefined,
+              ...nextBody,
+            });
         delete drafts.current[draftKey];
         onSaved(result);
       }}
@@ -312,11 +299,8 @@ export function VaccinationFields({
       doseLabel: row[ar ? "doseAr" : "doseEn"] || row.doseAr || row.doseEn,
       doseAmount: row.doseAmount,
       doseUnit: row.doseUnit,
-      [mode !== "recommendation" ? "notes" : "instructions"]: row.notes,
+      notes: row.notes,
     };
-    if (mode === "recommendation") {
-      values.targetDate = vaccinationTargetDate(birthDate, row);
-    }
     const next = { ...answers };
     for (const field of fields) {
       if (!Object.prototype.hasOwnProperty.call(values, field.id)) continue;
@@ -377,11 +361,6 @@ export function VaccinationFields({
               {ar
                 ? "راجع البيانات قبل الحفظ."
                 : "Review the details before saving."}
-              {mode === "recommendation" && !birthDate
-                ? ar
-                  ? " أدخل التاريخ يدويًا لعدم توفر تاريخ الميلاد."
-                  : " Enter the date manually because the date of birth is unavailable."
-                : ""}
             </p>
           )}
         </div>

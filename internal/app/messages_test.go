@@ -2,11 +2,13 @@ package app
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"image"
 	"image/png"
 	"mime/multipart"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/misktech/praxisrx/internal/core"
@@ -54,6 +56,78 @@ func messageList(t *testing.T, w *httptest.ResponseRecorder) []map[string]any {
 		t.Fatal(err)
 	}
 	return v.Data
+}
+
+func TestStaffMessagesGuardianAvatarFollowsProfileChanges(t *testing.T) {
+	a, doctor, guardian := fileFixture(t)
+	reader := fileActor(t, a, "message-reader", "staff", []string{"messages.read"})
+	outsider := fileActor(t, a, "message-outsider", "staff", []string{"reports.read"})
+	const path = "/api/v1/staff/messages/guardian/avatar"
+	const profile = "/api/v1/guardian/profile/avatar"
+	save := func(key string, width int) {
+		t.Helper()
+		var photo bytes.Buffer
+		if err := png.Encode(&photo, image.NewNRGBA(image.Rect(0, 0, width, 4))); err != nil {
+			t.Fatal(err)
+		}
+		body := core.JSON(map[string]string{"avatar": "data:image/png;base64," + base64.StdEncoding.EncodeToString(photo.Bytes())})
+		fileStatus(t, fileJSON(t, a, guardian, "PUT", profile, key, body), 200)
+	}
+	read := func(client fileClient, width int) {
+		t.Helper()
+		response := fileJSON(t, a, client, "GET", path, "", "")
+		fileStatus(t, response, 200)
+		avatar, _ := fileData(t, response)["avatar"].(string)
+		encoded, ok := strings.CutPrefix(avatar, "data:image/png;base64,")
+		photo, decodeErr := base64.StdEncoding.DecodeString(encoded)
+		cfg, err := png.DecodeConfig(bytes.NewReader(photo))
+		if !ok || decodeErr != nil || err != nil || cfg.Width != width || response.Header().Get("Cache-Control") != "private, no-store" {
+			t.Fatalf("unexpected message avatar: width=%d, error=%v, headers=%v", cfg.Width, err, response.Header())
+		}
+	}
+	fileStatus(t, fileJSON(t, a, doctor, "GET", path, "", ""), 404)
+	save("avatar-first", 3)
+	read(doctor, 3)
+	fileStatus(t, fileJSON(t, a, reader, "GET", path, "", ""), 404)
+	fileStatus(t, fileJSON(t, a, outsider, "GET", path, "", ""), 403)
+	fileStatus(t, messageSend(t, a, guardian, "/api/v1/guardian/messages", "avatar-conversation", map[string]string{"body": "Hello"}, false), 200)
+	read(reader, 3)
+	save("avatar-replacement", 5)
+	read(reader, 5)
+	inbox := messageList(t, fileJSON(t, a, reader, "GET", "/api/v1/staff/messages", "", ""))
+	if len(inbox) != 1 || inbox[0]["guardian"].(map[string]any)["hasAvatar"] != true {
+		t.Fatalf("inbox does not indicate the saved photo: %v", inbox)
+	}
+	fileStatus(t, fileJSON(t, a, guardian, "PUT", profile, "avatar-removal", `{"avatar":""}`), 200)
+	fileStatus(t, fileJSON(t, a, reader, "GET", path, "", ""), 404)
+	thread := fileData(t, fileJSON(t, a, reader, "GET", "/api/v1/staff/messages/guardian", "", ""))
+	if thread["guardian"].(map[string]any)["hasAvatar"] != false {
+		t.Fatal("thread still indicates a photo after deletion")
+	}
+	for _, tc := range []struct {
+		actor core.Actor
+		want  int
+	}{
+		{core.Actor{ID: "message-reader", Portal: "staff", Permissions: []string{"messages.read"}}, 3},
+		{core.Actor{ID: "message-outsider", Portal: "staff", Permissions: []string{"reports.read"}}, 0},
+	} {
+		events, _, err := a.eventList(t.Context(), tc.actor, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var count int
+		for _, event := range events {
+			if event.Action == "conversation.avatar.changed" {
+				if event.Resource != "messages" {
+					t.Fatal("avatar event exposes the account identifier")
+				}
+				count++
+			}
+		}
+		if count != tc.want {
+			t.Errorf("%s received %d avatar updates, want %d", tc.actor.ID, count, tc.want)
+		}
+	}
 }
 
 func TestGuardianAndClinicTeamExchangeMessages(t *testing.T) {

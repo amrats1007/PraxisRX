@@ -69,9 +69,6 @@ func (s VaccinationSchedule) Valid() bool {
 
 // Nil retains a useful default form. An explicit empty list disables that form.
 func (m ClinicalMasters) VaccinationFields(kind string) []ExaminationField {
-	if kind == "vaccination_recommendation" {
-		return m.VaccinationRecommendationFields
-	}
 	if kind != "vaccination_administration" {
 		return m.VaccinationHistoryFields
 	}
@@ -98,9 +95,6 @@ func VaccinationDefinitions(kind string, fields []ExaminationField) []Examinatio
 	amount := ExaminationField{ID: "doseAmount", NameAr: "مقدار الجرعة", NameEn: "Dose Amount", Type: "number", Enabled: true}
 	unit := ExaminationField{ID: "doseUnit", NameAr: "وحدة الجرعة", NameEn: "Dose Unit", Type: "text", Enabled: true}
 	stage := ExaminationField{ID: "doseLabel", NameAr: "الجرعة / المرحلة", NameEn: "Dose / Stage", Type: "text", Enabled: true}
-	if kind == "vaccination_recommendation" {
-		return []ExaminationField{name, {ID: "targetDate", NameAr: "تاريخ التطعيم القادم", NameEn: "Next Vaccination Date", Type: "date", Required: true, Enabled: true}, stage, amount, unit, {ID: "instructions", NameAr: "التعليمات", NameEn: "Instructions", Type: "textarea", Enabled: true}}
-	}
 	if kind == "vaccination_administration" {
 		return []ExaminationField{name, {ID: "administeredDate", NameAr: "تاريخ الإعطاء", NameEn: "Administration Date", Type: "date", Required: true, Enabled: true}, stage, amount, unit, {ID: "site", NameAr: "موضع التطعيم", NameEn: "Vaccination Site", Type: "text", Enabled: true}, {ID: "lotNumber", NameAr: "رقم التشغيلة", NameEn: "Lot Number", Type: "text", Enabled: true}, {ID: "notes", NameAr: "ملاحظات", NameEn: "Notes", Type: "textarea", Enabled: true}}
 	}

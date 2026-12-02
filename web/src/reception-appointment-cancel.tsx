@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarX2, RotateCcw } from "lucide-react";
 import type { Row } from "./api";
 import Modal from "./modal";
-import { PatientName } from "./patient-name";
 import { receptionCapabilities } from "./reception-model";
 import { commandAttempt, type ReceptionDraft } from "./reception-state";
 import {
@@ -80,7 +79,11 @@ export function ReceptionAppointmentCancel({
     <Modal
       id="reception-cancel-booking-dialog"
       title={ar ? "إلغاء الزيارة" : "Cancel Visit"}
-      subtitle={<PatientName>{appointment.patientName}</PatientName>}
+      subtitle={
+        ar
+          ? "سبب الإلغاء وتأكيد إلغاء الزيارة"
+          : "Cancellation reason and confirmation"
+      }
       closeLabel={t("close")}
       onClose={onClose}
     >

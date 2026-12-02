@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ApiError } from "./api";
 import Modal from "./modal";
 import { ActionButton } from "./action-button";
-import { PatientName } from "./patient-name";
 import type { ReceptionRow } from "./reception-model";
 import { PreparationForm } from "./visit-preparation-form";
 import { useApp } from "./ui";
@@ -46,7 +45,11 @@ export function ReceptionVisitUnarriveDialog({
     <Modal
       id="reception-unarrive-dialog"
       title={ar ? "إلغاء تسجيل الحضور" : "Undo Attendance"}
-      subtitle={<PatientName>{row.patientName}</PatientName>}
+      subtitle={
+        ar
+          ? "إعادة الزيارة إلى قائمة الحجوزات"
+          : "Return the visit to the bookings list"
+      }
       className="reception-restore-confirmation reception-unarrive-confirmation"
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}

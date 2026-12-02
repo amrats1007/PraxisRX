@@ -385,37 +385,6 @@
   > :is(.modal-heading, .modal-content, .portal-guardian-create-actions) {
   padding-inline: var(--guardian-dialog-padding);
 }
-.portal-guardian-create-dialog > .modal-heading {
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding-block: var(--space-4);
-  border-color: color-mix(in srgb, var(--border) 65%, transparent);
-}
-.portal-guardian-create-dialog .modal-title-meta {
-  position: relative;
-  min-inline-size: 0;
-  padding-inline-start: calc(var(--guardian-dialog-icon-size) + var(--space-3));
-}
-.portal-guardian-create-dialog .modal-heading h2 {
-  line-height: var(--line-heading);
-}
-.portal-guardian-create-dialog .modal-title-icon {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  display: grid;
-  place-items: center;
-  inline-size: var(--guardian-dialog-icon-size);
-  block-size: var(--guardian-dialog-icon-size);
-  border-radius: var(--radius-card);
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-.portal-guardian-create-dialog .modal-subtitle {
-  margin: var(--space-1) 0 0;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-}
 .portal-guardian-create-dialog > .modal-content {
   display: grid;
   align-content: start;

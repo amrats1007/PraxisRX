@@ -366,7 +366,9 @@ export function MasterDataSettings({
               <option value="incomplete">
                 {ar ? "تحتاج اسمًا بالإنجليزية" : "Needs English name"}
               </option>
-              <option value="uncoded">{ar ? "بدون رمز" : "Without Code"}</option>
+              <option value="uncoded">
+                {ar ? "بدون رمز" : "Without Code"}
+              </option>
               <option value="duplicates">
                 {ar ? "المكررة" : "Duplicates"}
               </option>
@@ -579,7 +581,9 @@ export function MasterDataSettings({
                         !!item.nameAr?.trim() &&
                         diagnosisNeedsEnglishName(item) && (
                           <AdministrationStatus tone="warning">
-                            {ar ? "يحتاج اسمًا بالإنجليزية" : "Needs English name"}
+                            {ar
+                              ? "يحتاج اسمًا بالإنجليزية"
+                              : "Needs English name"}
                           </AdministrationStatus>
                         )}
                       {hierarchical && duplicates.has(item.id) && (
@@ -686,9 +690,7 @@ export function MasterDataSettings({
                         ar={lang === "ar"}
                         disabled={locked}
                         onFocus={() => pin(item.id)}
-                        onChange={(parentId) =>
-                          reparent(index, parentId)
-                        }
+                        onChange={(parentId) => reparent(index, parentId)}
                       />
                     )}
                     {activeCategory === "investigations" && (
@@ -867,6 +869,11 @@ export function MasterDataSettings({
       {newCategoryFor !== null && (
         <Modal
           title={lang === "ar" ? "إضافة فئة" : "Add Category"}
+          subtitle={
+            lang === "ar"
+              ? "أدخل اسم الفئة الجديدة"
+              : "Enter the new category name"
+          }
           closeLabel={lang === "ar" ? "إغلاق" : "Close"}
           onClose={() => setNewCategoryFor(null)}
         >

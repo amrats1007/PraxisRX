@@ -155,7 +155,7 @@ func addReportMetricContract(ctx context.Context, tx *sql.Tx, out map[string]any
 		add("financial."+item.key, "report-finance", source, item.period, "EGP_minor", "not applicable", "pending/rejected refunds excluded; signed adjustments retained", financial[item.key], sample, 0, 0, nil)
 	}
 	v := out["vaccinations"].(map[string]any)
-	for _, key := range []string{"clinicAdministrations", "historyEntries", "outsideEntries", "recommendations"} {
+	for _, key := range []string{"clinicAdministrations", "historyEntries", "outsideEntries"} {
 		var sample int64
 		switch value := v[key].(type) {
 		case int:
@@ -164,9 +164,6 @@ func addReportMetricContract(ctx context.Context, tx *sql.Tx, out map[string]any
 			sample = value
 		}
 		period := "original root registration created in Cairo period; latest saved revision"
-		if key == "recommendations" {
-			period = "latest saved recommendation created in Cairo period"
-		}
 		add("vaccinations."+key, "report-clinical", "latest saved vaccination records; legacy product registrations", period, "registrations", "not applicable", "superseded and unsaved records; history is not clinic administration", v[key], sample, 0, 0, nil)
 	}
 	for _, item := range []struct{ id, source, period, unit, exclusions string }{

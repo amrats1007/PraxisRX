@@ -133,7 +133,11 @@ export function QueuePanel({
   const { actor, lang, t, receptionAccessPending } = useApp();
   const sourceSettings = useRegistrationSources();
   const policy = useRegistrationPolicy();
-  const cancelBlocked = registrationPolicyBlock(policy, "cancel", lang === "ar");
+  const cancelBlocked = registrationPolicyBlock(
+    policy,
+    "cancel",
+    lang === "ar",
+  );
   const editBlocked = registrationPolicyBlock(
     policy,
     "registrationEdit",
@@ -247,8 +251,7 @@ export function QueuePanel({
   const identity = (row: ReceptionRow) => (
     <small className="reception-row-identity">
       <ReceptionFact Icon={UserRound}>
-        {(row.dobEstimated ? "≈ " : "") +
-          receptionAge(row.dob, requestBookingDay(day.serverNow), lang)}
+        {receptionAge(row.dob, requestBookingDay(day.serverNow), lang)}
       </ReceptionFact>
     </small>
   );

@@ -1,4 +1,3 @@
-import { Users } from "lucide-react";
 import { list, type Row } from "./api";
 import Modal from "./modal";
 import { Rows, State, useApp, useResource } from "./ui";
@@ -18,7 +17,11 @@ export function PatientDirectoryGuardians({
   return (
     <Modal
       title={ar ? "أولياء الأمور" : "Guardians"}
-      titleIcon={<Users size={22} aria-hidden="true" />}
+      subtitle={
+        ar
+          ? "أولياء الأمور المرتبطون بملف المريض"
+          : "Guardians linked to the patient file"
+      }
       className="patient-directory-guardians"
       loading={profile.loading}
       onClose={onClose}

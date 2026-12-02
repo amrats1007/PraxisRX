@@ -111,17 +111,15 @@ func TestFollowupVisitTypeAndDateSaveWithoutInstructions(t *testing.T) {
 		t.Fatal("follow-up was not saved", status, err)
 	}
 }
-func TestHistoricalVaccinationAndRecommendationAreSeparateFromCurrentStockAdministration(t *testing.T) {
+func TestHistoricalVaccinationIsSeparateFromCurrentStockAdministration(t *testing.T) {
 	h := setup(t)
 	history := h.create("vaccination-history", `{"patientId":"p","vaccineName":"Reported vaccine","administeredDate":"2024-10-06","doseStatus":"unknown","source":"document","evidenceNote":"Physician reviewed vaccination card"}`, "history")
 	h.savedRecord(history)
-	recommendation := h.create("vaccination-recommendations", `{"patientId":"p","visitId":"v","vaccineName":"Doctor-entered recommendation","doseAmount":0.5,"doseUnit":"ml","targetDate":"2026-10-07","instructions":"Physician-entered plan"}`, "recommend")
-	h.savedRecord(recommendation)
 	var movements, discrepancies int
 	h.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name='stock_movements'").Scan(&movements)
 	h.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name='stock_discrepancies'").Scan(&discrepancies)
 	if movements != 0 || discrepancies != 0 {
-		t.Fatal("historical/recommended vaccination fabricated current stock", movements, discrepancies)
+		t.Fatal("historical vaccination fabricated current stock", movements, discrepancies)
 	}
 }
 func TestFollowupSaveAndRevisionsAfterRoomExitPreserveMedicalRecord(t *testing.T) {

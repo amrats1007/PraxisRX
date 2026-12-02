@@ -15,9 +15,8 @@ import { ResourceLoadingBoundary } from "./resource-loading-boundary";
 
 export interface ModalProps {
   title: string;
-  titleIcon?: ReactNode;
-  titleBadge?: ReactNode;
-  subtitle?: ReactNode;
+  /** Every dialog heading is a title and a short descriptive subtitle. */
+  subtitle: string;
   children: ReactNode;
   onClose: () => void;
   closeLabel: string;
@@ -30,8 +29,6 @@ export interface ModalProps {
 
 export default function Modal({
   title,
-  titleIcon,
-  titleBadge,
   subtitle,
   children,
   onClose,
@@ -124,26 +121,14 @@ export default function Modal({
       >
         {ready && <DataLoadingIndicator embedded />}
         <div className="modal-heading">
-          {subtitle ? (
-            <div className="modal-title-meta">
-              <h2 id={titleId} dir="auto">
-                {titleIcon && (
-                  <span className="modal-title-icon">{titleIcon}</span>
-                )}
-                {title}
-                {titleBadge && <> {titleBadge}</>}
-              </h2>
-              <p className="modal-subtitle">{subtitle}</p>
-            </div>
-          ) : (
+          <div className="modal-title-meta">
             <h2 id={titleId} dir="auto">
-              {titleIcon && (
-                <span className="modal-title-icon">{titleIcon}</span>
-              )}
               {title}
-              {titleBadge && <> {titleBadge}</>}
             </h2>
-          )}
+            <p className="modal-subtitle" dir="auto">
+              {subtitle}
+            </p>
+          </div>
           <ActionButton
             action="close"
             iconOnly

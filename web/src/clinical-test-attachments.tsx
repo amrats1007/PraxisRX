@@ -330,15 +330,6 @@ export function useClinicalTestAttachments({
             ? "ملفات PDF أو صور، بحد أقصى 25 ميجابايت لكل ملف. يمكنك اختيار أكثر من مرفق."
             : "PDF files or images, up to 25 MB each. You can select multiple attachments."}
         </small>
-        {!!queue.length && (
-          <ul className="clinical-test-attachment-queue">
-            {queue.map((item, index) => (
-              <li key={index}>
-                <bdi dir="auto">{item.file.name}</bdi>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
       {inlineError && <p role="alert">{inlineError}</p>}
     </section>

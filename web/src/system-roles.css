@@ -124,43 +124,6 @@
   width: min(820px, calc(100% - 32px));
   border-radius: 18px;
 }
-.app-modal.system-role-accounts-dialog > .modal-heading {
-  gap: 16px;
-  padding: 20px;
-}
-.system-role-accounts-dialog .modal-heading h2 {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  font-size: 1.05rem;
-  line-height: 1.6;
-}
-.system-role-accounts-dialog .modal-title-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 42px;
-  height: 42px;
-  border: 1px solid color-mix(in srgb, var(--teal) 18%, var(--border));
-  border-radius: 12px;
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-.system-role-accounts-total {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-width: 28px;
-  height: 28px;
-  padding-inline: 7px;
-  border-radius: 8px;
-  background: var(--teal-soft);
-  color: var(--teal);
-  font-size: var(--font-size-small);
-  font-variant-numeric: tabular-nums;
-}
 .app-modal.system-role-accounts-dialog > .modal-content {
   padding: 20px;
 }
@@ -243,19 +206,6 @@
 @media (max-width: 480px) {
   .app-modal.system-role-accounts-dialog > :is(.modal-heading, .modal-content) {
     padding: 16px;
-  }
-  .system-role-accounts-dialog .modal-heading {
-    align-items: flex-start;
-  }
-  .system-role-accounts-dialog .modal-heading h2 {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-    gap: 8px;
-    font-size: 0.95rem;
-  }
-  .system-role-accounts-dialog .modal-title-icon {
-    flex-basis: 34px;
-    height: 34px;
-    border-radius: 10px;
   }
   .system-role-accounts-list {
     overflow-x: auto;

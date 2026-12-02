@@ -10,7 +10,6 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
-type optionalVaccinationRecommendation struct{}
 type vaccinationEncounterPart struct {
 	ID      string          `json:"id,omitempty"`
 	Version int64           `json:"version,omitempty"`
@@ -21,7 +20,6 @@ type vaccinationEncounterInput struct {
 	VisitID   string                    `json:"visitId"`
 	Mode      string                    `json:"mode,omitempty"`
 	History   *vaccinationEncounterPart `json:"history"`
-	Next      *vaccinationEncounterPart `json:"next,omitempty"`
 	Reason    string                    `json:"reason"`
 }
 
@@ -166,21 +164,6 @@ func vaccinationEncounterGroup(record map[string]any) string {
 	body, _ := record["body"].(map[string]any)
 	return textField(body, "vaccinationEncounterId")
 }
-func currentVaccinationNext(ctx context.Context, tx *sql.Tx, group string) (map[string]any, error) {
-	if group == "" {
-		return nil, nil
-	}
-	var id string
-	err := tx.QueryRowContext(ctx, `SELECT id FROM records r WHERE kind='vaccination_recommendation' AND status='saved' AND json_extract(body,'$.vaccinationEncounterId')=? AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id) ORDER BY created_at DESC,id DESC LIMIT 1`, group).Scan(&id)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return one(ctx, tx, "SELECT "+recordCols+" FROM records WHERE id=?", id)
-}
-
 func (s *Service) saveVaccinationEncounter(w http.ResponseWriter, r *http.Request) {
 	var in vaccinationEncounterInput
 	if err := core.Decode(r, &in); err != nil {
@@ -204,72 +187,26 @@ func (s *Service) saveVaccinationEncounter(w http.ResponseWriter, r *http.Reques
 		if group == "" {
 			group = core.ID()
 		}
-		existingNext, err := currentVaccinationNext(ctx, tx, group)
+		body, _ := vaccinationPartBody(in.History)
+		if history != nil {
+			body["amendment"] = map[string]any{"sourceId": in.History.ID, "reason": in.Reason}
+		}
+		record, err := s.insertRecord(ctx, tx, core.ActorFrom(ctx), recordInput{in.PatientID, in.VisitID, historyKind, json.RawMessage(core.JSON(body))}, in.History.ID)
 		if err != nil {
 			return nil, err
 		}
-		if existingNext != nil && (existingNext["patientId"] != in.PatientID || textField(existingNext, "visitId") != in.VisitID) {
-			return nil, core.E("conflict", 409)
+		canonical, ok := record["body"].(map[string]any)
+		if !ok {
+			return nil, core.E("invalid_configuration", 409)
 		}
-		if in.Next != nil {
-			if _, err = vaccinationPartBody(in.Next); err != nil {
-				return nil, err
-			}
-			next, readErr := vaccinationEncounterRecord(ctx, tx, in, in.Next, "vaccination_recommendation")
-			if readErr != nil {
-				return nil, readErr
-			}
-			if next != nil && vaccinationEncounterGroup(next) != "" && vaccinationEncounterGroup(next) != group {
-				return nil, core.E("conflict", 409)
-			}
-			if existingNext != nil && existingNext["id"] != in.Next.ID {
-				return nil, core.E("conflict", 409)
-			}
+		canonical["vaccinationEncounterId"] = group
+		if _, err = tx.ExecContext(ctx, `UPDATE records SET body=? WHERE id=?`, core.JSON(canonical), record["id"]); err != nil {
+			return nil, err
 		}
-		save := func(part *vaccinationEncounterPart, kind string) (map[string]any, error) {
-			if part == nil {
-				return existingNext, nil
-			}
-			body, _ := vaccinationPartBody(part)
-			previous, err := vaccinationEncounterRecord(ctx, tx, in, part, kind)
-			if err != nil {
-				return nil, err
-			}
-			if kind == "vaccination_recommendation" && !vaccinationPartPresent(body) {
-				if previous != nil {
-					_, err = tx.ExecContext(ctx, `UPDATE records SET status='superseded',version=version+1 WHERE id=?`, part.ID)
-				}
-				return nil, err
-			}
-			if previous != nil {
-				body["amendment"] = map[string]any{"sourceId": part.ID, "reason": in.Reason}
-			}
-			saveCtx := ctx
-			if kind == "vaccination_recommendation" {
-				saveCtx = context.WithValue(ctx, optionalVaccinationRecommendation{}, true)
-			}
-			record, err := s.insertRecord(saveCtx, tx, core.ActorFrom(ctx), recordInput{in.PatientID, in.VisitID, kind, json.RawMessage(core.JSON(body))}, part.ID)
-			if err != nil {
-				return nil, err
-			}
-			canonical, ok := record["body"].(map[string]any)
-			if !ok {
-				return nil, core.E("invalid_configuration", 409)
-			}
-			canonical["vaccinationEncounterId"] = group
-			if _, err = tx.ExecContext(ctx, `UPDATE records SET body=? WHERE id=?`, core.JSON(canonical), record["id"]); err != nil {
-				return nil, err
-			}
-			return one(ctx, tx, "SELECT "+recordCols+" FROM records WHERE id=?", record["id"])
-		}
-		savedHistory, err := save(in.History, historyKind)
+		savedHistory, err := one(ctx, tx, "SELECT "+recordCols+" FROM records WHERE id=?", record["id"])
 		if err != nil {
 			return nil, err
 		}
-		savedNext, err := save(in.Next, "vaccination_recommendation")
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"history": savedHistory, "next": savedNext}, nil
+		return map[string]any{"history": savedHistory}, nil
 	})
 }

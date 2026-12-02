@@ -41,9 +41,19 @@
     .clinical-history-test-groups
   )
   :is(h3, h4) {
-  font-size: var(--font-size-body);
   font-weight: 600;
   line-height: var(--line-heading);
+}
+.clinical-details-content
+  :is(
+    .modal-content,
+    .clinical-history-dialog-body,
+    .clinical-history-test-groups
+  )
+  :is(h3, h4):not(
+    :where(.booking-test-results > h3, .team-recorded-results-heading)
+  ) {
+  font-size: var(--font-size-body);
 }
 .clinical-summary-dialog.clinical-details-dialog {
   width: min(720px, calc(100% - 32px));
@@ -51,33 +61,6 @@
   border-color: color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: 20px;
   box-shadow: 0 24px 80px #071c3440;
-}
-.clinical-details-dialog .modal-heading {
-  align-items: flex-start;
-  gap: 16px;
-  padding: 20px 24px 18px;
-  border-block-end-color: color-mix(in srgb, var(--border) 60%, transparent);
-}
-.clinical-details-dialog .modal-title-meta {
-  min-width: 0;
-}
-.clinical-details-dialog .modal-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--font-size-section);
-  line-height: var(--line-heading);
-  color: var(--navy);
-}
-.clinical-details-dialog :where(.modal-title-icon) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--teal-soft);
-  color: var(--teal);
 }
 .app-modal:is(.clinical-details-dialog, .clinical-history-dialog) {
   --clinical-dialog-content-spacing: 18px;
@@ -193,18 +176,6 @@
     width: calc(100% - 24px);
     max-height: calc(100dvh - 24px);
     border-radius: 16px;
-  }
-  .clinical-details-dialog .modal-heading {
-    gap: 10px;
-    padding: 16px;
-  }
-  .clinical-details-dialog .modal-heading h2 {
-    gap: 9px;
-  }
-  .clinical-details-dialog :where(.modal-title-icon) {
-    flex-basis: 36px;
-    height: 36px;
-    border-radius: 10px;
   }
   .clinical-details-dialog .modal-content {
     padding: 14px;

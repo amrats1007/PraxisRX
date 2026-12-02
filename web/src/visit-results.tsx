@@ -315,7 +315,12 @@ export function VisitResults({
               )}
             </p>
           )}
-          {!!external.data?.length && <TeamRecordedResultsHeading lang={lang} />}
+          {!!external.data?.length && (
+            <TeamRecordedResultsHeading
+              lang={lang}
+              count={external.data.length}
+            />
+          )}
           {(external.data || []).map((x) => (
             <ExternalResultCard key={x.id} id={x.id} compact={compact} />
           ))}

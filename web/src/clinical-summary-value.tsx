@@ -45,10 +45,7 @@ export function ClinicalSummaryValue({
   details?: ReactNode;
   forceDetails?: boolean;
   detailsLabel?: string;
-  detailsDialog?: Pick<
-    ModalProps,
-    "titleIcon" | "titleBadge" | "subtitle" | "className"
-  > & {
+  detailsDialog?: Partial<Pick<ModalProps, "subtitle" | "className">> & {
     closeAction?: boolean;
   };
   actions?: ReactNode;
@@ -124,9 +121,12 @@ export function ClinicalSummaryValue({
         <ClinicalDetailsModal
           id={id}
           title={title}
-          titleIcon={detailsDialog?.titleIcon}
-          titleBadge={detailsDialog?.titleBadge}
-          subtitle={detailsDialog?.subtitle}
+          subtitle={
+            detailsDialog?.subtitle ||
+            (lang === "ar"
+              ? "التفاصيل الكاملة المسجلة"
+              : "Full recorded details")
+          }
           closeLabel={lang === "ar" ? "إغلاق" : "Close"}
           className={detailsDialog?.className}
           onClose={() => setOpened(false)}

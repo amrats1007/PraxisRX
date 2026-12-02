@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import type { Row } from "./api";
 import Modal from "./modal";
 import { PatientDemographics } from "./patient-demographics";
-import { PatientName } from "./patient-name";
 import { useApp } from "./ui";
 import "./reception-dialogs.css";
 import "./registration-design.css";
@@ -26,7 +25,11 @@ export function PatientDemographicsDialog({
       id="reception-registration-dialog"
       className="registration-design registration-design--patient-only patient-demographics-dialog"
       title={lang === "ar" ? "تعديل البيانات الأساسية" : "Edit Basic Details"}
-      subtitle={<PatientName>{patient.name}</PatientName>}
+      subtitle={
+        lang === "ar"
+          ? "اسم المريض وبيانات الميلاد والاتصال"
+          : "Patient name, birth and contact details"
+      }
       closeLabel={t("close")}
       onClose={onClose}
       footer={

@@ -1536,7 +1536,11 @@ function App() {
                     )}
                   </State>
                 </main>
-                <Attribution publicPage dark={dark} />
+                <Attribution
+                  publicPage
+                  dark={dark}
+                  policies={clinic.policies}
+                />
               </>
             ) : (
               <>
@@ -1844,6 +1848,11 @@ function App() {
               <Modal
                 id="app-install-dialog"
                 title={t("install")}
+                subtitle={
+                  lang === "ar"
+                    ? "خطوات تثبيت التطبيق على هذا الجهاز"
+                    : "Steps to install the app on this device"
+                }
                 closeLabel={lang === "ar" ? "إغلاق" : "Close"}
                 onClose={() => setInstallHelp(false)}
               >
@@ -2019,12 +2028,11 @@ function Attribution({
 }) {
   const { lang, t, actor } = React.useContext(AppContext);
   const staffWorkspace = actor?.portal === "staff";
-  const showPolicyLinks = !publicPage && actor?.portal === "guardian";
   const [selected, setSelected] = useState<string | null>(null);
   const footerSystem = React.useRef<HTMLDivElement>(null);
   useLineSeparators(footerSystem, lang);
   const policies = useResource<Row[]>(
-    showPolicyLinks && selected ? "/public/policies" : null,
+    !staffWorkspace && selected ? "/public/policies" : null,
   );
   const policy =
     policies.data?.find(
@@ -2035,8 +2043,10 @@ function Attribution({
     privacy: t("privacy"),
     refund: t("refund"),
   };
+  // Before setup the clinic details are not loaded, so the footer reads the
+  // published policies itself to name its links.
   const listedPolicies = useResource<Row[]>(
-    showPolicyLinks && !publishedPolicies ? "/public/policies" : null,
+    !staffWorkspace && !publishedPolicies ? "/public/policies" : null,
   );
   const footerPolicies = publishedPolicies || listedPolicies.data;
   // The policy shown for a kind is the one in the interface language, else its
@@ -2085,7 +2095,7 @@ function Attribution({
             </span>
           </div>
         </div>
-        {showPolicyLinks && footerLinks.length > 0 && (
+        {!staffWorkspace && footerLinks.length > 0 && (
           <nav
             className="footer-policy-links"
             aria-label={lang === "ar" ? "سياسات العيادة" : "Clinic Policies"}
@@ -2125,10 +2135,15 @@ function Attribution({
             : ". All rights to the system are reserved."}
         </p>
       </div>
-      {showPolicyLinks && selected && (
+      {!staffWorkspace && selected && (
         <Modal
           id="clinic-footer-policy"
           title={policy?.title || footerLabel(selected)}
+          subtitle={
+            lang === "ar"
+              ? "سياسة العيادة المعتمدة"
+              : "The clinic's published policy"
+          }
           closeLabel={lang === "ar" ? "إغلاق السياسة" : "Close Policy"}
           onClose={() => setSelected(null)}
         >

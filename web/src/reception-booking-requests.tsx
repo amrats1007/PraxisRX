@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarX2,
-  FlaskConical,
   Search,
   UserX,
   UsersRound,
@@ -532,11 +531,8 @@ export function ReceptionBookingRequests({
         !!resultsRequest.guardianRequest?.testResults?.length && (
           <Modal
             title={ar ? "نتائج فحوصات خارجية" : "External Test Results"}
-            titleIcon={<FlaskConical size={18} aria-hidden="true" />}
-            titleBadge={
-              <small>
-                {ar ? "كما أبلغ بها ولي الأمر" : "As reported by the guardian"}
-              </small>
+            subtitle={
+              ar ? "كما أبلغ بها ولي الأمر" : "As reported by the guardian"
             }
             closeLabel={ar ? "إغلاق" : "Close"}
             onClose={() => setResultsRequestId(null)}

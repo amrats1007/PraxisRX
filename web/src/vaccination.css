@@ -66,9 +66,6 @@
 .vaccination-form-section > .field {
   margin-block-end: 14px;
 }
-.vaccination-legacy-recommendations {
-  margin-block-start: 20px;
-}
 .vaccination-target-age {
   grid-column: 1 / -1;
   display: grid;
@@ -148,38 +145,6 @@
 }
 .vaccination-confirmation-dialog {
   width: min(600px, calc(100vw - 24px));
-}
-:is(.vaccination-print-dialog, .vaccination-confirmation-dialog)
-  .modal-heading
-  h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--navy);
-}
-:is(.vaccination-print-dialog, .vaccination-confirmation-dialog)
-  :where(.modal-title-icon) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-@media (max-width: 599px) {
-  :is(.vaccination-print-dialog, .vaccination-confirmation-dialog)
-    .modal-heading
-    h2 {
-    gap: 9px;
-  }
-  :is(.vaccination-print-dialog, .vaccination-confirmation-dialog)
-    :where(.modal-title-icon) {
-    flex-basis: 36px;
-    height: 36px;
-    border-radius: 10px;
-  }
 }
 .vaccination-record-dialog {
   width: min(680px, calc(100vw - 24px));

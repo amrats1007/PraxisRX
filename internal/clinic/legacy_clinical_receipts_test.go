@@ -144,13 +144,13 @@ func TestLegacyProfileReceiptUsesCurrentOriginalRow(t *testing.T) {
 	assertClinicalReceiptUnchanged(t, h, "legacy", stored)
 }
 
-func TestLegacyVaccinationReceiptProjectsBothExactParts(t *testing.T) {
+func TestLegacyVaccinationReceiptProjectsExactHistory(t *testing.T) {
 	h := setup(t)
-	body := `{"patientId":"p","visitId":"v","history":{"body":{"answers":{"vaccineName":"Given","administeredDate":"2026-10-05"}}},"next":{"body":{"answers":{"vaccineName":"Next"}}}}`
+	body := `{"patientId":"p","visitId":"v","history":{"body":{"answers":{"vaccineName":"Given","administeredDate":"2026-10-05"}}}}`
 	out := h.expect("staff", "vaccination-encounters", body, "legacy-vaccination", 200)
 	legacy := out["data"].(map[string]any)
 	ids := map[string]string{}
-	for _, part := range []string{"history", "next"} {
+	for _, part := range []string{"history"} {
 		row := legacy[part].(map[string]any)
 		ids[part] = row["id"].(string)
 		row["status"], row["signedBy"], row["signedAt"] = "draft", nil, nil
@@ -161,7 +161,7 @@ func TestLegacyVaccinationReceiptProjectsBothExactParts(t *testing.T) {
 	if code != 200 {
 		t.Fatal(code, out)
 	}
-	for _, part := range []string{"history", "next"} {
+	for _, part := range []string{"history"} {
 		row := out["data"].(map[string]any)[part].(map[string]any)
 		if row["id"] != ids[part] || row["status"] != "saved" {
 			t.Fatal(part, row)

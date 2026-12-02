@@ -23,7 +23,7 @@
   width: 65%;
   height: 65%;
 }
-.patient-name-icon:is(.clinical-room-avatar, .guardian-child-avatar) {
+.patient-name-icon.clinical-room-avatar {
   background: var(--surface);
   border-radius: 7px;
 }

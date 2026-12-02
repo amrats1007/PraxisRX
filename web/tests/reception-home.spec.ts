@@ -136,7 +136,7 @@ for (const lang of ["ar", "en"] as const) {
       ar ? "كشف" : "Examination",
     );
     await expect(badges.locator(".room-patient-file")).toHaveText("2046");
-    await expect(badges.locator(".room-patient-age")).toContainText("≈");
+    await expect(badges.locator(".room-patient-age")).not.toContainText("≈");
     await expect(badges.locator(".room-patient-dob time")).toHaveAttribute(
       "datetime",
       fixture.day().room.dob,
@@ -495,6 +495,8 @@ test("populated Arabic home preserves waiting and room context on desktop and ph
         visitId: "normal-room",
         patientName: "علي أحمد الزهراني",
         priority: "normal",
+        dob: rows[1].dob,
+        dobEstimated: true,
       },
     ],
     counts: {
@@ -512,7 +514,12 @@ test("populated Arabic home preserves waiting and room context on desktop and ph
   await expect(page.locator(".reception-home-waiting tbody tr")).toHaveCount(3);
   await expect(
     page.locator(".reception-home-waiting tbody .reception-home-age-column"),
-  ).toHaveText(["18 يوم", "≈ 5 سنوات و5 أشهر", "تاريخ الميلاد غير مسجل"]);
+  ).toHaveText(["18 يوم", "5 سنوات و5 أشهر", "تاريخ الميلاد غير مسجل"]);
+  const estimatedRoom = page.locator('[data-visit-id="normal-room"]');
+  await expect(estimatedRoom.locator(".room-patient-age")).toHaveText(
+    "5 سنوات و5 أشهر",
+  );
+  await expect(estimatedRoom.locator(".room-patient-dob")).toContainText("≈");
   const rowBackgrounds = await page
     .locator(".reception-home-waiting tbody tr")
     .evaluateAll((rows) =>

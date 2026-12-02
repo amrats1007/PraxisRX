@@ -5,7 +5,6 @@ import { ClipboardCheck } from "lucide-react";
 import { api, type Row } from "./api";
 import { useApp } from "./ui";
 import { hasPermission } from "./workspace-model";
-import { PatientName } from "./patient-name";
 import Modal from "./modal";
 import { useApplicationMutation } from "./application-access";
 
@@ -84,7 +83,11 @@ export function FinishConsultation({
       {open && (
         <Modal
           title={ar ? "إنهاء الكشف" : "Finish Consultation"}
-          subtitle={<PatientName>{visit.patientName}</PatientName>}
+          subtitle={
+            ar
+              ? "مراجعة الكشف قبل إنهائه وإرساله"
+              : "Review the consultation before finishing it"
+          }
           onClose={() => !busy && setOpen(false)}
           closeLabel={ar ? "إغلاق" : "Close"}
         >

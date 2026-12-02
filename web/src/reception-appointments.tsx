@@ -436,7 +436,7 @@ export function AppointmentsPanel({
     <small className="reception-row-identity">
       {row.dob && (
         <ReceptionFact Icon={UserRound}>
-          {(row.dobEstimated ? "≈ " : "") + receptionAge(row.dob, day, lang)}
+          {receptionAge(row.dob, day, lang)}
         </ReceptionFact>
       )}
     </small>
@@ -611,7 +611,9 @@ export function AppointmentsPanel({
               }}
               confirmation={{
                 title: ar ? "تأكيد تسجيل الحضور" : "Confirm Attendance",
-                subject: <PatientName>{row.patientName}</PatientName>,
+                subtitle: ar
+                  ? "إضافة المريض إلى قائمة الانتظار"
+                  : "Add the patient to the waiting list",
                 message: ar
                   ? "هل تريد تسجيل حضور المريض وإضافته إلى قائمة الانتظار؟"
                   : "Record this patient's attendance and add them to the waiting list?",

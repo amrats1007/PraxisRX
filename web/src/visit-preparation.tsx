@@ -8,6 +8,7 @@ import Modal from "./modal";
 import {
   type ReceptionRow,
   receptionCapabilities,
+  receptionLabel,
   receptionVisitActionPermissions,
   type ReceptionVisitAction,
 } from "./reception-model";
@@ -16,7 +17,6 @@ import { VisitIntake } from "./visit-intake";
 import { VisitPaymentMethod } from "./visit-payment-method";
 import { VisitPaymentChoice } from "./visit-payment-choice";
 import { VisitResults } from "./visit-results";
-import { PatientName } from "./patient-name";
 import { RoomExitForm } from "./room-exit";
 import { useRegistrationSources } from "./registration-sources";
 import { visitTypeChoiceLabel, visitTypeChoices } from "./visit-type-choices";
@@ -112,6 +112,38 @@ export function VisitPreparation({
     entry: ["دخول الغرفة", "Enter Room"],
     exit: ["خروج من الغرفة", "Exit Room"],
   };
+  const subtitles: Record<ReceptionVisitAction, [string, string]> = {
+    measurements: [
+      "الشكوى الرئيسية والقياسات قبل الكشف",
+      "Chief complaint and measurements before the consultation",
+    ],
+    results: [
+      "نتائج الفحوصات المطلوبة لهذه الزيارة",
+      "Results of the tests requested for this visit",
+    ],
+    payment: [
+      "طريقة الدفع المسجلة للزيارة",
+      "Payment method recorded for the visit",
+    ],
+    refund: [
+      "المبالغ المدفوعة وتسجيل الاسترداد",
+      "Paid amounts and refund entry",
+    ],
+    cancel: [
+      "سبب الإلغاء وتأكيد إلغاء الزيارة",
+      "Cancellation reason and confirmation",
+    ],
+    unarrive: [
+      "إعادة الزيارة إلى قائمة الحجوزات",
+      "Return the visit to the bookings list",
+    ],
+    edit: ["بيانات الزيارة ونوعها وموعدها", "Visit details, type and schedule"],
+    entry: ["إدخال المريض إلى غرفة الكشف", "Send the patient into the room"],
+    exit: [
+      "اختر ما يحدث للزيارة عند الخروج",
+      "Choose what happens to the visit",
+    ],
+  };
   const footer = (
     <div className="reception-dialog-footer reception-preparation-footer">
       {(entryOnly || exitOnly) && (
@@ -156,9 +188,7 @@ export function VisitPreparation({
                 : undefined
       }
       title={titles[focus][ar ? 0 : 1]}
-      subtitle={
-        <PatientName>{current.patientName || visit.patientName}</PatientName>
-      }
+      subtitle={subtitles[focus][ar ? 0 : 1]}
       closeLabel={ar ? "إغلاق" : "Close"}
       onClose={onClose}
       footer={fixedFooter ? footer : undefined}
@@ -240,8 +270,14 @@ export function VisitPreparation({
                     name="priority"
                     label={ar ? "الأولوية" : "Priority"}
                     options={[
-                      { value: "normal", label: ar ? "عادي" : "Normal" },
-                      { value: "urgent", label: ar ? "عاجل" : "Urgent" },
+                      {
+                        value: "normal",
+                        label: receptionLabel("normal", lang),
+                      },
+                      {
+                        value: "urgent",
+                        label: receptionLabel("urgent", lang),
+                      },
                     ]}
                   />
                   <Field

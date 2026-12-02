@@ -3477,12 +3477,15 @@ for (const lang of ["ar", "en"] as const)
       await overview.locator(".file-medical-data-vaccines").screenshot({
         path: info.outputPath(`medical-data-vaccines-${lang}.png`),
       });
-      // Name, dose and target date share the next vaccination's one line.
+      // The next vaccination's line shows only its name and dose; the target
+      // date stays in the details.
       const nextLine = next.locator(".clinical-summary-preview");
       await expect(nextLine).toContainText(
         ar ? "تطعيم قادم" : "Future vaccine",
       );
-      await expect(nextLine).toContainText(ar ? "2032/05/12" : "12/05/2032");
+      await expect(nextLine).not.toContainText(
+        ar ? "2032/05/12" : "12/05/2032",
+      );
       await next
         .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
         .click();
@@ -3552,6 +3555,9 @@ for (const lang of ["ar", "en"] as const)
     );
     for (const result of f.resources["/staff/external-results"])
       f.resources[`/staff/external-results/${result.id}`] = result;
+    f.resources["/staff/visits/open/booking-test-results"] = {
+      testResults: [{ name: "Guardian test result" }],
+    };
     f.resources["/staff/attachments"] = [
       {
         id: "report",
@@ -3584,6 +3590,19 @@ for (const lang of ["ar", "en"] as const)
           exact: true,
         }),
       ).toBeVisible();
+      await expect(
+        card.locator(".team-recorded-results-heading .booking-test-results-count"),
+      ).toHaveText("1");
+      await expect(card.locator(".team-recorded-results-heading")).toHaveCSS(
+        "font-size",
+        "14px",
+      );
+      if (visitId === "open") {
+        await expect(card.locator(".booking-test-results > h3")).toHaveCSS(
+          "font-size",
+          "14px",
+        );
+      }
       await expect(card).toContainText(`Sample instructions ${visitId}`);
       await card
         .locator(".visit-result-details > summary")
@@ -7291,7 +7310,7 @@ for (const { width, lang, theme } of [
   });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} patient identity shows the estimated marker before age and birth date`, async ({
+  test(`${lang} patient identity shows the estimated marker only before birth date`, async ({
     page,
   }, testInfo) => {
     const f = await fixture(page, {
@@ -7306,7 +7325,7 @@ for (const lang of ["ar", "en"] as const)
       .last()
       .locator(".file-details-facts");
     await expect(identity.locator('[data-field="age"] dd')).toHaveText(
-      lang === "ar" ? "≈ 9 سنوات و8 أشهر" : "≈ 9 years 8 months",
+      lang === "ar" ? "9 سنوات و8 أشهر" : "9 years 8 months",
     );
     await expect(identity.locator('[data-field="dob"] dd')).toHaveText(
       lang === "ar" ? "≈ 2020/05/12" : "≈ 12/05/2020",

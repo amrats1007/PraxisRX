@@ -842,6 +842,10 @@ export function InternetAccess() {
       {confirming && (
         <Modal
           title={t(["تأكيد التغيير", "Confirm Change"])}
+          subtitle={t([
+            "أدخل كلمة المرور لتأكيد تغيير إعدادات الوصول",
+            "Enter your password to confirm the access change",
+          ])}
           onClose={() => {
             setConfirming(null);
             setPassword("");

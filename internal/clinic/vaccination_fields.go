@@ -125,11 +125,6 @@ func normalizeVaccination(ctx context.Context, tx *sql.Tx, kind string, raw json
 		fields = config.ActiveExaminationFields(config.VaccinationDefinitions(kind, definitions))
 	}
 	// Only canonical definitions and their answers enter a configured record.
-	if kind == "vaccination_recommendation" && ctx.Value(optionalVaccinationRecommendation{}) == true {
-		for i := range fields {
-			fields[i].Required = false
-		}
-	}
 	if answers, ok := body["answers"].(map[string]any); ok {
 		config.RemoveHiddenExaminationAnswers(fields, answers)
 	}

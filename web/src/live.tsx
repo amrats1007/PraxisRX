@@ -110,6 +110,7 @@ export function useLive(
           "backup",
           "identity",
           "messages",
+          "message-avatars",
         ]);
       };
       socket.onmessage = (message) => {

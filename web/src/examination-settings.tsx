@@ -126,12 +126,8 @@ function ExaminationSettingsEditor({
     : allOriginal;
   const fieldListTitle = vaccinationMode
     ? ar
-      ? vaccinationMode !== "recommendation"
-        ? "بنود تسجيل التطعيم"
-        : "بنود التطعيم القادم"
-      : vaccinationMode !== "recommendation"
-        ? "Vaccination Recording Fields"
-        : "Next Vaccination Fields"
+      ? "بنود تسجيل التطعيم"
+      : "Vaccination Recording Fields"
     : medicalHistory
       ? ar
         ? "بنود التاريخ المرضى"
@@ -160,9 +156,7 @@ function ExaminationSettingsEditor({
   const fieldName = (field: Row) =>
     examinationLabel(field, ar) || (ar ? "بند جديد" : "New Field");
   const emptyContext = vaccinationMode
-    ? vaccinationMode === "recommendation"
-      ? "clinicalVaccinationRecommendationSettings"
-      : "clinicalVaccinationAdministrationSettings"
+    ? "clinicalVaccinationAdministrationSettings"
     : medicalHistory
       ? "clinicalHistorySettings"
       : "clinicalExaminationSettings";
@@ -329,12 +323,7 @@ function ExaminationSettingsEditor({
                 <button
                   type="button"
                   className="primary admin-record-add"
-                  disabled={
-                    busy ||
-                    !online ||
-                    !applicationWritable ||
-                    !canAdd
-                  }
+                  disabled={busy || !online || !applicationWritable || !canAdd}
                   onClick={add}
                 >
                   <Plus size={17} aria-hidden="true" />

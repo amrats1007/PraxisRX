@@ -1469,7 +1469,7 @@ for (const lang of ["ar", "en"] as const) {
       await expect(
         rows.nth(1).locator('td[data-column="phone"] .reception-fact > span'),
       ).toHaveText(f.ar ? "غير مسجل" : "Not Recorded");
-      await expect(rows.nth(1).locator('td[data-column="age"]')).toContainText(
+      await expect(rows.nth(1).locator('td[data-column="age"]')).not.toContainText(
         "≈",
       );
       const metadataOverflow = await first.evaluate((row) =>

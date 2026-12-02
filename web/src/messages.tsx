@@ -24,7 +24,6 @@ import {
   MessageSquarePlus,
   MessagesSquare,
   Paperclip,
-  Phone,
   Search,
   SendHorizontal,
   Stethoscope,
@@ -46,6 +45,7 @@ type Guardian = {
   nameEn: string;
   phone: string;
   active: boolean;
+  hasAvatar?: boolean;
   children: Child[];
 };
 type MessageFile = {
@@ -331,13 +331,25 @@ function Avatar({
   name,
   tone,
   size,
+  guardian,
 }: {
   name: string;
   tone?: "clinic";
   size?: "large";
+  guardian?: Guardian;
 }) {
+  const { applicationScope } = useApp();
+  const [ref, near] = useNearViewport<HTMLSpanElement>();
+  const photo = useResource<{ avatar: string }>(
+    near && guardian?.hasAvatar
+      ? `/staff/messages/${encodeURIComponent(guardian.id)}/avatar`
+      : null,
+    "append",
+    { applicationScope },
+  );
   return (
     <span
+      ref={ref}
       className="message-avatar"
       data-tone={tone}
       data-hue={tone ? undefined : avatarHue(name)}
@@ -346,6 +358,8 @@ function Avatar({
     >
       {tone === "clinic" ? (
         <Stethoscope size={size ? 20 : 18} />
+      ) : guardian?.hasAvatar && photo.data?.avatar ? (
+        <img className="message-avatar-photo" src={photo.data.avatar} alt="" />
       ) : (
         initials(name) || "؟"
       )}
@@ -1171,7 +1185,7 @@ function GuardianPicker({
           return (
             <li key={guardian.id}>
               <button type="button" onClick={() => onPick(guardian)}>
-                <Avatar name={name} />
+                <Avatar name={name} guardian={guardian} />
                 <span>
                   <strong>{name}</strong>
                   <small>
@@ -1309,7 +1323,7 @@ function StaffMessages() {
                   data-unread={item.unread > 0 || undefined}
                   onClick={() => setSelected(item.guardian)}
                 >
-                  <Avatar name={name} />
+                  <Avatar name={name} guardian={item.guardian} />
                   <span className="message-inbox-copy">
                     <span className="message-inbox-line">
                       <strong>{name}</strong>
@@ -1404,31 +1418,31 @@ function StaffMessages() {
                 >
                   <Back size={20} />
                 </button>
-                <Avatar name={name} size="large" />
+                <Avatar name={name} size="large" guardian={guardian} />
                 <div className="message-thread-title">
-                  <strong>{name}</strong>
-                  <small>
-                    {guardian.phone && (
-                      <a href={`tel:${guardian.phone}`} dir="ltr">
-                        <Phone size={13} aria-hidden="true" /> {guardian.phone}
-                      </a>
-                    )}
-                    {!guardian.active && (
+                  <strong title={name}>{name}</strong>
+                  {!guardian.active && (
+                    <small>
                       <span className="message-awaiting">
                         {ar ? "الحساب موقوف" : "Account Inactive"}
                       </span>
-                    )}
-                  </small>
-                  {guardian.children.length > 0 && (
-                    <span className="message-children">
-                      {guardian.children.map((child) => (
-                        <span key={child.id} className="message-child">
-                          {child.name}
-                        </span>
-                      ))}
-                    </span>
+                    </small>
                   )}
                 </div>
+                {guardian.children.length > 0 && (
+                  <div
+                    className="message-children"
+                    role="group"
+                    aria-label={ar ? "المرضى المرتبطون" : "Linked Patients"}
+                    tabIndex={0}
+                  >
+                    {guardian.children.map((child) => (
+                      <span key={child.id} className="message-child">
+                        {child.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </header>
             );
           }}

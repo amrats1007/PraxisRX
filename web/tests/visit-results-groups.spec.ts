@@ -25,6 +25,7 @@ const styles = [
   "placeholder-alignment.css",
   "modal.css",
   "reception-dialogs.css",
+  "visit-preparation.css",
   "clinical-investigations.css",
   "visit-results.css",
   "booking-test-results.css",
@@ -41,6 +42,7 @@ async function fixture(
   failUpload = false,
   commitUploadBeforeFailure = false,
   guardianResults: any[] = [],
+  externalResults: any[] = [],
 ) {
   const base = {
     patientId: "original",
@@ -93,7 +95,6 @@ async function fixture(
     { ...base, id: "unlinked", name: "Unlinked test" },
   ];
   const writes: any[] = [];
-  const externalResults: any[] = [];
   let failOrderRead = false;
   const uploads = new Map<string, { id: string }>();
   const permissionsStates = openApplicationStates(permissions);
@@ -737,6 +738,10 @@ for (const lang of ["ar", "en"] as const)
     const ar = lang === "ar";
     const requests: string[] = [];
     page.on("request", (req) => requests.push(new URL(req.url()).pathname));
+    const teamResults = [
+      { id: "team-cbc", name: "Team CBC", status: "captured" },
+      { id: "team-scan", name: "Team scan", status: "captured" },
+    ];
     await fixture(page, lang, ["results.capture"], false, false, [
       {
         name: "Guardian CBC",
@@ -749,13 +754,38 @@ for (const lang of ["ar", "en"] as const)
           { id: "report", name: "cbc.pdf", mediaType: "application/pdf", size: 10 },
         ],
       },
-    ]);
+    ], teamResults);
     const tab = page.getByRole("tab", {
       name: ar ? /فحوصات خارجية/ : /External Test Results/,
     });
-    await expect(tab.locator(".visit-results-count")).toHaveText("1");
+    await expect(tab.locator(".visit-results-count")).toHaveText("3");
     await tab.click();
+    await expect(
+      page.locator(".team-recorded-results-heading .booking-test-results-count"),
+    ).toHaveText("2");
+    await expect(page.locator(".external-result-card h4")).toHaveText(
+      teamResults.map(({ name }) => name),
+    );
+    await expect(
+      page
+        .locator(".external-result-card")
+        .first()
+        .locator(".external-result-summary strong"),
+    ).toHaveText(
+      ar
+        ? ["الفئة:", "تاريخ الفحص:", "جهة الفحص:", "مصدر النتيجة:"]
+        : ["Category:", "Test Date:", "Provider:", "Result Source:"],
+    );
+    expect(
+      await page.locator(".external-result-category").evaluateAll((fields) =>
+        fields.map((field) => getComputedStyle(field, "::before").content),
+      ),
+    ).toEqual(['"·"', '"·"']);
     const panel = page.locator("[data-guardian-reported-results]");
+    await page.locator(".app-modal").evaluate((dialog) => {
+      dialog.id = "reception-preparation-dialog";
+      dialog.classList.add("reception-results-dialog");
+    });
     await expect(
       panel.getByRole("heading", {
         name: ar
@@ -764,13 +794,33 @@ for (const lang of ["ar", "en"] as const)
       }),
     ).toBeVisible();
     const item = panel.locator(".booking-test-result-item > details");
+    const summary = item.locator("summary");
     await expect(item).not.toHaveAttribute("open");
+    await expect(item).toHaveCSS("border-top-width", "0px");
+    await expect(item).toHaveCSS("padding-block-start", "0px");
+    await expect(summary).toHaveCSS(
+      "font-size",
+      await item.evaluate((details) => getComputedStyle(details).fontSize),
+    );
+    const gaps = await summary.locator(".booking-test-result-meta").evaluate(
+      (meta) => {
+        const text = meta.getBoundingClientRect();
+        const row = meta.parentElement!.getBoundingClientRect();
+        return { above: text.top - row.top, below: row.bottom - text.bottom };
+      },
+    );
+    expect(gaps.above).toBeCloseTo(13);
+    expect(gaps.below).toBeCloseTo(gaps.above);
     await expect(panel.getByText("Hb 11.2")).toBeHidden();
-    await item.locator("summary").click();
+    await summary.click();
+    await expect(item.locator(".booking-test-result-dialog-layout")).toHaveCSS(
+      "margin-block-start",
+      "0px",
+    );
     await expect(panel.getByText("Hb 11.2")).toBeVisible();
     await expect(panel).toContainText("Guardian CBC");
     await expect(panel).toContainText("Hb 11.2");
-    await expect(panel).toContainText("Mona Guardian");
+    await expect(panel.getByText("cbc.pdf", { exact: true })).toBeVisible();
     await expect(page.locator('[data-empty-state="true"]:visible')).toHaveCount(0);
     expect(requests).toContain("/api/v1/staff/visits/current/booking-test-results");
     await page.locator(".app-modal").screenshot({

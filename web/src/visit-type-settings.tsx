@@ -162,13 +162,7 @@ export function VisitTypeSettings({
     }
   }
   async function remove() {
-    if (
-      !deleteTarget ||
-      !canDelete ||
-      blocked ||
-      editing ||
-      submitting.current
-    )
+    if (!deleteTarget || !canDelete || blocked || editing || submitting.current)
       return;
     const value = scheduleWithoutVisitType(snapshot.value, deleteTarget.id);
     const index = types.findIndex((type) => type.id === deleteTarget.id);
@@ -492,11 +486,15 @@ export function VisitTypeSettings({
           )}
         </Card>
       </AdministrationEditorLayout>
-      <div className="visit-type-setting-controls">
-      </div>
+      <div className="visit-type-setting-controls"></div>
       {deleteTarget && (
         <Modal
           title={ar ? "حذف نوع الزيارة" : "Delete Visit Type"}
+          subtitle={
+            ar
+              ? "تأكيد حذف نوع الزيارة من القائمة"
+              : "Confirm removing the visit type from the list"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => {
             if (!busy) setDeleteTarget(null);

@@ -1022,7 +1022,10 @@ export function DoctorCollections({
       {selected && ready && (
         <Modal
           title={text("تفاصيل الزيارة والتحصيل", "Visit and Payment Details")}
-          subtitle={<PatientName>{selected.patientName}</PatientName>}
+          subtitle={text(
+            "بيانات الزيارة والمبالغ المحصلة والمستردة",
+            "Visit details, collected and refunded amounts",
+          )}
           closeLabel={text("إغلاق", "Close")}
           onClose={() => setSelected(null)}
           className="collections-modal"

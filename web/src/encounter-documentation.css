@@ -126,31 +126,6 @@
   > :is(.modal-heading, .modal-content, .add-diagnosis-actions) {
   padding-inline: var(--diagnosis-dialog-padding);
 }
-
-.add-diagnosis-dialog > .modal-heading {
-  gap: var(--space-3);
-  padding-block: var(--space-4);
-  border-color: color-mix(in srgb, var(--border) 65%, transparent);
-}
-
-.add-diagnosis-dialog .modal-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  line-height: var(--line-heading);
-}
-
-.add-diagnosis-dialog .modal-title-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 42px;
-  block-size: 42px;
-  border-radius: var(--radius-card);
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-
 .add-diagnosis-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

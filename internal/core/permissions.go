@@ -381,37 +381,15 @@ func commandPermissions(ctx context.Context, tx *sql.Tx, a Actor, action, resour
 			return append(extra, changes.Requirements("clinical.create", "clinical.write", "clinical.delete")...), nil
 		}
 		return append(extra, changes.Requirements("visits.intake.create|clinical.create", "visits.intake|clinical.write", "visits.intake.delete|clinical.delete")...), nil
-	case "record.create", "test.create", "record.vaccination_history", "record.vaccination_recommendation", "diagnosis.catalog.add":
+	case "record.create", "test.create", "record.vaccination_history", "diagnosis.catalog.add":
 		return one("clinical.create")
 	case "record.vaccination_encounter":
 		required := PermissionRequirements{}
-		for _, key := range []string{"history", "next"} {
-			part, ok := p[key].(map[string]any)
-			if !ok {
-				continue
-			}
+		if part, ok := p["history"].(map[string]any); ok {
 			if id, _ := part["id"].(string); id == "" {
 				required = append(required, "clinical.create")
 			} else {
-				body, _ := part["body"].(map[string]any)
-				answers, _ := body["answers"].(map[string]any)
-				present := false
-				for _, value := range answers {
-					switch v := value.(type) {
-					case nil:
-					case string:
-						present = present || strings.TrimSpace(v) != ""
-					case []any:
-						present = present || len(v) > 0
-					default:
-						present = true
-					}
-				}
-				if key == "next" && !present {
-					required = append(required, "clinical.delete")
-				} else {
-					required = append(required, "clinical.write")
-				}
+				required = append(required, "clinical.write")
 			}
 		}
 		return required, nil

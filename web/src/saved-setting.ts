@@ -20,7 +20,6 @@ export function hasSavedSetting(
     return [
       "vaccinationSchedule",
       "vaccinationAdministrationFields",
-      "vaccinationRecommendationFields",
       "vaccinationHistoryFields",
     ].some((field) => value?.[field] !== undefined);
   if (applicationId === "medical-history") {

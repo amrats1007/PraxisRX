@@ -276,8 +276,10 @@ for (const lang of ["ar", "en"] as const) {
       })
       .click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.locator(".modal-subtitle")).toContainText(
-      row.patientName,
+    await expect(dialog.locator(".modal-subtitle")).toHaveText(
+      ar
+        ? "الشكوى الرئيسية والقياسات قبل الكشف"
+        : "Chief complaint and measurements before the consultation",
     );
     await expect(
       dialog.getByRole("button", {

@@ -11,7 +11,7 @@ func projectReportApplications(actor core.Actor, data map[string]any) map[string
 		"report-visits":   {"visits", "patientVolume", "patientsRegistered", "appointmentCount", "cancelledAppointments", "noShows", "lateArrivals", "noShowRate", "unarrivedNoShows", "cancelledVisits", "visitsByDay", "visitsByStatus", "visitsByType", "appointmentsByStatus"},
 		"report-queue":    {"queue", "roomMinutes", "queueWaitMinutes", "waitingCount"},
 		"report-finance":  {"financial", "receiptsMinor", "refundsMinor", "chargesMinor", "allocationsMinor", "netAllocatedMinor", "outstandingMinor", "accountBalanceMinor", "unallocatedMinor", "netMinor"},
-		"report-clinical": {"diagnoses", "doctorWorkload", "vaccinations", "clinicAdministrations", "historyEntries", "recommendations"},
+		"report-clinical": {"diagnoses", "doctorWorkload", "vaccinations", "clinicAdministrations", "historyEntries"},
 	}
 	for app, keys := range groups {
 		if actor.ApplicationLevels[app] >= 1 {

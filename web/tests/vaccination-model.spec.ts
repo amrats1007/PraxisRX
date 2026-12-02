@@ -44,7 +44,7 @@ test("latest recorded vaccination uses registration time, saved snapshots and ac
     },
     {
       id: "future",
-      kind: "vaccination_recommendation",
+      kind: "note",
       status: "saved",
       createdAt: "2026-10-18T09:00:00Z",
       body: {},
@@ -109,7 +109,7 @@ test("latest recorded vaccination excludes replaced rows and supports legacy rec
   expect(dose?.targetDate).toBe("");
   expect(
     vaccinationModel.latestRecordedVaccination(
-      [{ ...old, kind: "vaccine_plan" }],
+      [{ ...old, kind: "note" }],
       [],
       "",
     ),
@@ -201,50 +201,63 @@ test("the next schedule vaccination starts today or later and skips overdue unre
     status: "saved",
     body: { scheduleDoseId: doseId },
   });
+  const next = (birth: string, today: string, records: any[] = []) =>
+    vaccinationModel
+      .nextScheduledVaccinations(rows, birth, today, records)
+      .map((dose) => dose.id);
+  expect(next("2026-10-01", "2026-10-17")).toEqual(["today"]);
+  // Doses sharing the earliest remaining target date are all the next vaccination.
+  expect(next("2026-10-01", "2026-10-17", [given("today")])).toEqual([
+    "future-a",
+    "future-b",
+  ]);
   expect(
-    vaccinationModel.nextScheduledVaccination(
-      rows,
-      "2026-10-01",
-      "2026-10-17",
-      [],
-    )?.id,
-  ).toBe("today");
+    next("2026-10-01", "2026-10-17", [given("today"), given("future-a")]),
+  ).toEqual(["future-b"]);
   expect(
-    vaccinationModel.nextScheduledVaccination(
-      rows,
-      "2026-10-01",
-      "2026-10-17",
-      [given("today")],
-    )?.id,
-  ).toBe("future-a");
-  expect(
-    vaccinationModel.nextScheduledVaccination(
-      rows,
-      "2026-10-01",
-      "2026-10-17",
-      [given("today"), given("future-a")],
-    )?.id,
-  ).toBe("future-b");
-  expect(
-    vaccinationModel.nextScheduledVaccination(
-      rows,
-      "2026-10-01",
-      "2026-10-17",
-      [given("today"), given("future-a"), given("future-b")],
-    ),
-  ).toBeUndefined();
-  expect(
-    vaccinationModel.nextScheduledVaccination(
-      rows,
-      "2026-10-01",
-      "2026-11-02",
-      [],
-    ),
-  ).toBeUndefined();
+    next("2026-10-01", "2026-10-17", [
+      given("today"),
+      given("future-a"),
+      given("future-b"),
+    ]),
+  ).toEqual([]);
+  expect(next("2026-10-01", "2026-11-02")).toEqual([]);
   for (const birth of ["", "2026-02-30", "2027-01-01"])
-    expect(
-      vaccinationModel.nextScheduledVaccination(rows, birth, "2026-10-17", []),
-    ).toBeUndefined();
+    expect(next(birth, "2026-10-17")).toEqual([]);
+  const summary = vaccinationModel.nextVaccinationSummary(
+    vaccinationModel.nextScheduledVaccinations(
+      [
+        {
+          id: "a",
+          nameEn: "Alpha",
+          doseEn: "First",
+          age: 1,
+          ageUnit: "months",
+          doseAmount: 0.5,
+          doseUnit: "ml",
+        },
+        {
+          id: "b",
+          nameEn: "Beta",
+          doseEn: "First",
+          targetAge: { years: 0, months: 1, days: 0 },
+        },
+      ],
+      "2026-10-01",
+      "2026-10-17",
+      [],
+    ),
+    false,
+  );
+  expect(summary).toEqual({
+    name: "Alpha / Beta",
+    dose: "First",
+    age: "1 month",
+    targetDate: "2026-11-01",
+    amount: "0.5 ml",
+    site: "—",
+    notes: "—",
+  });
 });
 
 test("schedule rows sort composite and legacy ages chronologically with stable ties and no source mutation", () => {
@@ -401,7 +414,7 @@ test("composite vaccination ages clamp months before adding exact days and retai
   ).toBe("");
 });
 
-test("only unrecorded doses in the current age stage are highlighted, including all matching-age rows", () => {
+test("the next vaccination row group is the earliest unrecorded target date today or later, including all same-date rows", () => {
   const rows = [
     { id: "birth", age: 0, ageUnit: "days", enabled: true },
     { id: "two-a", targetAge: { years: 0, months: 2, days: 0 }, enabled: true },
@@ -426,9 +439,16 @@ test("only unrecorded doses in the current age stage are highlighted, including 
   expect(result.map((row) => [row.id, row.current, !!row.record])).toEqual([
     ["birth", false, false],
     ["two-a", false, true],
-    ["two-b", true, false],
-    ["four", false, false],
+    ["two-b", false, false],
+    ["four", true, false],
   ]);
+  // Before the two-month date, both two-month rows are next, minus recorded ones.
+  expect(
+    vaccinationModel
+      .vaccinationScheduleRows(rows, "2026-01-31", "2026-03-01", [])
+      .filter((row) => row.current)
+      .map((row) => row.id),
+  ).toEqual(["two-a", "two-b"]);
   expect(
     vaccinationModel
       .vaccinationScheduleRows(rows, "", "2026-04-10", records)

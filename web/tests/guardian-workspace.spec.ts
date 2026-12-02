@@ -626,12 +626,12 @@ for (const lang of ["ar", "en"] as const) {
     await expect(cards).toHaveCount(2);
     const tags = cards.first().locator(".guardian-booking-tag");
     await expect(tags).toHaveText(
-      lang === "ar" ? ["كشف", "عاجل"] : ["Consultation", "Urgent"],
+      lang === "ar" ? ["كشف", "عاجلة"] : ["Consultation", "Urgent"],
     );
     await expect(tags.locator("svg")).toHaveCount(2);
     await expect(tags.first()).toHaveCSS("border-radius", "999px");
     const normalPriority = cards.last().locator('[data-tone="normal"]');
-    await expect(normalPriority).toHaveText(lang === "ar" ? "عادي" : "Normal");
+    await expect(normalPriority).toHaveText(lang === "ar" ? "عادية" : "Normal");
     await expect(normalPriority.locator("svg")).toBeVisible();
     const timedSlot = cards.last().locator('[data-tone="position"]');
     await expect(timedSlot.locator("svg")).toBeVisible();
@@ -802,11 +802,6 @@ test("guardian medical records show only clinic vaccinations for the selected ch
       id: "historical-dose",
       kind: "vaccination_history",
       body: { vaccineName: "Previously Received Vaccine" },
-    },
-    {
-      id: "recommended-dose",
-      kind: "vaccination_recommendation",
-      body: { vaccineName: "Recommended Vaccine" },
     },
   ];
   await page.route("**/api/v1/guardian/records?**", async (route) => {

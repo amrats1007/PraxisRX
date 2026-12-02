@@ -86,10 +86,7 @@ export function PatientIdentity({ patient }: { patient: Row }) {
       </strong>
       <bdi dir="ltr">{receptionPatientReference(patient)}</bdi>
       <PatientNationalIdBadge patient={patient} />
-      <span>
-        {patient.dobEstimated ? "≈ " : ""}
-        {receptionAge(patient.dob, today, lang)}
-      </span>
+      <span>{receptionAge(patient.dob, today, lang)}</span>
       <bdi dir="ltr">{westernDigits(patient.phone)}</bdi>
       <span>{patient.address}</span>
     </span>
@@ -158,9 +155,7 @@ export function PatientSearchResult({ patient }: { patient: Row }) {
     {
       field: "age",
       label: ar ? "العمر" : "Age",
-      value:
-        (patient.dobEstimated ? "≈ " : "") +
-        receptionAge(patient.dob, day(), lang),
+      value: receptionAge(patient.dob, day(), lang),
       Icon: CalendarDays,
     },
     {

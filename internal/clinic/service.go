@@ -320,6 +320,9 @@ func (s *Service) insertRecord(ctx context.Context, tx *sql.Tx, a core.Actor, in
 	if !required(in.PatientID) || !required(in.Kind) || len(in.Kind) > 80 || !validObject(in.Body) {
 		return nil, core.E("invalid_input", 400)
 	}
+	if in.Kind == "vaccination_recommendation" || in.Kind == "vaccine_plan" {
+		return nil, core.E("vaccination_recommendation_retired", 410)
+	}
 	if err := visitPatient(ctx, tx, in.PatientID, in.VisitID); err != nil {
 		return nil, err
 	}

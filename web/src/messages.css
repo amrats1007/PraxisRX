@@ -173,8 +173,13 @@ html[data-theme="dark"] .message-search {
     filter 0.15s;
 }
 .message-new:hover:not(:disabled) {
-  filter: brightness(1.06);
+  /* Keep the brand gradient: the global button:hover swaps in --teal-soft. */
+  background: var(--message-out);
+  color: var(--message-on-out);
+  filter: brightness(1.08);
   transform: translateY(-1px);
+  box-shadow: 0 6px 14px -4px
+    color-mix(in srgb, var(--message-out-solid) 70%, transparent);
 }
 .message-new:disabled {
   opacity: 0.55;
@@ -426,6 +431,12 @@ html[data-theme="dark"] .message-search {
   box-shadow: inset 0 0 0 1px
     color-mix(in srgb, var(--avatar-fg) 14%, transparent);
 }
+.message-avatar-photo {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
 .message-avatar[data-size="large"] {
   width: 46px;
   height: 46px;
@@ -507,8 +518,8 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
 }
 .message-thread-title {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
   flex: 1;
 }
@@ -524,22 +535,33 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
   color: var(--muted);
   font-size: 12.5px;
 }
-.message-thread-title a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: inherit;
-  text-decoration: none;
-  border-radius: 6px;
-}
-.message-thread-title a:hover {
-  color: var(--message-accent);
-}
 .message-children {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
-  margin-block-start: 4px;
+  max-inline-size: 45%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.message-children > .message-child {
+  flex: none;
+}
+.messages-app[data-portal="guardian"] .message-thread-title strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.messages-app[data-portal="staff"] .message-thread-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.messages-app[data-portal="staff"] .message-thread-title small {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  max-inline-size: 75%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
 }
 .message-icon-button {
   display: inline-grid;
@@ -1162,6 +1184,34 @@ html[dir="rtl"] .message-send svg {
   text-align: center;
 }
 
+@media (min-width: 1024px) {
+  .workspace-main.family-workspace:has(
+      > .messages-app[data-portal="guardian"]
+    ) {
+    display: flex;
+    flex-direction: column;
+    padding-block-end: 20px;
+  }
+  .messages-app[data-portal="guardian"] {
+    flex-grow: 1;
+  }
+  .messages-app[data-portal="staff"] {
+    height: calc(clamp(540px, 100dvh - 104px, 1200px) + 64px);
+  }
+  .message-composer:has(> .message-composer-context) {
+    display: grid;
+    grid-template-columns: fit-content(35%) minmax(0, 1fr);
+    align-items: end;
+  }
+  .message-composer-context {
+    min-width: 0;
+    align-self: center;
+  }
+  .message-hint {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 860px) {
   .messages-app[data-portal="staff"] {
     grid-template-columns: minmax(0, 1fr);
@@ -1193,6 +1243,13 @@ html[dir="rtl"] .message-send svg {
   }
   .message-thread-header {
     padding: 10px 12px;
+  }
+  .messages-app[data-portal="staff"] .message-thread-header,
+  .message-thread-title {
+    gap: 6px;
+  }
+  .message-children {
+    max-inline-size: 33%;
   }
   .message-avatar[data-size="large"] {
     width: 42px;

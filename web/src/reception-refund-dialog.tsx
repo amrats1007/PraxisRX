@@ -3,7 +3,6 @@ import { useState } from "react";
 import { api, type Row } from "./api";
 import { Field, State, money, useApp, useResource } from "./ui";
 import Modal from "./modal";
-import { PatientName } from "./patient-name";
 import {
   receptionLabel,
   receptionVisitActionPermissions,
@@ -101,7 +100,9 @@ export function ReceptionRefundDialog({
       id="reception-refund-dialog"
       title={ar ? "استرداد" : "Refund"}
       subtitle={
-        <PatientName>{current?.patientName || row.patientName}</PatientName>
+        ar
+          ? "المبالغ المدفوعة وتسجيل الاسترداد"
+          : "Paid amounts and refund entry"
       }
       onClose={onClose}
       closeLabel={ar ? "إغلاق" : "Close"}

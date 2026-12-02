@@ -6,7 +6,7 @@ import (
 )
 
 func TestRetiredBusinessCommandsCannotBeAuthorized(t *testing.T) {
-	for _, action := range []string{"stock.product.create", "stock.receive", "vaccine.administer", "transfer.report", "transfer.verify", "transfer.reject", "chat.create", "chat.message", "chat.save_clinical"} {
+	for _, action := range []string{"stock.product.create", "stock.receive", "vaccine.administer", "transfer.report", "transfer.verify", "transfer.reject", "chat.create", "chat.message", "chat.save_clinical", "record.vaccination_recommendation"} {
 		if _, err := commandPermissions(context.Background(), nil, Actor{ID: "admin", Portal: "staff", Permissions: []string{"*"}}, action, "old", nil, false); err == nil {
 			t.Errorf("retired command %s still authorizes a write", action)
 		}

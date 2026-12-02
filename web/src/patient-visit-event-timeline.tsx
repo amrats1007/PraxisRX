@@ -66,7 +66,6 @@ const kindNames: Record<string, [string, string]> = {
   vaccination: ["تطعيم", "Vaccination"],
   vaccination_administration: ["إعطاء تطعيم", "Vaccination Administered"],
   vaccination_history: ["تطعيم سابق", "Historical Vaccination"],
-  vaccination_recommendation: ["توصية بتطعيم", "Vaccination Recommendation"],
 };
 
 const creationActions = new Set([

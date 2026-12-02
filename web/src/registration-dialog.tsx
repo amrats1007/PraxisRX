@@ -1168,9 +1168,13 @@ function RegularRegistrationDialog({
   };
   const finish = (stage: ReceptionCommandStage, result: Row) => {
     const savedSection =
-      stage === "patient.create" ? "patient"
-        : stage === "patient.update" ? "patientEdit"
-          : stage === "visit.arrive" ? "arrival" : "booking";
+      stage === "patient.create"
+        ? "patient"
+        : stage === "patient.update"
+          ? "patientEdit"
+          : stage === "visit.arrive"
+            ? "arrival"
+            : "booking";
     delete draft.versions["dirty:" + savedSection];
     if (stage === "patient.update") {
       if (
@@ -2296,19 +2300,17 @@ function RegularRegistrationDialog({
       closeLabel={t("close")}
       onClose={onClose}
       subtitle={
-        editingBooking ? (
-          <PatientName>{draft.context.patientName}</PatientName>
-        ) : patientOnly ? (
-          ar ? (
-            "حفظ بيانات المريض وجهات الاتصال"
-          ) : (
-            "Save patient and contact details"
-          )
-        ) : ar ? (
-          "بيانات المريض وتفاصيل الزيارة والحجز"
-        ) : (
-          "Patient details, visit registration and booking"
-        )
+        editingBooking
+          ? ar
+            ? "بيانات الزيارة ونوعها وموعدها"
+            : "Visit details, type and schedule"
+          : patientOnly
+            ? ar
+              ? "حفظ بيانات المريض وجهات الاتصال"
+              : "Save patient and contact details"
+            : ar
+              ? "بيانات المريض وتفاصيل الزيارة والحجز"
+              : "Patient details, visit registration and booking"
       }
     >
       {!hasSaveFooter && errorFeedback}

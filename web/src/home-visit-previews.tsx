@@ -214,12 +214,12 @@ export function HomeWaitingPreview({
                       row.queueOrder ? numbers.format(row.queueOrder) : "—"
                     }
                     orderLabel={ar ? "الدور" : "Queue Position"}
-                    age={
-                      (row.patientDobEstimated || row.dobEstimated
-                        ? "≈ "
-                        : "") +
-                      receptionAge(row.patientDob || row.dob, day, lang, phone)
-                    }
+                    age={receptionAge(
+                      row.patientDob || row.dob,
+                      day,
+                      lang,
+                      phone,
+                    )}
                     visitType={homeVisitTypeName(row, visitType, ar)}
                     detail={{
                       kind: "duration",

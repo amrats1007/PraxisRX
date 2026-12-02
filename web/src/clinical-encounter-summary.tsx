@@ -128,9 +128,7 @@ function EncounterSummaryCard({
                     ? "آخر خطة علاج مسجلة للمريض"
                     : "Latest recorded treatment plan for this patient"
               }
-              detailsDialog={{
-                titleIcon: <Icon size={22} aria-hidden="true" />,
-              }}
+              detailsDialog={{}}
               details={
                 diagnosis && current ? (
                   <dl className="clinical-summary-diagnosis-details">

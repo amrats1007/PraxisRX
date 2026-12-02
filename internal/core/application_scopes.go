@@ -23,7 +23,7 @@ func SettingsApplications(key string, previous, incoming any) []string {
 	case "schedule":
 		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "workday": "hours", "holidayCalendar": "hours", "visitTypes": "visit-types", "dailyLimits": "daily-capacity", "portalLimits": "portal-capacity"}
 	case "clinicalMasterData":
-		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "clinicalTabs": "clinical-tabs", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationRecommendationFields": "vaccinations", "vaccinationSchedule": "vaccinations", "treatmentPlans": "treatment-plans"}
+		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "clinicalTabs": "clinical-tabs", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationSchedule": "vaccinations", "treatmentPlans": "treatment-plans"}
 	case "registrationSources":
 		return []string{"registration-sources"}
 	case "registrationPolicy":
@@ -337,7 +337,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 	case "diagnosis.catalog.add":
 		// Clinicians extend the catalog from the encounter they document.
 		add("clinical")
-	case "record.create", "record.update", "record.vaccination_history", "record.vaccination_recommendation", "record.vaccination_encounter", "profile.create", "test.create", "test.update", "test.cancel":
+	case "record.create", "record.update", "record.vaccination_history", "record.vaccination_encounter", "profile.create", "test.create", "test.update", "test.cancel":
 		add("clinical")
 	case "record.restrict":
 		add("clinical")

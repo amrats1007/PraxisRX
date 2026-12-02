@@ -302,7 +302,9 @@ test("assistant retains the selected child and separate intake and payment-metho
   await page.keyboard.press("Escape");
   await openWaitingAction(page, "Edit Visit");
   const edit = page.getByRole("dialog", { name: "Edit Visit", exact: true });
-  await expect(edit.locator(".modal-subtitle")).toContainText("Workflow child");
+  await expect(edit.locator(".modal-subtitle")).toHaveText(
+    "Visit details, type and schedule",
+  );
   await edit.getByRole("button", { name: "Edit", exact: true }).click();
   await edit.getByLabel("Payment Method", { exact: true }).selectOption("cash");
   await expect(

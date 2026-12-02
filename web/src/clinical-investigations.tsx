@@ -45,11 +45,13 @@ export function ClinicalInvestigations({
   const { actor, lang } = useApp(),
     ar = lang === "ar";
   const can = (permission: string) => hasPermission(actor, permission);
+  // During a visit, only the external results recorded for that visit.
   const external = useResource<ExternalResult[]>(
     ["clinical.read", "results.read", "results.create", "results.capture"].some(
       can,
     )
-      ? `/staff/external-results?patientId=${encodeURIComponent(patientId)}`
+      ? `/staff/external-results?patientId=${encodeURIComponent(patientId)}` +
+          (visitId ? `&visitId=${encodeURIComponent(visitId)}` : "")
       : null,
   );
   // Results the guardian reported with the booking request this visit was
@@ -242,9 +244,13 @@ export function ClinicalInvestigations({
                 {ar ? "نتائج الفحوصات الخارجية" : "External Test Results"}
               </h3>
               <p>
-                {ar
-                  ? "تقارير ونتائج الفحوصات التي أُجريت خارج العيادة."
-                  : "Reports and test results from outside the clinic."}
+                {visitId
+                  ? ar
+                    ? "تقارير ونتائج الفحوصات التي أُجريت خارج العيادة والمسجلة في هذه الزيارة."
+                    : "Reports and test results from outside the clinic recorded in this visit."
+                  : ar
+                    ? "تقارير ونتائج الفحوصات التي أُجريت خارج العيادة."
+                    : "Reports and test results from outside the clinic."}
               </p>
             </div>
           </div>
@@ -303,11 +309,21 @@ export function ClinicalInvestigations({
                 data-empty-state="true"
                 className="clinical-investigations-empty muted"
               >
-                <p>{emptyDataText(ar, "clinicalPatientExternalResults")}</p>
+                <p>
+                  {emptyDataText(
+                    ar,
+                    visitId
+                      ? "clinicalVisitExternalResults"
+                      : "clinicalPatientExternalResults",
+                  )}
+                </p>
               </div>
             )}
             {!!external.data?.length && (
-              <TeamRecordedResultsHeading lang={lang} />
+              <TeamRecordedResultsHeading
+                lang={lang}
+                count={external.data.length}
+              />
             )}
             {(external.data || []).map((result) => (
               <ExternalResultCard key={result.id} id={result.id} clinical />

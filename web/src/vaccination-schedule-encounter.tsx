@@ -52,7 +52,7 @@ export function VaccinationScheduleEncounter({
   );
   const records = useResource<Row[]>(
     mayRead
-      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=vaccination_administration,vaccination_history,vaccination,vaccination_recommendation&limit=100`
+      ? `/staff/records?patientId=${encodeURIComponent(patientId)}&kind=vaccination_administration,vaccination_history,vaccination&limit=100`
       : null,
     "all",
   );
@@ -333,7 +333,11 @@ export function VaccinationScheduleEncounter({
       {mayPrint && printScope && (
         <Modal
           title={ar ? "طباعة جدول التطعيمات" : "Print Vaccination Schedule"}
-          titleIcon={<Printer size={22} aria-hidden="true" />}
+          subtitle={
+            ar
+              ? "اختر نطاق الجدول المراد طباعته"
+              : "Choose which part of the schedule to print"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setPrintScope(null)}
           className="vaccination-print-dialog"
@@ -406,7 +410,11 @@ export function VaccinationScheduleEncounter({
       {!readOnly && selected && (
         <Modal
           title={ar ? "تسجيل التطعيم" : "Register Vaccination"}
-          titleIcon={<Syringe size={22} aria-hidden="true" />}
+          subtitle={
+            ar
+              ? "تاريخ الجرعة وبيانات التطعيم"
+              : "Dose date and vaccination details"
+          }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={close}
           className="vaccination-confirmation-dialog"
@@ -599,7 +607,11 @@ export function VaccinationScheduleEncounter({
       {detail && (
         <Modal
           title={ar ? "التطعيم المسجّل" : "Recorded Vaccination"}
-          titleIcon={<Syringe size={22} aria-hidden="true" />}
+          subtitle={
+            ar
+              ? "بيانات الجرعة المسجلة في الجدول"
+              : "Dose details recorded in the schedule"
+          }
           className="vaccination-record-dialog clinical-details-dialog clinical-details-content"
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setDetail(null)}

@@ -35,10 +35,10 @@ const defaults = kinds.flatMap((kind) =>
 async function clinicPolicies(
   page: Page,
   lang: "ar" | "en",
-  options: { guardian?: boolean } = {},
+  options: { publicPage?: boolean; setup?: boolean } = {},
 ) {
   const permissions = ["settings.manage"];
-  let guardian = !!options.guardian;
+  let publicPage = !!options.publicPage;
   const policies = structuredClone(defaults);
   const writes: Record<string, unknown>[] = [];
   let failNextWrite = false;
@@ -58,25 +58,30 @@ async function clinicPolicies(
     (language) => localStorage.setItem("praxisrx-language", language),
     lang,
   );
-  await page.routeWebSocket("**/api/v1/guardian/events", () => {});
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     let data: unknown = [];
     if (path.endsWith("/setup"))
-      data = { required: false, development: true };
+      data = { required: !!options.setup, development: true };
     else if (path.endsWith("/auth/me")) {
+      if (publicPage) {
+        await route.fulfill({
+          status: 401,
+          json: { error: { code: "unauthorized", message: "Sign In" } },
+        });
+        return;
+      }
       data = {
         actor: {
-          id: guardian ? "synthetic-guardian" : "synthetic-admin",
-          name: guardian ? "Synthetic Guardian" : "Synthetic admin",
-          portal: guardian ? "guardian" : "staff",
-          workspaceRole: guardian ? undefined : "admin",
-          permissions: guardian ? [] : permissions,
+          id: "synthetic-admin",
+          name: "Synthetic admin",
+          portal: "staff",
+          workspaceRole: "admin",
+          permissions,
           mustChangePassword: false,
         },
         csrf: "synthetic-csrf",
-        policiesAcknowledged: true,
       };
     } else if (path.endsWith("/staff/application-access"))
       data = openApplicationStates(permissions);
@@ -88,8 +93,6 @@ async function clinicPolicies(
         guardianPortalEnabled: true,
       };
     else if (path.endsWith("/public/policies")) data = current();
-    else if (path.endsWith("/guardian/children"))
-      data = { patients: [], requests: [] };
     else if (path.endsWith("/staff/policies")) {
       if (request.method() === "POST") {
         const body = request.postDataJSON();
@@ -129,16 +132,22 @@ async function clinicPolicies(
     await route.fulfill({ json: { data } });
   });
   await page.goto(
-    guardian ? "/guardian/home" : "/staff/admin/policies?section=versions",
+    options.publicPage
+      ? options.setup
+        ? "/"
+        : "/guardian"
+      : "/staff/admin/policies?section=versions",
   );
+  if (options.publicPage)
+    await expect(page.locator('input[name="username"]')).toBeVisible();
   await expect(page.locator("footer.attribution")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return {
     policies,
     writes,
-    openGuardianWorkspace: async () => {
-      guardian = true;
-      await page.goto("/guardian/home");
+    openPublicPage: async () => {
+      publicPage = true;
+      await page.goto("/guardian");
     },
     failNext: () => {
       failNextWrite = true;
@@ -147,37 +156,42 @@ async function clinicPolicies(
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} default policy texts are readable in the signed-in guardian workspace`, async ({
+  test(`${lang} default policy texts are readable before setup and at sign-in`, async ({
     page,
   }) => {
     test.setTimeout(90000);
     await page.setViewportSize({ width: 390, height: 844 });
-    await clinicPolicies(page, lang, { guardian: true });
-    for (const kind of kinds) {
-      const row = defaults.find(
-        (policy) => policy.kind === kind && policy.language === lang,
-      )!;
-      const label = titles[kind][lang];
-      const link = page
-        .locator("footer.attribution")
-        .getByRole("button", { name: label, exact: true });
-      await link.scrollIntoViewIfNeeded();
-      await link.click();
-      const dialog = page.getByRole("dialog", {
-        name: row.title,
-        exact: true,
-      });
-      const text = dialog.locator(".policy-text");
-      await expect(text).toHaveText(row.content);
-      await expect(text).toHaveAttribute("lang", lang);
-      await expect(text).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
-      expect(await text.textContent()).toBe(row.content);
-      await dialog
-        .getByRole("button", {
-          name: lang === "ar" ? "إغلاق السياسة" : "Close Policy",
+    for (const setup of [true, false]) {
+      await clinicPolicies(page, lang, { publicPage: true, setup });
+      for (const kind of kinds) {
+        const row = defaults.find(
+          (policy) => policy.kind === kind && policy.language === lang,
+        )!;
+        const label = titles[kind][lang];
+        const link = page
+          .locator("footer.attribution")
+          .getByRole("button", { name: label, exact: true });
+        await link.scrollIntoViewIfNeeded();
+        await link.click();
+        const dialog = page.getByRole("dialog", {
+          name: row.title,
           exact: true,
-        })
-        .click();
+        });
+        const text = dialog.locator(".policy-text");
+        await expect(text).toHaveText(row.content);
+        await expect(text).toHaveAttribute("lang", lang);
+        await expect(text).toHaveAttribute(
+          "dir",
+          lang === "ar" ? "rtl" : "ltr",
+        );
+        expect(await text.textContent()).toBe(row.content);
+        await dialog
+          .getByRole("button", {
+            name: lang === "ar" ? "إغلاق السياسة" : "Close Policy",
+            exact: true,
+          })
+          .click();
+      }
     }
   });
 
@@ -189,7 +203,12 @@ for (const lang of ["ar", "en"] as const) {
     const original = defaults.find(
       (row) => row.kind === "terms" && row.language === lang,
     )!;
-    const originalRow = page.locator(`tr[data-row-id="${original.id}"]`);
+    const originalRow = page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: original.title, exact: true }),
+      })
+      .filter({ has: page.getByRole("cell", { name: lang, exact: true }) });
     await originalRow
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
@@ -254,9 +273,12 @@ for (const lang of ["ar", "en"] as const) {
       defaults.filter((row) => row.kind !== "terms" || row.language !== lang),
     );
     await page.reload();
-    const updated = page.locator(`tr[data-row-id="terms-${lang}-2"]`);
-    await expect(updated).toContainText(title);
-    await expect(updated.getByRole("cell", { name: /(?:^|\s)2$/ })).toBeVisible();
+    const updated = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: title, exact: true }) });
+    await expect(
+      updated.getByRole("cell", { name: "2", exact: true }),
+    ).toBeVisible();
     await updated
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
@@ -273,7 +295,7 @@ for (const lang of ["ar", "en"] as const) {
       .click();
     await expect(page.locator("form")).toHaveCount(0);
     expect(fixture.writes).toHaveLength(1);
-    await fixture.openGuardianWorkspace();
+    await fixture.openPublicPage();
     // The footer link reads as the newly published title.
     await page
       .locator("footer.attribution")
@@ -297,7 +319,11 @@ for (const lang of ["ar", "en"] as const) {
       (row) => row.kind === "privacy" && row.language === lang,
     )!;
     await page
-      .locator(`tr[data-row-id="${original.id}"]`)
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("cell", { name: original.title, exact: true }),
+      })
+      .filter({ has: page.getByRole("cell", { name: lang, exact: true }) })
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
         exact: true,
@@ -314,7 +340,7 @@ for (const lang of ["ar", "en"] as const) {
       exact: true,
     });
     await save.click();
-    await expect(form.getByRole("alert")).toContainText(
+    await expect(page.getByRole("alert")).toContainText(
       "Synthetic policy save failure",
     );
     await expect(form.locator('[name="content"]')).toHaveValue(draft);
@@ -329,7 +355,7 @@ for (const lang of ["ar", "en"] as const) {
       published: false,
       version: 2,
     });
-    await fixture.openGuardianWorkspace();
+    await fixture.openPublicPage();
     await page
       .locator("footer.attribution")
       .getByRole("button", {

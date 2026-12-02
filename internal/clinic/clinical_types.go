@@ -131,16 +131,6 @@ func validateClinical(kind string, raw string) error {
 		if !validConfiguredVaccination(b) || !clinicalDate(textField(b, "administeredDate")) || !required(textField(b, "administeredAt")) {
 			return invalid()
 		}
-	case "vaccination_recommendation":
-		if _, configured := b["fields"]; configured {
-			if !validConfiguredVaccination(b) {
-				return invalid()
-			}
-			return nil
-		}
-		if !required(textField(b, "vaccineName")) || !positiveField(b, "doseAmount") || !required(textField(b, "doseUnit")) || !required(textField(b, "instructions")) || (!clinicalDate(textField(b, "targetDate")) && !required(textField(b, "timeframe"))) {
-			return invalid()
-		}
 	case "vaccination_history":
 		if _, configured := b["fields"]; configured {
 			if !validConfiguredVaccination(b) {
@@ -239,7 +229,7 @@ func (s *Service) registerTypedClinical(mux *http.ServeMux, mw core.Middleware) 
 			return s.insertRecord(r.Context(), tx, core.ActorFrom(r.Context()), recordInput{PatientID: in.PatientID, VisitID: in.VisitID, Kind: "longitudinal_history", Body: json.RawMessage(core.JSON(b))}, in.SourceID)
 		})
 	})
-	for _, item := range []struct{ path, kind string }{{"vaccination-history", "vaccination_history"}, {"vaccination-recommendations", "vaccination_recommendation"}} {
+	for _, item := range []struct{ path, kind string }{{"vaccination-history", "vaccination_history"}} {
 		item := item
 		s.route(mux, mw, "POST", "staff/"+item.path, "clinical.write", false, func(w http.ResponseWriter, r *http.Request) {
 			var in map[string]any

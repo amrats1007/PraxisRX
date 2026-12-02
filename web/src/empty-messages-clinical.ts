@@ -87,10 +87,6 @@ export const clinicalEmptyMessages = {
     "لا توجد بنود فعّالة لتسجيل التطعيم.",
     "No vaccination recording fields are enabled.",
   ],
-  clinicalVaccinationRecommendationFieldsUnavailable: [
-    "لا توجد بنود فعّالة للتطعيم القادم.",
-    "No next vaccination fields are enabled.",
-  ],
   clinicalDiagnosisCatalogue: [
     "لا توجد تشخيصات فعّالة في قائمة التشخيصات.",
     "No diagnoses are enabled in the diagnosis catalog.",
@@ -134,10 +130,6 @@ export const clinicalEmptyMessages = {
   clinicalVaccinationAdministrationSettings: [
     "لا توجد بنود تسجيل تطعيم في الإعدادات.",
     "No vaccination recording fields have been added to the settings.",
-  ],
-  clinicalVaccinationRecommendationSettings: [
-    "لا توجد بنود للتطعيم القادم في الإعدادات.",
-    "No next vaccination fields have been added to the settings.",
   ],
   clinicalVaccinationSchedule: [
     "لم تُضف جرعات إلى جدول التطعيمات.",

@@ -65,7 +65,7 @@ function RecoveryPrompt({
   count?: number;
   open: boolean;
   setOpen: (open: boolean) => void;
-  subtitle?: string;
+  subtitle: string;
   children: ReactNode;
 }) {
   const label = ar ? "عمل غير محفوظ" : "Unsaved Work";
@@ -100,7 +100,6 @@ function RecoveryPrompt({
           title={label}
           subtitle={subtitle}
           closeLabel={ar ? "إغلاق" : "Close"}
-          titleIcon={<Files size={20} aria-hidden="true" />}
           className="draft-recovery-dialog"
           onClose={() => setOpen(false)}
         >
@@ -740,7 +739,16 @@ export function DraftRecovery({
   if (error) return null;
   if (unavailableCopy)
     return (
-      <RecoveryPrompt ar={ar} open={open} setOpen={setOpen}>
+      <RecoveryPrompt
+        ar={ar}
+        open={open}
+        setOpen={setOpen}
+        subtitle={
+          ar
+            ? "حالة المسودات المحفوظة على هذا الجهاز"
+            : "Status of drafts saved on this device"
+        }
+      >
         <div
           className="draft-recovery-notice draft-recovery-warning"
           role="status"

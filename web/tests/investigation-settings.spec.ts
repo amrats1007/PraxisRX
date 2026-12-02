@@ -98,7 +98,6 @@ async function fixture(
       medicalHistoryFields: [],
       vaccinationHistoryFields: [],
       vaccinationAdministrationFields: [],
-      vaccinationRecommendationFields: [],
     },
     _versions: { clinicalMasterData: 7 },
   };

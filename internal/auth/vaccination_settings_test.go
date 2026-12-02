@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const vaccinationSettingsFixture = `{"vaccinationHistoryFields":[{"id":"vaccineName","nameAr":"التطعيم","nameEn":"Vaccine","type":"text","required":true,"enabled":true}],"vaccinationRecommendationFields":[{"id":"targetDate","nameAr":"الموعد","nameEn":"Date","type":"date","enabled":true}],"vaccinationSchedule":{"nameAr":"جدول الطبيب","nameEn":"Doctor schedule","notes":"Clinic-defined synthetic schedule","rows":[{"id":"dose-a","nameAr":"تطعيم تجريبي","nameEn":"Synthetic vaccine","doseAr":"الجرعة الأولى","doseEn":"First dose","age":2,"ageUnit":"months","doseAmount":0.5,"doseUnit":"ml","notes":"Doctor-entered instructions","enabled":true}]}}`
+const vaccinationSettingsFixture = `{"vaccinationHistoryFields":[{"id":"vaccineName","nameAr":"التطعيم","nameEn":"Vaccine","type":"text","required":true,"enabled":true}],"vaccinationSchedule":{"nameAr":"جدول الطبيب","nameEn":"Doctor schedule","notes":"Clinic-defined synthetic schedule","rows":[{"id":"dose-a","nameAr":"تطعيم تجريبي","nameEn":"Synthetic vaccine","doseAr":"الجرعة الأولى","doseEn":"First dose","age":2,"ageUnit":"months","doseAmount":0.5,"doseUnit":"ml","notes":"Doctor-entered instructions","enabled":true}]}}`
 
 func TestVaccinationSettingsDefinitionsAndScheduleRoundTrip(t *testing.T) {
 	if !validateSetting("clinicalMasterData", json.RawMessage(vaccinationSettingsFixture)) {
@@ -49,6 +49,6 @@ func TestVaccinationSettingsIndependentCRUD(t *testing.T) {
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/clinicalMasterData", "save", body), 200)
 	for _, grant := range []string{"settings.create", "settings.manage"} {
 		actor := f.actor(grant, "staff", []string{grant})
-		wantStatus(t, f.request(actor, "PUT", "/api/v1/staff/settings/clinicalMasterData", grant, `{"version":1,"value":{"vaccinationHistoryFields":[],"vaccinationRecommendationFields":[],"vaccinationSchedule":{"rows":[]}}}`), 403)
+		wantStatus(t, f.request(actor, "PUT", "/api/v1/staff/settings/clinicalMasterData", grant, `{"version":1,"value":{"vaccinationHistoryFields":[],"vaccinationSchedule":{"rows":[]}}}`), 403)
 	}
 }

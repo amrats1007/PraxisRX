@@ -75,39 +75,6 @@
 .patient-directory-guardians {
   width: min(800px, calc(100% - 24px));
 }
-
-.patient-directory-guardians .modal-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  line-height: var(--line-heading);
-}
-
-.patient-directory-guardians .modal-title-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 42px;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--teal-soft);
-  color: var(--teal);
-}
-
-@media (max-width: 600px) {
-  .patient-directory-guardians .modal-heading h2 {
-    gap: 9px;
-  }
-
-  .patient-directory-guardians .modal-title-icon {
-    flex-basis: 36px;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-  }
-}
-
 .patient-directory-guardians .table-wrap {
   max-width: 100%;
 }

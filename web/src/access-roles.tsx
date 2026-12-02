@@ -385,11 +385,10 @@ function RoleDetails({
           id={accountsDialogId}
           className="system-role-accounts-dialog"
           title={`${accountsLabel}: ${ar ? role.nameAr : role.nameEn}`}
-          titleIcon={<Users size={20} aria-hidden="true" />}
-          titleBadge={
-            <span className="system-role-accounts-total" aria-hidden="true">
-              <bdi>{role.assignedAccounts.length}</bdi>
-            </span>
+          subtitle={
+            ar
+              ? `الحسابات المرتبطة بهذا الدور: ${role.assignedAccounts.length}`
+              : `Accounts assigned to this role: ${role.assignedAccounts.length}`
           }
           closeLabel={ar ? "إغلاق" : "Close"}
           onClose={() => setAccountsOpen(false)}

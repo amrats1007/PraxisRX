@@ -58,12 +58,13 @@ type messageChild struct {
 }
 
 type messageGuardian struct {
-	ID       string         `json:"id"`
-	Name     string         `json:"name"`
-	NameEn   string         `json:"nameEn"`
-	Phone    string         `json:"phone"`
-	Active   bool           `json:"active"`
-	Children []messageChild `json:"children"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	NameEn    string         `json:"nameEn"`
+	Phone     string         `json:"phone"`
+	Active    bool           `json:"active"`
+	HasAvatar bool           `json:"hasAvatar"`
+	Children  []messageChild `json:"children"`
 }
 
 type conversationState struct {
@@ -118,6 +119,7 @@ func (a *App) registerMessages() {
 	a.mux.Handle("GET /api/v1/staff/messages/summary", mw(read, a.staffMessageSummary))
 	a.mux.Handle("GET /api/v1/staff/messages/guardians", mw(read, a.staffMessageGuardians))
 	a.mux.Handle("GET /api/v1/staff/messages/{guardian}", mw(read, a.staffConversation))
+	a.mux.Handle("GET /api/v1/staff/messages/{guardian}/avatar", mw(read, a.staffMessageAvatar))
 	a.mux.Handle("POST /api/v1/staff/messages/{guardian}", mw(write, a.staffSendMessage))
 	a.mux.Handle("POST /api/v1/staff/messages/{guardian}/read", mw(read, a.staffReadMessages))
 	a.mux.Handle("POST /api/v1/staff/messages/{guardian}/typing", mw(write, a.staffTyping))
@@ -144,7 +146,7 @@ func requireMessaging(user core.Actor, minimum int) error {
 // an existing conversation stays available while the account is active.
 func (a *App) messageGuardianAccount(ctx context.Context, q core.AccessQueryer, guardian string, starting bool) (messageGuardian, error) {
 	var g messageGuardian
-	err := q.QueryRowContext(ctx, `SELECT id,name,name_en,phone,active FROM users WHERE id=? AND portal='guardian'`, guardian).Scan(&g.ID, &g.Name, &g.NameEn, &g.Phone, &g.Active)
+	err := q.QueryRowContext(ctx, `SELECT id,name,name_en,phone,active,EXISTS(SELECT 1 FROM account_photos WHERE user_id=users.id) FROM users WHERE id=? AND portal='guardian'`, guardian).Scan(&g.ID, &g.Name, &g.NameEn, &g.Phone, &g.Active, &g.HasAvatar)
 	if errors.Is(err, sql.ErrNoRows) {
 		return g, core.E("not_found", 404)
 	}
@@ -366,8 +368,8 @@ func (a *App) staffInbox(w http.ResponseWriter, r *http.Request) {
 		args = append(args, like, like, like, like)
 	}
 	// The derived table lets filters use the computed unread count.
-	query := `SELECT id,guardian_id,name,name_en,phone,active,last_seq,last_message_at,unread,counterpart,body,author_portal,author_name,author_name_en,file_name FROM (
- SELECT c.id AS id,c.guardian_id AS guardian_id,u.name AS name,u.name_en AS name_en,u.phone AS phone,u.active AS active,c.last_seq AS last_seq,c.last_message_at AS last_message_at,
+	query := `SELECT id,guardian_id,name,name_en,phone,active,has_avatar,last_seq,last_message_at,unread,counterpart,body,author_portal,author_name,author_name_en,file_name FROM (
+ SELECT c.id AS id,c.guardian_id AS guardian_id,u.name AS name,u.name_en AS name_en,u.phone AS phone,u.active AS active,EXISTS(SELECT 1 FROM account_photos WHERE user_id=u.id) AS has_avatar,c.last_seq AS last_seq,c.last_message_at AS last_message_at,
  (SELECT COUNT(*) FROM family_conversation_messages m WHERE m.conversation_id=c.id AND m.author_portal='guardian' AND m.seq>COALESCE(r.seq,0)) AS unread,
  COALESCE((SELECT g.seq FROM family_conversation_reads g WHERE g.conversation_id=c.id AND g.user_id=c.guardian_id),0) AS counterpart,
  COALESCE(lm.body,'') AS body,COALESCE(lm.author_portal,'') AS author_portal,COALESCE(au.name,'') AS author_name,COALESCE(au.name_en,'') AS author_name_en,COALESCE(lm.file_name,'') AS file_name
@@ -385,7 +387,7 @@ func (a *App) staffInbox(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var item inboxConversation
 		var preview inboxPreview
-		if err = rows.Scan(&item.ID, &item.Guardian.ID, &item.Guardian.Name, &item.Guardian.NameEn, &item.Guardian.Phone, &item.Guardian.Active, &item.LastSeq, &item.LastMessageAt, &item.Unread, &item.CounterpartReadSeq, &preview.Body, &preview.AuthorPortal, &preview.AuthorName, &preview.AuthorNameEn, &preview.FileName); err != nil {
+		if err = rows.Scan(&item.ID, &item.Guardian.ID, &item.Guardian.Name, &item.Guardian.NameEn, &item.Guardian.Phone, &item.Guardian.Active, &item.Guardian.HasAvatar, &item.LastSeq, &item.LastMessageAt, &item.Unread, &item.CounterpartReadSeq, &preview.Body, &preview.AuthorPortal, &preview.AuthorName, &preview.AuthorNameEn, &preview.FileName); err != nil {
 			rows.Close()
 			core.Fail(w, r, err)
 			return
@@ -445,7 +447,7 @@ func (a *App) staffMessageGuardians(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	like := likePattern(search)
-	rows, err := a.Engine.DB.QueryContext(r.Context(), `SELECT DISTINCT u.id,u.name,u.name_en,u.phone,u.active FROM users u JOIN bindings b ON b.guardian_id=u.id JOIN patients p ON p.id=b.patient_id
+	rows, err := a.Engine.DB.QueryContext(r.Context(), `SELECT DISTINCT u.id,u.name,u.name_en,u.phone,u.active,EXISTS(SELECT 1 FROM account_photos WHERE user_id=u.id) FROM users u JOIN bindings b ON b.guardian_id=u.id JOIN patients p ON p.id=b.patient_id
  WHERE u.portal='guardian' AND u.active=1 AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>''
  AND (u.name LIKE ? ESCAPE '\' OR u.name_en LIKE ? ESCAPE '\' OR u.phone LIKE ? ESCAPE '\' OR p.name LIKE ? ESCAPE '\')
  ORDER BY u.name,u.id LIMIT 30`, like, like, like, like)
@@ -457,7 +459,7 @@ func (a *App) staffMessageGuardians(w http.ResponseWriter, r *http.Request) {
 	ids := []string{}
 	for rows.Next() {
 		var g messageGuardian
-		if err = rows.Scan(&g.ID, &g.Name, &g.NameEn, &g.Phone, &g.Active); err != nil {
+		if err = rows.Scan(&g.ID, &g.Name, &g.NameEn, &g.Phone, &g.Active, &g.HasAvatar); err != nil {
 			rows.Close()
 			core.Fail(w, r, err)
 			return
@@ -738,6 +740,33 @@ func (a *App) staffTyping(w http.ResponseWriter, r *http.Request) {
 
 // --- files -----------------------------------------------------------------
 
+func (a *App) staffMessageAvatar(w http.ResponseWriter, r *http.Request) {
+	user := core.ActorFrom(r.Context())
+	if err := requireMessaging(user, 1); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	guardianID := r.PathValue("guardian")
+	var avatar string
+	err := a.Engine.DB.QueryRowContext(r.Context(), `SELECT photo.avatar FROM account_photos photo JOIN users u ON u.id=photo.user_id
+ WHERE u.id=? AND u.portal='guardian' AND (
+ EXISTS(SELECT 1 FROM family_conversations c WHERE c.guardian_id=u.id AND c.last_seq>0)
+ OR (? AND u.active=1 AND EXISTS(SELECT 1 FROM bindings b WHERE b.guardian_id=u.id AND b.revoked_at IS NULL AND b.verified_at<>'' AND b.verified_by<>'')))`, guardianID, core.MessagingLevel(user) >= 2).Scan(&avatar)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = core.E("not_found", 404)
+	}
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	if err := a.Engine.AuditAccess(r.Context(), user, nil, map[string]int{"messages": 1}, "data.read", "message-avatar:"+guardianID); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	core.Reply(w, 200, map[string]string{"avatar": avatar})
+}
+
 func (a *App) serveMessageFile(w http.ResponseWriter, r *http.Request, user core.Actor, guardian string) {
 	var name, media string
 	var blob sql.NullString
@@ -796,6 +825,9 @@ func (a *App) staffMessageFile(w http.ResponseWriter, r *http.Request) {
 // guardian writes. Status changes and colleagues' replies refresh open views
 // through pulses instead of ringing every team member's bell.
 func (a *App) conversationEvent(user core.Actor, actor string, event Event) (Event, bool, error) {
+	if event.Action == "conversation.avatar.changed" {
+		return event, user.Portal == "staff" && core.MessagingLevel(user) >= 1, nil
+	}
 	if event.Action != "conversation.message" || actor == user.ID {
 		return event, false, nil
 	}

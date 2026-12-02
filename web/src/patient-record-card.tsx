@@ -48,7 +48,6 @@ export function PatientRecordBody({
   const vaccination = [
     "vaccination_administration",
     "vaccination_history",
-    "vaccination_recommendation",
     "vaccination",
   ].includes(record.kind);
   if (vaccination && Array.isArray(body.fields))

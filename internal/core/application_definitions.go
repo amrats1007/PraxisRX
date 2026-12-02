@@ -50,7 +50,7 @@ func RetiredOpenPermission(permission string) bool {
 
 func RetiredBusinessCommand(action string) bool {
 	switch action {
-	case "application.close", "application.open", "data.close", "data.open":
+	case "application.close", "application.open", "data.close", "data.open", "record.vaccination_recommendation":
 		return true
 	}
 	return strings.HasPrefix(action, "chat.") || strings.HasPrefix(action, "stock.") || strings.HasPrefix(action, "transfer.") || action == "vaccine.administer"

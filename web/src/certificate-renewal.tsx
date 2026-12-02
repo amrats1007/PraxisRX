@@ -185,6 +185,10 @@ export function CertificateRenewal({
       {allowed && confirmation && (
         <Modal
           title={text(["تجديد شهادة الاتصال الآمن", "Renew TLS Certificate"])}
+          subtitle={text([
+            "إصدار شهادة جديدة لتأمين الاتصال بالنظام",
+            "Issue a new certificate to secure system connections",
+          ])}
           closeLabel={text(["إغلاق", "Close"])}
           onClose={close}
           className="certificate-renewal-dialog"

@@ -117,6 +117,7 @@ export function ResultAttachment({
       {preview && (
         <Modal
           title={label}
+          subtitle={ar ? "معاينة الملف المرفق" : "Attached file preview"}
           onClose={() => setPreview(null)}
           closeLabel={ar ? "إغلاق" : "Close"}
           className="result-attachment-preview"

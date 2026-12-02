@@ -333,14 +333,7 @@ export function ExternalResultCard({
     <State resource={r}>
       {x && (
         <ResultHistoryCard
-          title={
-            <>
-              <span className="external-result-title-label">
-                {ar ? "الفحص:" : "Test:"}
-              </span>{" "}
-              {x.name}
-            </>
-          }
+          title={<bdi>{x.name}</bdi>}
           compact={false}
           external
           status={resultStatusLabel(x.status, ar)}
@@ -444,14 +437,7 @@ export function ExternalResultDetailsCard({
     useState<HTMLDivElement | null>(null);
   return (
     <ResultHistoryCard
-      title={
-        <>
-          <span className="external-result-title-label">
-            {ar ? "الفحص:" : "Test:"}
-          </span>{" "}
-          {result.name}
-        </>
-      }
+      title={<bdi>{result.name}</bdi>}
       compact
       clinical={clinical}
       external
@@ -472,24 +458,24 @@ export function ExternalResultDetailsCard({
       }
       meta={
         <span className="external-result-summary">
-          <span>
-            {ar ? "الفئة: " : "Category: "}
+          <span className="external-result-category">
+            <strong>{ar ? "الفئة:" : "Category:"}</strong>{" "}
             <bdi dir="auto">
               {investigationCategoryLabel(result.category, ar)}
             </bdi>
           </span>
           <span>
-            {ar ? "تاريخ الفحص: " : "Test Date: "}
+            <strong>{ar ? "تاريخ الفحص:" : "Test Date:"}</strong>{" "}
             <bdi dir="ltr">
               {result.testDate ? fileDate(result.testDate, lang) : "—"}
             </bdi>
           </span>
           <span>
-            {ar ? "جهة الفحص: " : "Provider: "}
+            <strong>{ar ? "جهة الفحص:" : "Provider:"}</strong>{" "}
             <bdi dir="auto">{result.provider || "—"}</bdi>
           </span>
           <span>
-            {ar ? "مصدر النتيجة: " : "Result Source: "}
+            <strong>{ar ? "مصدر النتيجة:" : "Result Source:"}</strong>{" "}
             <bdi dir="auto">{result.source || "—"}</bdi>
           </span>
         </span>

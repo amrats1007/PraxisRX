@@ -127,10 +127,7 @@ export function HomeBookingPreview({
                             : "—"
                         }
                         orderLabel={ar ? "ترتيب الحجز" : "Booking Order"}
-                        age={
-                          (row.dobEstimated ? "≈ " : "") +
-                          receptionAge(row.dob, day, lang, phone)
-                        }
+                        age={receptionAge(row.dob, day, lang, phone)}
                         visitType={homeVisitTypeName(row, visitType, ar)}
                         detail={{
                           kind: "booking-time",

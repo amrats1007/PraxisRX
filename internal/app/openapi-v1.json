@@ -14215,44 +14215,6 @@
                       "body"
                     ]
                   },
-                  "next": {
-                    "type": [
-                      "object",
-                      "null"
-                    ],
-                    "properties": {
-                      "id": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "version": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "body": {
-                        "type": "object",
-                        "properties": {
-                          "answers": {
-                            "type": "object",
-                            "additionalProperties": true
-                          },
-                          "vaccinationSettingsVersion": {
-                            "type": "integer"
-                          },
-                          "scheduleDoseId": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "answers"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "body"
-                    ],
-                    "description": "Optional next vaccination. All answers are optional. An empty new next dose creates no record; empty answers for an existing next dose clear it with deletion permission and a reason."
-                  },
                   "reason": {
                     "type": "string",
                     "description": "Required when revising or clearing an existing record."
@@ -14274,7 +14236,7 @@
             }
           }
         },
-        "description": "Save or sign the given vaccination and optional next-dose recommendation together. mode=administration stores a distinct vaccination_administration record linked to a visit; historical records remain unchanged. Canonical field definitions, source versions, permissions, atomicity and optional next-dose behavior apply."
+        "description": "Save the given vaccination. mode=administration stores a distinct vaccination_administration record linked to a visit; historical records remain unchanged. Canonical field definitions, source versions, permissions and atomicity apply."
       }
     },
     "/api/v1/staff/vaccination-history": {
@@ -14437,157 +14399,6 @@
                   "doseStatus",
                   "source",
                   "evidenceNote"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/staff/vaccination-recommendations": {
-      "post": {
-        "operationId": "POST__api_v1_staff_vaccination_recommendations",
-        "tags": [
-          "staff"
-        ],
-        "summary": "staff vaccination-recommendations",
-        "security": [
-          {
-            "StaffSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "description": "Same logical command and resource version on retry; reusing with changed payload returns409"
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "Accept-Language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ar",
-                "en"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Success"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid command or configuration",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Permission, CSRF, temporary credentials or remote enablement denied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Version, idempotency or domain conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-permission": "clinical.write",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "patientId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "visitId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "vaccineName": {
-                    "type": "string"
-                  },
-                  "doseAmount": {
-                    "type": "number",
-                    "exclusiveMinimum": 0
-                  },
-                  "doseUnit": {
-                    "type": "string"
-                  },
-                  "productId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "instructions": {
-                    "type": "string"
-                  },
-                  "targetDate": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "timeframe": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "patientId",
-                  "vaccineName",
-                  "doseAmount",
-                  "doseUnit",
-                  "instructions"
                 ]
               }
             }

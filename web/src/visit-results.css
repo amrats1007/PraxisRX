@@ -215,6 +215,15 @@
 .external-result-card .visit-results-meta {
   line-height: 1.4;
 }
+/* The details flow item by item after the test name, so only the ones that do
+   not fit move to the next line instead of the whole group. */
+.external-result-card .visit-result-name > .visit-results-meta,
+.external-result-card
+  .visit-result-name
+  > .visit-results-meta
+  > .external-result-summary {
+  display: contents;
+}
 .external-result-title-label {
   font-weight: 400;
 }
@@ -227,7 +236,8 @@
 .visit-result-details:not([open])
   > .visit-result-heading
   .external-result-heading-actions {
-  visibility: hidden;
+  /* A closed card hides its Edit action without keeping room for it. */
+  display: none;
 }
 .external-result-heading-actions > .form-actions {
   justify-content: flex-end;
@@ -272,8 +282,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.external-result-summary > span + span::before {
-  content: "·";
+.external-result-summary > :is(.external-result-category, span + span)::before {
+  content: "\00b7";
   margin-inline-end: 12px;
 }
 .external-result-summary .external-result-preview {
@@ -567,13 +577,6 @@
     justify-self: stretch;
   }
 }
-
-.app-modal:has(.visit-results) .modal-heading {
-  padding: 22px 26px;
-}
-.app-modal:has(.visit-results) .modal-heading h2 {
-  font-size: 23px;
-}
 :root .visit-results-tabs > button {
   white-space: nowrap;
 }
@@ -635,12 +638,6 @@
   .visit-test-result-counts {
     order: 1;
     flex: 1 0 100%;
-  }
-  .app-modal:has(.visit-results) .modal-heading {
-    padding: 18px;
-  }
-  .app-modal:has(.visit-results) .modal-heading h2 {
-    font-size: 21px;
   }
   :root .visit-results-tabs > button {
     font-size: 13px;

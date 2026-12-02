@@ -7,7 +7,7 @@ import (
 
 func TestConfiguredVaccinationsCanonicalFieldsSavingAndRevisions(t *testing.T) {
 	h := setup(t)
-	catalog := `{"vaccinationHistoryFields":[{"id":"vaccineName","nameAr":"اسم التطعيم","nameEn":"Vaccine name","type":"text","required":true,"enabled":true},{"id":"route","nameAr":"الطريقة","nameEn":"Route","type":"select","required":true,"enabled":true,"options":[{"id":"oral","nameAr":"بالفم","nameEn":"Oral"}]}],"vaccinationRecommendationFields":[{"id":"vaccineName","nameAr":"اسم التطعيم","nameEn":"Vaccine name","type":"text","required":true,"enabled":true},{"id":"targetDate","nameAr":"الموعد","nameEn":"Due date","type":"date","required":true,"enabled":true}]} `
+	catalog := `{"vaccinationHistoryFields":[{"id":"vaccineName","nameAr":"اسم التطعيم","nameEn":"Vaccine name","type":"text","required":true,"enabled":true},{"id":"route","nameAr":"الطريقة","nameEn":"Route","type":"select","required":true,"enabled":true,"options":[{"id":"oral","nameAr":"بالفم","nameEn":"Oral"}]}]} `
 	var catalogValue map[string]any
 	json.Unmarshal([]byte(catalog), &catalogValue)
 	catalogValue["vaccinationSchedule"] = map[string]any{"rows": []any{map[string]any{"id": "schedule-a", "nameAr": "تطعيم تجريبي", "nameEn": "Synthetic vaccine", "doseAr": "أولى", "doseEn": "First", "age": 2, "ageUnit": "months", "enabled": true}}}
@@ -28,9 +28,7 @@ func TestConfiguredVaccinationsCanonicalFieldsSavingAndRevisions(t *testing.T) {
 		t.Fatal(body)
 	}
 	h.savedRecord(id)
-	next := h.create("vaccination-recommendations", `{"patientId":"p","visitId":"v","answers":{"vaccineName":"Synthetic next","targetDate":"2026-11-01"},"vaccinationSettingsVersion":3}`, "configured-next")
-	h.savedRecord(next)
-	h.db.Exec(`UPDATE settings SET value='{"vaccinationHistoryFields":[],"vaccinationRecommendationFields":[]}',version=4 WHERE key='clinicalMasterData'`)
+	h.db.Exec(`UPDATE settings SET value='{"vaccinationHistoryFields":[]}',version=4 WHERE key='clinicalMasterData'`)
 	revision := h.update("records/"+id, `{"version":1,"reason":"Correct recorded name","body":{"scheduleDoseId":"schedule-a","answers":{"vaccineName":"Corrected synthetic","route":"oral"}}}`, "configured-history-revision")
 	h.savedRecord(revision)
 	var preserved string
@@ -51,10 +49,25 @@ func TestConfiguredVaccinationsCanonicalFieldsSavingAndRevisions(t *testing.T) {
 
 func TestVaccinationConfiguredRequirementsCannotBeBypassedByLegacyPayload(t *testing.T) {
 	h := setup(t)
-	catalog := `{"vaccinationHistoryFields":[{"id":"reviewed","nameAr":"تمت المراجعة","nameEn":"Reviewed","type":"checkbox","required":true,"enabled":true}],"vaccinationRecommendationFields":[]}`
+	catalog := `{"vaccinationHistoryFields":[{"id":"reviewed","nameAr":"تمت المراجعة","nameEn":"Reviewed","type":"checkbox","required":true,"enabled":true}]}`
 	h.db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('clinicalMasterData',?,1,'now')`, catalog)
 	legacy := `{"vaccineName":"Synthetic","administeredDate":"2024-10-01","doseStatus":"unknown","source":"document","evidenceNote":"Reviewed card"}`
 	h.expect("staff", "vaccination-history", `{"patientId":"p","vaccineName":"Synthetic","administeredDate":"2024-10-01","doseStatus":"unknown","source":"document","evidenceNote":"Reviewed card"}`, "configured-legacy-history", 400)
 	h.expect("staff", "records", `{"patientId":"p","kind":"vaccination_history","body":`+legacy+`}`, "configured-legacy-generic", 400)
-	h.expect("staff", "vaccination-recommendations", `{"patientId":"p","vaccineName":"Synthetic","targetDate":"2026-11-01","doseAmount":0.5,"doseUnit":"ml","instructions":"Doctor plan"}`, "disabled-legacy-recommendation", 400)
+}
+
+func TestVaccinationRecommendationsAreRetired(t *testing.T) {
+	h := setup(t)
+	code, out := h.call("staff", "POST", "vaccination-recommendations", `{"patientId":"p","vaccineName":"Synthetic","targetDate":"2026-11-01","doseAmount":0.5,"doseUnit":"ml","instructions":"Doctor plan"}`, "retired-route")
+	if code != 404 && code != 405 {
+		t.Fatal("retired recommendation route still answers", code, out)
+	}
+	for _, kind := range []string{"vaccination_recommendation", "vaccine_plan"} {
+		h.expect("staff", "records", `{"patientId":"p","kind":"`+kind+`","body":{"vaccineName":"Synthetic","targetDate":"2026-11-01"}}`, "retired-generic-"+kind, 410)
+	}
+	var count int
+	h.db.QueryRow(`SELECT COUNT(*) FROM records WHERE kind IN ('vaccination_recommendation','vaccine_plan')`).Scan(&count)
+	if count != 0 {
+		t.Fatal("retired recommendation was saved", count)
+	}
 }

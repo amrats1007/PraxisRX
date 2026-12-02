@@ -118,6 +118,7 @@ test("guardian Arabic booking uses visit labels and no booking notice", async ({
   const { posts } = await bookingRequestFixture(page, {
     guardian: true,
     arabic: true,
+    legacy: true,
   });
   await page.locator(".patient-picker select").selectOption("child");
   await expect(
@@ -144,6 +145,17 @@ test("guardian Arabic booking uses visit labels and no booking notice", async ({
   await expect(
     page.locator(".guardian-confirmed-bookings .card-title-subtitle"),
   ).toHaveText("تظهر هنا الزيارات المؤكدة للتاريخ المختار.");
+  const priorityChoices = page.getByRole("radiogroup", { name: "الأولوية" });
+  for (const name of ["عادية", "عاجلة"]) {
+    await expect(
+      priorityChoices.getByRole("radio", { name, exact: true }),
+    ).toBeAttached();
+  }
+  await expect(
+    page.locator(
+      '.guardian-confirmed-bookings .guardian-booking-tag[data-tone="normal"]',
+    ),
+  ).toHaveText("عادية");
   const pendingSummary = page.locator("summary").filter({
     hasText: "بانتظار مراجعة العيادة",
   });
@@ -267,7 +279,7 @@ test("guardian booking history shows five requests per page", async ({
     .getByRole("article")
     .filter({ hasText: "Patient 1" })
     .locator('.guardian-booking-tag[data-tone="normal"]');
-  await expect(firstPriority).toHaveText("عادي");
+  await expect(firstPriority).toHaveText("عادية");
   await expect(firstPriority.locator("svg")).toBeVisible();
   const positionBadges = history.locator(
     '.guardian-booking-tag[data-tone="position"]',
@@ -275,7 +287,7 @@ test("guardian booking history shows five requests per page", async ({
   await expect(positionBadges).toHaveCount(0);
   await expect(
     history.locator('.guardian-booking-tag[data-tone="urgent"]'),
-  ).toHaveText("عاجل");
+  ).toHaveText("عاجلة");
   const pager = history.locator(".reception-pagination");
   await expect(pager.locator("button svg")).toHaveCount(2);
   // The arrows are the same compact squares as the other list pagers.
@@ -295,7 +307,7 @@ test("guardian booking history shows five requests per page", async ({
   const pendingPriority = pending.locator(
     '.guardian-booking-tag[data-tone="normal"]',
   );
-  await expect(pendingPriority).toHaveText("عادي");
+  await expect(pendingPriority).toHaveText("عادية");
   await expect(pendingPriority.locator("svg")).toBeVisible();
 });
 

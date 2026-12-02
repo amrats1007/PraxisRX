@@ -33,7 +33,7 @@ func (s *Service) projectLegacyClinicalReceipt(ctx context.Context, action, reso
 	}
 	var kind string
 	switch action {
-	case "record.create", "profile.create", "record.vaccination_history", "record.vaccination_recommendation":
+	case "record.create", "profile.create", "record.vaccination_history":
 		kind = "record"
 	case "test.create", "test.update", "test.result", "test.cancel":
 		kind = "order"
@@ -45,7 +45,7 @@ func (s *Service) projectLegacyClinicalReceipt(ctx context.Context, action, reso
 		return value, nil
 	}
 	if kind == "vaccination" {
-		if !legacyClinicalDTO(row["history"]) && !legacyClinicalDTO(row["next"]) {
+		if !legacyClinicalDTO(row["history"]) {
 			return value, nil
 		}
 	} else if !legacyClinicalDTO(row) {
@@ -91,7 +91,7 @@ func (s *Service) projectLegacyClinicalReceipt(ctx context.Context, action, reso
 		for key, value := range row {
 			out[key] = value
 		}
-		for _, part := range []string{"history", "next"} {
+		for _, part := range []string{"history"} {
 			if !legacyClinicalDTO(row[part]) {
 				continue
 			}

@@ -110,7 +110,7 @@ export function PreparationForm({
     title: string;
     message: string;
     confirmLabel: string;
-    subject?: ReactNode;
+    subtitle: string;
     disabled?: boolean;
   };
   editFirst?: boolean;
@@ -132,13 +132,7 @@ export function PreparationForm({
   const applicationId = commandApplication(stage);
   const edit = useFormEditMode(
     editFirst,
-    JSON.stringify([
-      actor?.id,
-      app.accessRevision,
-      draftKey,
-      section,
-      version,
-    ]),
+    JSON.stringify([actor?.id, app.accessRevision, draftKey, section, version]),
     applicationId,
   );
   const applicationAccess = useApplicationMutation(applicationId);
@@ -304,7 +298,7 @@ export function PreparationForm({
             <Modal
               id="reception-restore-confirmation-dialog"
               title={confirmation.title}
-              subtitle={confirmation.subject}
+              subtitle={confirmation.subtitle}
               className="reception-restore-confirmation"
               closeLabel={ar ? "إغلاق" : "Close"}
               onClose={() => setConfirming(false)}
@@ -461,49 +455,45 @@ export function PreparationForm({
                 )
               ) : (
                 <div className="form-actions">
-                    {actionControls}
-                    {edit.locked ? (
-                      <FormEditButton
-                        lang={lang}
-                        className={submitClassName}
-                        onClick={edit.begin}
-                        disabled={
-                          busy ||
-                          !online ||
-                          !applicationWritable ||
-                          !!unresolved
-                        }
-                      />
-                    ) : (
-                      <PreparationSubmitButton
-                        busy={busy}
-                        action={submitAction}
-                        type="submit"
-                        className={submitClassName}
-                        aria-label={submitLabel}
-                        data-tooltip={
-                          newAttemptDisabled
-                            ? newAttemptDisabledReason
-                            : submitLabel
-                        }
-                        aria-description={
-                          newAttemptDisabled
-                            ? newAttemptDisabledReason
-                            : submitLabel
-                        }
-                        disabled={
-                          busy ||
-                          !online ||
-                          !applicationWritable ||
-                          !!unresolved ||
-                          newAttemptDisabled
-                        }
-                      >
-                        {label}
-                      </PreparationSubmitButton>
-                    )}
-                    {cancelAction}
-
+                  {actionControls}
+                  {edit.locked ? (
+                    <FormEditButton
+                      lang={lang}
+                      className={submitClassName}
+                      onClick={edit.begin}
+                      disabled={
+                        busy || !online || !applicationWritable || !!unresolved
+                      }
+                    />
+                  ) : (
+                    <PreparationSubmitButton
+                      busy={busy}
+                      action={submitAction}
+                      type="submit"
+                      className={submitClassName}
+                      aria-label={submitLabel}
+                      data-tooltip={
+                        newAttemptDisabled
+                          ? newAttemptDisabledReason
+                          : submitLabel
+                      }
+                      aria-description={
+                        newAttemptDisabled
+                          ? newAttemptDisabledReason
+                          : submitLabel
+                      }
+                      disabled={
+                        busy ||
+                        !online ||
+                        !applicationWritable ||
+                        !!unresolved ||
+                        newAttemptDisabled
+                      }
+                    >
+                      {label}
+                    </PreparationSubmitButton>
+                  )}
+                  {cancelAction}
                 </div>
               )}
             </form>
