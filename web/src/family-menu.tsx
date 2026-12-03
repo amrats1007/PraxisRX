@@ -6,6 +6,8 @@ import {
   clinicEmail,
   clinicPhoneList,
   clinicTime,
+  clinicDayPeriods,
+  ClinicPeriods,
   clinicWeeklyHours,
   mapsTarget,
   phoneTarget,
@@ -80,13 +82,11 @@ export function FamilyMenuClinic({
   const now = useClinicNow();
   const weekly = clinicWeeklyHours(clinic);
   const today = weekdays.indexOf(clinicWeekday.format(now));
-  const hours = weekly.find((entry) => entry.day === today);
-  const next = hours
+  const periods = clinicDayPeriods(weekly, today);
+  const next = periods.length
     ? undefined
     : [1, 2, 3, 4, 5, 6]
-        .map((offset) =>
-          weekly.find((entry) => entry.day === (today + offset) % 7),
-        )
+        .map((offset) => clinicDayPeriods(weekly, (today + offset) % 7)[0])
         .find(Boolean);
   const phones = clinicPhoneList(clinic);
   const callPhone = phones.find(
@@ -127,12 +127,8 @@ export function FamilyMenuClinic({
       {weekly.length > 0 && (
         <div className="family-menu-hours">
           <strong>
-            {hours ? (
-              <bdi dir={ar ? "rtl" : "ltr"}>
-                {time(hours.opens)}
-                {" – "}
-                {time(hours.closes)}
-              </bdi>
+            {periods.length ? (
+              <ClinicPeriods periods={periods} lang={lang} />
             ) : ar ? (
               "العيادة مغلقة"
             ) : (

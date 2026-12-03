@@ -8,6 +8,7 @@ import { ClinicalSummaryValue } from "./clinical-summary-value";
 import { useSummaryHistoryScan } from "./clinical-summary-history";
 import { currentSummaryRecords } from "./clinical-summary-history-model";
 import { diagnosisTypeLabel } from "./diagnosis-display";
+import { PlanDocumentView } from "./plan-document-editor";
 
 export function ClinicalEncounterSummary({
   patientId,
@@ -64,6 +65,7 @@ function EncounterSummaryCard({
   const current = entries[0];
   useSummaryHistoryScan(records, entries.length);
   const body = parse(current?.body) || {};
+  const planDocument = diagnosis ? undefined : body.document;
   const visitId = complaint && diagnosis ? String(current?.visitId || "") : "";
   const visit = useResource<Row[]>(
     visitId
@@ -115,7 +117,7 @@ function EncounterSummaryCard({
             }}
           >
             <ClinicalSummaryValue
-              forceDetails={!!chiefComplaint}
+              forceDetails={!!(chiefComplaint || planDocument)}
               hasData={
                 diagnosis ? !!current : !!String(body.instructions ?? "").trim()
               }
@@ -165,6 +167,8 @@ function EncounterSummaryCard({
                       </dd>
                     </div>
                   </dl>
+                ) : planDocument ? (
+                  <PlanDocumentView value={planDocument} />
                 ) : undefined
               }
               text={

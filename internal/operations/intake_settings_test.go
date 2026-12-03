@@ -6,11 +6,13 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"github.com/misktech/praxisrx/internal/measurements"
 )
 
 func TestIntakeSettingsProjectsCurrentConfigurationWithoutOtherSettings(t *testing.T) {
 	h := setup(t)
-	fields := `{"fields":[{"key":"chiefComplaint","nameAr":"الشكوى","nameEn":"Complaint","required":true},{"key":"pulse","nameAr":"النبض","nameEn":"Pulse","unit":"bpm","required":true},{"key":"score","nameAr":"الدرجة","nameEn":"Score","unit":"points","required":false}],"private":"hidden"}`
+	fields := `{"fields":[{"key":"chiefComplaint","nameAr":"الشكوى","nameEn":"Complaint","required":true},{"key":"pulse","nameAr":"النبض","nameEn":"Pulse","unit":"bpm","required":true},{"key":"score","nameAr":"الدرجة","nameEn":"Score","unit":"points","required":false,"excludeFromComparison":true}],"private":"hidden"}`
 	if _, err := h.db.Exec(`UPDATE settings SET value=? WHERE key='vitals'`, fields); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +39,7 @@ func TestIntakeSettingsProjectsCurrentConfigurationWithoutOtherSettings(t *testi
 		}
 		var got []map[string]any
 		json.Unmarshal(out.Data["fields"], &got)
-		if len(got) != 3 || got[1]["key"] != "pulse" || got[1]["required"] != true || len(got[1]) != 5 {
+		if len(got) != 3 || got[1]["key"] != "pulse" || got[1]["required"] != true || len(got[1]) != 5 || got[2]["excludeFromComparison"] != true {
 			t.Fatal(got)
 		}
 		var kinds []map[string]any
@@ -51,6 +53,38 @@ func TestIntakeSettingsProjectsCurrentConfigurationWithoutOtherSettings(t *testi
 	code, out := h.call("staff", "GET", "reception/intake-settings", "", "")
 	if code != 200 || len(out["data"].(map[string]any)["fields"].([]any)) != 1 {
 		t.Fatal(code, out)
+	}
+}
+
+func TestNewVisitUsesFixedMeasurementRequirement(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		required   bool
+		wantStatus int
+	}{
+		{"required weight", true, 409},
+		{"optional weight", false, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := setup(t)
+			settings := measurements.DefaultSettings()
+			for i := range settings.Fields {
+				if settings.Fields[i].Key == "weight" {
+					settings.Fields[i].Required = tc.required
+				}
+			}
+			if _, err := h.db.Exec(`UPDATE settings SET value=? WHERE key='vitals'`, core.JSON(settings)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value, '$.visitTypes[0].requiredFields', json('[]')) WHERE key='schedule'`); err != nil {
+				t.Fatal(err)
+			}
+			visit := h.post("visits", `{"patientId":"p","visitType":"consult","priority":"normal","chiefComplaint":"Synthetic complaint","observations":{}}`, "arrive-with-fixed-requirement", 200)["data"].(map[string]any)
+			result := h.post("visits/"+visit["id"].(string)+"/room-entry", `{"version":1}`, "enter-with-fixed-requirement", tc.wantStatus)
+			if tc.required && result["error"].(map[string]any)["code"] != "intake_incomplete" {
+				t.Fatal(result)
+			}
+		})
 	}
 }
 

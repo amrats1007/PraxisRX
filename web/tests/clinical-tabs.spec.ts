@@ -217,6 +217,13 @@ for (const lang of ["ar", "en"] as const)
       ar ? "اسم التابة بالإنجليزية" : "English Tab Name",
     );
     await expect(card).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByRole("heading", {
+        name: ar ? "عناصر الكشف على المرضى" : "Patient Examination Items",
+        exact: true,
+      }),
+    ).toHaveCount(1);
+    await expect(card.locator(":scope > .card-title")).toHaveCount(0);
     await expect(nameInput).toHaveCount(0);
     const table = card.locator(".clinical-tabs-list").getByRole("table");
     const rows = table.locator("tbody tr");

@@ -101,3 +101,31 @@ func TestStaffWeeklyScheduleAllowsOverlappingReservations(t *testing.T) {
 	book("2026-10-12T14:20:00+03:00", "overlap", 200)
 	book("2026-10-12T14:40:00+03:00", "scheduled-end", 200)
 }
+
+func TestSplitWorkingDayOffersSlotsOnlyInsideItsPeriods(t *testing.T) {
+	h := setup(t)
+	persistWeeklySchedule(t, h)
+	// Sunday works 14:00-15:00 and 09:00-10:00, stored out of order.
+	if _, err := h.db.Exec(`UPDATE settings SET value=json_set(value,'$.weeklyHours',json('[{"day":0,"opens":"14:00","closes":"15:00"},{"day":0,"opens":"09:00","closes":"10:00"}]')) WHERE key='schedule'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, portal := range []string{"staff", "guardian"} {
+		code, out := h.call(portal, "GET", "appointments/slots?day=2026-10-11&visitType=consult", "", "")
+		if code != 200 {
+			t.Fatal(code, out)
+		}
+		slots := out["data"].([]any)
+		if len(slots) != 18 {
+			t.Fatalf("%s slots=%d, want 18", portal, len(slots))
+		}
+		for i, want := range map[int]string{0: "2026-10-11T06:00:00Z", 8: "2026-10-11T06:40:00Z", 9: "2026-10-11T11:00:00Z", 17: "2026-10-11T11:40:00Z"} {
+			if got := slots[i].(map[string]any)["startAt"]; got != want {
+				t.Fatalf("%s slot %d starts %v, want %s", portal, i, got, want)
+			}
+		}
+	}
+	code, out := h.call("guardian", "POST", "booking-requests", `{"patientId":"p","day":"2026-10-11","visitType":"consult","priority":"normal"}`, "split-day")
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+}

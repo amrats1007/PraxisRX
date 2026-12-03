@@ -44,10 +44,8 @@ export function legacyAdministrationApplication(
   page: string,
   section?: string,
 ): { page: string; section?: string } | undefined {
-  if (page === "daily-capacity")
-    return { page: "booking-capacity", section: "daily" };
-  if (page === "portal-capacity")
-    return { page: "booking-capacity", section: "portal" };
+  if (["daily-capacity", "portal-capacity"].includes(page))
+    return { page: "booking-capacity" };
   if (page === "administrators") return { page: "team", section };
   if (["growth-references", "growth-metrics"].includes(page))
     return { page: "vitals" };

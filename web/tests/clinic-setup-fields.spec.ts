@@ -85,8 +85,16 @@ test("an empty weekly-hours list keeps the legacy selected days and times", () =
     closes: "15:30",
   });
   expect(days.filter((day: any) => day.enabled)).toEqual([
-    { day: 1, enabled: true, opens: "09:00", closes: "15:30" },
-    { day: 4, enabled: true, opens: "09:00", closes: "15:30" },
+    {
+      day: 1,
+      enabled: true,
+      periods: [{ opens: "09:00", closes: "15:30" }],
+    },
+    {
+      day: 4,
+      enabled: true,
+      periods: [{ opens: "09:00", closes: "15:30" }],
+    },
   ]);
 });
 
@@ -324,7 +332,27 @@ test("per-day hours override legacy hours and exclude closed draft rows", () => 
     closes: "18:30",
     weeklyHours: [{ day: 2, opens: "12:00", closes: "18:30" }],
   });
-  expect(days[0].opens).toBe("09:30");
+  expect(days[0].periods[0].opens).toBe("09:30");
+});
+
+test("a day keeps several separate periods in order and rejects overlaps", () => {
+  const weeklyHours = [
+    { day: 0, opens: "09:00", closes: "12:00" },
+    { day: 0, opens: "17:00", closes: "21:00" },
+    { day: 2, opens: "10:00", closes: "14:00" },
+  ];
+  const days = workingDays({ weeklyHours: [...weeklyHours].reverse() });
+  expect(days[0].periods).toHaveLength(2);
+  expect(weeklyScheduleValue(days, "en")).toEqual({
+    days: [0, 2],
+    opens: "09:00",
+    closes: "12:00",
+    weeklyHours,
+  });
+  for (const opens of ["11:00", "12:00"]) {
+    days[0].periods[1].opens = opens;
+    expect(() => weeklyScheduleValue(days, "en")).toThrow(/Sunday overlap/);
+  }
 });
 
 test("typed contacts retain order, mirror the first number and accept an optional HTTPS map", () => {

@@ -4997,6 +4997,114 @@ test("finish requires reviewing a changed visit and keeps the occupant after a f
   ).toBeVisible();
 });
 
+test("a formatted ready plan keeps its lines and table through edit, cancel and save", async ({
+  page,
+}) => {
+  const document = JSON.stringify({
+    blocks: [
+      { type: "paragraph", align: "center", rtl: true, runs: [{ text: "عنوان" }] },
+      { type: "rule" },
+      {
+        type: "table",
+        borders: true,
+        widths: [1, 1],
+        rows: [
+          [
+            { blocks: [{ type: "paragraph", align: "left", runs: [{ text: "A" }] }] },
+            { blocks: [{ type: "paragraph", align: "left", runs: [] }] },
+          ],
+        ],
+      },
+      { type: "paragraph", align: "left", runs: [{ text: "End" }] },
+    ],
+  });
+  const f = await fixture(page, {
+    lang: "en",
+    permissions: [
+      "patients.read",
+      "clinical.read",
+      "clinical.write",
+      "clinical.create",
+      "visits.finish",
+    ],
+    summaryRecords: [
+      {
+        id: "editable-plan",
+        patientId: "p1",
+        visitId: "v1",
+        kind: "treatment_plan",
+        status: "saved",
+        version: 3,
+        createdAt: "2026-10-17T07:30:00Z",
+        body: JSON.stringify({ instructions: "Typed" }),
+      },
+    ],
+  });
+  await page.route("**/api/v1/staff/clinical-master-data", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          value: {
+            treatmentPlans: [
+              {
+                id: "ready",
+                nameAr: "خطة",
+                nameEn: "Formatted",
+                instructions: "عنوان\nA\t\nEnd",
+                document,
+              },
+            ],
+          },
+        },
+      },
+    }),
+  );
+  await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
+  await page
+    .locator(".clinical-workflow-tabs")
+    .getByRole("button", { name: "Treatment Plan", exact: true })
+    .click();
+  const plan = page.locator(".clinical-treatment-plan"),
+    editor = plan.locator(".plan-document-editor"),
+    ready = plan.getByRole("combobox", { name: "Ready Treatment Plan" }),
+    button = (name: string) => plan.getByRole("button", { name, exact: true });
+  await button("Edit").click();
+  await ready.selectOption("ready");
+  await expect(editor.locator("hr")).toHaveCount(1);
+  await button("Cancel").click();
+  await expect(editor).toHaveCount(0);
+  await expect(plan.getByRole("textbox")).toHaveValue("Typed");
+  await button("Edit").click();
+  await ready.selectOption("ready");
+  await expect(editor.locator("td")).toHaveCount(2);
+  await editor.getByText("End", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" of plan");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Next");
+  await button("Save").click();
+  await expect(button("Edit")).toBeEnabled();
+  await expect(editor).toHaveAttribute("contenteditable", "false");
+  const body = f.writes.at(-1)!.body.body;
+  expect(body.instructions.replace(/\s+/g, " ")).toBe(
+    "Typed عنوان A End of plan Next",
+  );
+  expect(
+    JSON.parse(body.document).blocks.map((block: any) => [
+      block.type,
+      block.align,
+    ]),
+  ).toEqual([
+    ["paragraph", "left"],
+    ["paragraph", "right"],
+    ["paragraph", "center"],
+    ["rule", undefined],
+    ["table", undefined],
+    ["paragraph", "left"],
+    ["paragraph", "left"],
+  ]);
+});
+
 for (const lang of ["ar", "en"] as const)
   test(`${lang} treatment plan saved edits save again and survive reload`, async ({
     page,
@@ -5029,10 +5137,37 @@ for (const lang of ["ar", "en"] as const)
       ],
     });
     let rejectFirstSave = true;
+    await page.route("**/api/v1/staff/clinical-master-data", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            value: {
+              treatmentPlans: [
+                {
+                  id: "ready-plan",
+                  nameAr: "خطة المتابعة",
+                  nameEn: "Follow-up Plan",
+                  instructions: "Ready plan instructions",
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
     await page.route("**/api/v1/staff/print-templates", (route) =>
       route.fulfill({
         json: {
-          data: [{ id: "plan-template", name: "Plan", status: "published" }],
+          data: [
+            { id: "plan-template", name: "Plan", status: "published" },
+            {
+              id: "alternate-template",
+              name: "Alternate",
+              status: "published",
+              revision: 3,
+              version: 7,
+            },
+          ],
         },
       }),
     );
@@ -5081,9 +5216,40 @@ for (const lang of ["ar", "en"] as const)
     const print = actions.getByRole("button", {
       name: ar ? "طباعة خطة العلاج" : "Print Treatment Plan",
     });
+    const readyPlan = plan.getByRole("combobox", {
+      name: ar ? "خطة علاج جاهزة" : "Ready Treatment Plan",
+    });
+    const template = plan.getByRole("combobox", {
+      name: ar ? "قالب الطباعة" : "Print Template",
+    });
+    await expect(readyPlan).toBeDisabled();
+    await expect(template).toBeEnabled();
+    await expect(template.locator("option")).toHaveText(
+      ar
+        ? ["Plan · الإصدار 1", "Alternate · الإصدار 3"]
+        : ["Plan · Version 1", "Alternate · Version 3"],
+    );
+    const desktop = page.viewportSize()!;
+    expect((await template.boundingBox())!.y).toBe(
+      (await readyPlan.boundingBox())!.y,
+    );
+    await page.setViewportSize({ width: 390, height: desktop.height });
+    expect((await template.boundingBox())!.y).toBeGreaterThan(
+      (await readyPlan.boundingBox())!.y,
+    );
+    await page.setViewportSize(desktop);
+    await template.selectOption("alternate-template");
     await expect(edit).toBeEnabled();
     await expect(print).toBeEnabled();
+    const printRequest = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        request.url().endsWith("/staff/records/editable-plan/print"),
+    );
     await print.click();
+    expect((await printRequest).postDataJSON()).toMatchObject({
+      templateId: "alternate-template",
+    });
     await expect(plan.frameLocator("iframe").locator("body")).toHaveAttribute(
       "data-printed",
       "true",
@@ -5098,6 +5264,11 @@ for (const lang of ["ar", "en"] as const)
       "Second corrected treatment plan",
     ].entries()) {
       await edit.click();
+      await expect(readyPlan).toBeEnabled();
+      if (index === 0) {
+        await readyPlan.selectOption("ready-plan");
+        await expect(text).toHaveValue(/Ready plan instructions/);
+      }
       await text.fill(instructions);
       await plan
         .getByRole("button", {
@@ -11173,6 +11344,9 @@ for (const lang of ["ar", "en"] as const)
     }) => {
       const ar = lang === "ar";
       await page.setViewportSize({ width, height: 1000 });
+      const planTitle = ar ? "آخر تعليمات العلاج" : "Latest treatment plan";
+      const planCell = ar ? "موعد المتابعة" : "Follow-up time";
+      const planTime = ar ? "الأسبوع القادم" : "Next week";
       const f = await fixture(page, {
         lang,
         permissions: ["patients.read", "clinical.read"],
@@ -11249,7 +11423,33 @@ for (const lang of ["ar", "en"] as const)
             kind: "treatment_plan",
             status: "saved",
             createdAt: "2026-10-20T07:00:00Z",
-            body: { instructions: "Latest treatment plan ".repeat(30) },
+            body: {
+              instructions: `${planTitle}\n${planCell}\t${planTime}`,
+              document: JSON.stringify({
+                blocks: [
+                  {
+                    type: "paragraph",
+                    rtl: ar,
+                    align: "center",
+                    runs: [{ text: planTitle, bold: true }],
+                  },
+                  { type: "rule" },
+                  {
+                    type: "table",
+                    rtl: ar,
+                    borders: true,
+                    widths: [50, 50],
+                    rows: [
+                      [planCell, planTime].map((text) => ({
+                        blocks: [
+                          { type: "paragraph", rtl: ar, runs: [{ text }] },
+                        ],
+                      })),
+                    ],
+                  },
+                ],
+              }),
+            },
           },
         ],
       });
@@ -11278,11 +11478,11 @@ for (const lang of ["ar", "en"] as const)
           : "Final · Latest diagnosis · Latest diagnosis details",
       );
       await expect(page.locator(".clinical-plan-summary")).toContainText(
-        "Latest treatment plan",
+        planTitle,
       );
       for (const [selector, text] of [
         [".clinical-diagnosis-summary", "Latest diagnosis details"],
-        [".clinical-plan-summary", "Latest treatment plan"],
+        [".clinical-plan-summary", planTitle],
       ] as const) {
         const card = page.locator(selector);
         await expect(
@@ -11295,6 +11495,21 @@ for (const lang of ["ar", "en"] as const)
         await button.click();
         const dialog = page.getByRole("dialog");
         await expect(dialog).toContainText(text);
+        if (selector === ".clinical-plan-summary") {
+          await expect(dialog).toHaveAccessibleName(
+            ar
+              ? "آخر خطة علاج مسجلة للمريض"
+              : "Latest recorded treatment plan for this patient",
+          );
+          const table = dialog.getByRole("table");
+          await expect(table.getByRole("cell")).toHaveText([planCell, planTime]);
+          await expect(table).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+          await expect(dialog.getByText(planTitle, { exact: true })).toHaveCSS(
+            "font-weight",
+            "700",
+          );
+          await expect(dialog.getByRole("separator")).toBeVisible();
+        }
         await expect(
           dialog.locator("input,textarea,form,[contenteditable=true]"),
         ).toHaveCount(0);
@@ -11317,7 +11532,7 @@ for (const lang of ["ar", "en"] as const)
         "Second patient's note",
       );
       await expect(page.locator(".clinical-plan-summary")).not.toContainText(
-        "Latest treatment plan",
+        planTitle,
       );
       await expect(
         page.locator(

@@ -483,6 +483,45 @@ for (const lang of ["ar", "en"] as const)
     });
 
 for (const lang of ["ar", "en"] as const) {
+  test(`${lang} footer centers policies on the second row`, async ({
+    page,
+  }) => {
+    const { show } = await fixture(page, { lang });
+    await show("public");
+    const footer = page.locator("footer.attribution");
+    const overview = footer.locator(".footer-overview");
+    const policies = footer.locator(".footer-policy-links");
+    const copyright = footer.locator(".footer-copyright");
+    await expect(policies.getByRole("button")).toHaveCount(3);
+    await expect(copyright).toHaveCSS("text-align", "end");
+
+    for (const width of [1131, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const content = (await overview.boundingBox())!;
+      const system = (await footer.locator(".footer-system").boundingBox())!;
+      const row = (await policies.boundingBox())!;
+      const rights = (await copyright.boundingBox())!;
+
+      expect(
+        lang === "ar"
+          ? rights.x + rights.width <= system.x
+          : system.x + system.width <= rights.x,
+      ).toBe(true);
+      expect(
+        Math.min(system.y + system.height, rights.y + rights.height),
+      ).toBeGreaterThan(Math.max(system.y, rights.y));
+      expect(row.y).toBeGreaterThanOrEqual(
+        Math.max(system.y + system.height, rights.y + rights.height),
+      );
+      expect(row.x).toBeCloseTo(content.x, 0);
+      expect(row.width).toBeCloseTo(content.width, 0);
+      await expect(policies).toHaveCSS("justify-content", "center");
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    }
+  });
+
   for (const width of [390, 768, 1440]) {
     test(`${lang} shared header spans ${width}px across public, setup, login and authenticated portals`, async ({
       page,

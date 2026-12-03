@@ -1,6 +1,9 @@
 package config
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // MaxMasterHierarchyDepth bounds nested catalog levels (a root is level 1).
 const MaxMasterHierarchyDepth = 20
@@ -67,6 +70,8 @@ type TreatmentPlanTemplate struct {
 	NameAr       string `json:"nameAr"`
 	NameEn       string `json:"nameEn"`
 	Instructions string `json:"instructions"`
+	// Document is the formatted plan; see core.PlanDocument.
+	Document string `json:"document,omitempty"`
 	Enabled      bool   `json:"enabled"`
 }
 
@@ -79,7 +84,7 @@ func validTreatmentPlans(list []TreatmentPlanTemplate) bool {
 	}
 	seen := map[string]bool{}
 	for _, v := range list {
-		if strings.TrimSpace(v.ID) == "" || len(v.ID) > 80 || seen[v.ID] || strings.TrimSpace(v.NameAr) == "" || strings.TrimSpace(v.NameEn) == "" || len(v.NameAr) > 300 || len(v.NameEn) > 300 || strings.TrimSpace(v.Instructions) == "" || len(v.Instructions) > MaxTreatmentPlanInstructions {
+		if strings.TrimSpace(v.ID) == "" || len(v.ID) > 80 || seen[v.ID] || strings.TrimSpace(v.NameAr) == "" || strings.TrimSpace(v.NameEn) == "" || len(v.NameAr) > 300 || len(v.NameEn) > 300 || strings.TrimSpace(v.Instructions) == "" || utf8.RuneCountInString(v.Instructions) > MaxTreatmentPlanInstructions {
 			return false
 		}
 		seen[v.ID] = true

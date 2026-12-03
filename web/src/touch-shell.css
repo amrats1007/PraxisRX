@@ -361,9 +361,20 @@ html:is([data-device="phone"], [data-device="tablet"])
   }
 }
 
+@keyframes touch-page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 html:is([data-device="phone"], [data-device="tablet"])
   .workspace-main[data-touch-enter] {
   animation: touch-page-in 0.24s var(--touch-ease);
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .family-workspace[data-touch-enter] {
+  animation-name: touch-page-fade-in;
 }
 
 /* ---------- Bottom sheet ---------- */

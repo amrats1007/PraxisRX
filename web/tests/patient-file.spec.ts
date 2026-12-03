@@ -2991,11 +2991,11 @@ test("horizontal main tabs retain vertical medical sections and all diagnosis vi
     "Medical History",
     "Medical Examination",
     "Diagnosis",
-    "Treatment Plan",
     "Growth",
     "Vaccination",
     "Tests",
     "Prescription",
+    "Treatment Plan",
     "Follow-Up",
   ]);
   await openMedicalTab(page, "Diagnosis");

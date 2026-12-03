@@ -192,11 +192,6 @@
   padding-inline: 10px;
   font-size: var(--font-size-control);
 }
-.reception-followup-request dd.reception-request-type-change {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
 /* Shrinks to the date's width so the status badge centres beneath it. */
 .reception-followup-request dd.reception-request-booking-ended {
   flex-direction: column;
@@ -244,11 +239,6 @@
   )
   dd {
   color: var(--muted);
-  font-weight: 500;
-}
-.reception-request-type-change > small {
-  color: var(--muted);
-  font-size: var(--font-size-small);
   font-weight: 500;
 }
 .reception-followup-request dd > svg {

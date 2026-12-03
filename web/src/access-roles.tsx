@@ -47,7 +47,7 @@ export type SystemRole = {
   assignedAccounts: Row[];
 };
 
-const roleOrder = ["admin", "guardian", "doctor", "assistant"];
+const roleOrder = ["admin", "guardian", "management", "doctor", "assistant"];
 const roleIcons = {
   doctor: Stethoscope,
   assistant: Users,

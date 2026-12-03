@@ -36,6 +36,11 @@ func TestSystemRoleChangesPropagateToAllExistingAndFutureAccounts(t *testing.T) 
 			}
 			assertPropagationCatalog(t, f, owner)
 
+			// Clinics that saved these roles before independent workspace
+			// applications keep one shared matrix.
+			if _, err := f.db.Exec("DELETE FROM system_role_scope_grants"); err != nil {
+				t.Fatal(err)
+			}
 			original := readPropagationRole(t, f, roleID)
 			editor := owner
 			var sibling propagationMember
@@ -295,9 +300,9 @@ func assertPropagationCatalog(t *testing.T, f *authFixture, owner authClient) {
 	if err := json.Unmarshal(out.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	want := []struct{ id, name string }{{"doctor", "Doctor"}, {"assistant", "Reception"}, {"admin", "System Administrator"}, {"guardian", "Guardian"}}
+	want := []struct{ id, name string }{{"doctor", "Doctor"}, {"assistant", "Reception"}, {"admin", "System Administrator"}, {"management", "Administration"}, {"guardian", "Guardian"}}
 	if len(response.Data) != len(want) {
-		t.Fatalf("catalog has %d roles, want exactly four", len(response.Data))
+		t.Fatalf("catalog has %d roles, want %d", len(response.Data), len(want))
 	}
 	for index, role := range response.Data {
 		if role.ID != want[index].id || role.NameEn != want[index].name || !role.Configured || role.Version != 1 {

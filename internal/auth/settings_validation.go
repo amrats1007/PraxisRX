@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/misktech/praxisrx/internal/config"
+	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/measurements"
 )
 
@@ -30,7 +31,15 @@ func validateSetting(key string, raw json.RawMessage) bool {
 		return strictSetting(raw, &c) && c.Validate() == nil
 	case "clinicalMasterData":
 		var m config.ClinicalMasters
-		return strictSetting(raw, &m) && m.Valid()
+		if !strictSetting(raw, &m) || !m.Valid() {
+			return false
+		}
+		for _, plan := range m.TreatmentPlans {
+			if _, err := core.ParsePlanDocument(plan.Document, plan.Instructions); err != nil {
+				return false
+			}
+		}
+		return true
 	case "vitals":
 		_, err := measurements.Parse(raw, true)
 		return err == nil

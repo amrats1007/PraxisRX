@@ -29,7 +29,9 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { DocxTextError, docxText } from "./docx-text";
+import { DocxTextError, readDocx } from "./docx-text";
+import { maxPlanDocumentBytes } from "./plan-document";
+import { PlanDocumentEditor } from "./plan-document-editor";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
@@ -160,7 +162,14 @@ function TreatmentPlanSettingsEditor({
     setError("");
     try {
       if (!/\.docx$/i.test(file.name)) throw new DocxTextError("not_docx");
-      const text = await docxText(file);
+      const { text, document, omitted } = await readDocx(file);
+      const formatted = JSON.stringify(document);
+      if (new Blob([formatted]).size > maxPlanDocumentBytes)
+        throw new Error(
+          ar
+            ? "تنسيق الملف أكبر من المسموح؛ قسّمه إلى أكثر من خطة."
+            : "The formatted file is too large; split it into several plans.",
+        );
       if (text.length > maxTreatmentPlanInstructions)
         throw new Error(
           ar
@@ -177,6 +186,7 @@ function TreatmentPlanSettingsEditor({
             ? {
                 ...p,
                 instructions: text,
+                document: formatted,
                 nameAr: p.nameAr?.trim() ? p.nameAr : name,
                 nameEn: p.nameEn?.trim() ? p.nameEn : name,
               }
@@ -184,9 +194,14 @@ function TreatmentPlanSettingsEditor({
         ),
       );
       setAnnouncement(
-        ar
-          ? "تم نسخ نص ملف Word إلى خطة العلاج. راجعه ثم اضغط حفظ."
-          : "The Word file text was copied into the treatment plan. Review it, then save.",
+        (ar
+          ? "تم نسخ ملف Word بتنسيقه إلى خطة العلاج. راجعه ثم اضغط حفظ."
+          : "The Word file was copied into the treatment plan with its formatting. Review it, then save.") +
+          (omitted
+            ? ar
+              ? " الصور والأشكال لا تُنسخ."
+              : " Pictures and shapes are not copied."
+            : ""),
       );
     } catch (e) {
       reportError(
@@ -395,26 +410,45 @@ function TreatmentPlanSettingsEditor({
                     </label>
                   ))}
                 </div>
-                <label className="field treatment-plan-text">
-                  <span>
-                    {labels.instructions[ar ? 0 : 1]}
-                    <RequiredMark />
-                  </span>
-                  <textarea
-                    placeholder={fieldPlaceholder(
-                      labels.instructions[ar ? 0 : 1],
-                      "textarea",
-                    )}
-                    disabled={disabled || !mayEditPlan}
-                    aria-label={labels.instructions[ar ? 0 : 1]}
-                    value={plan.instructions || ""}
-                    dir="auto"
-                    rows={10}
-                    maxLength={maxTreatmentPlanInstructions}
-                    required
-                    onChange={(e) => update("instructions", e.target.value)}
-                  />
-                </label>
+                {plan.document ? (
+                  <div className="field treatment-plan-text">
+                    <span>
+                      {labels.instructions[ar ? 0 : 1]}
+                      <RequiredMark />
+                    </span>
+                    <PlanDocumentEditor
+                      key={plan.id}
+                      value={plan.document}
+                      label={labels.instructions[ar ? 0 : 1]}
+                      disabled={disabled || !mayEditPlan}
+                      onChange={(document, text) => {
+                        update("document", document);
+                        update("instructions", text);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <label className="field treatment-plan-text">
+                    <span>
+                      {labels.instructions[ar ? 0 : 1]}
+                      <RequiredMark />
+                    </span>
+                    <textarea
+                      placeholder={fieldPlaceholder(
+                        labels.instructions[ar ? 0 : 1],
+                        "textarea",
+                      )}
+                      disabled={disabled || !mayEditPlan}
+                      aria-label={labels.instructions[ar ? 0 : 1]}
+                      value={plan.instructions || ""}
+                      dir="auto"
+                      rows={10}
+                      maxLength={maxTreatmentPlanInstructions}
+                      required
+                      onChange={(e) => update("instructions", e.target.value)}
+                    />
+                  </label>
+                )}
                 <label className="field treatment-plan-word-import">
                   <span>
                     <FileUp size={16} aria-hidden="true" />
@@ -436,8 +470,8 @@ function TreatmentPlanSettingsEditor({
                   />
                   <small className="muted">
                     {ar
-                      ? "ملف ‎.docx فقط. يُقرأ الملف على جهازك ولا يُرفع، ويحل نصه محل نص الخطة الحالي."
-                      : ".docx files only. The file is read on this device, not uploaded, and its text replaces the current plan text."}
+                      ? "ملف ‎.docx فقط. يُقرأ الملف على جهازك ولا يُرفع، ويحل محتواه بتنسيقه محل نص الخطة الحالي."
+                      : ".docx files only. The file is read on this device, not uploaded, and its formatted content replaces the current plan text."}
                   </small>
                 </label>
               </fieldset>

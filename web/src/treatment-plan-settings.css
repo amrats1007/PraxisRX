@@ -1,3 +1,8 @@
+.treatment-plan-definition
+  :is(.treatment-plan-text, .treatment-plan-word-import) {
+  margin-block-start: var(--space-4);
+}
+
 /* Word import sits under the plan text, as a secondary way to fill it. */
 .treatment-plan-word-import > span {
   display: inline-flex;

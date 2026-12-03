@@ -78,7 +78,12 @@ func TestScheduleWeeklyHoursOverrideLegacyHoursAndValidateEachDay(t *testing.T) 
 		wantValid    bool
 	}{
 		{"Sunday and Monday differ", `[{"day":0,"opens":"09:00","closes":"12:00"},{"day":1,"opens":"14:00","closes":"18:00"}]`, true},
-		{"duplicate weekday", `[{"day":0,"opens":"09:00","closes":"12:00"},{"day":0,"opens":"14:00","closes":"18:00"}]`, false},
+		{"two periods in a day", `[{"day":0,"opens":"09:00","closes":"12:00"},{"day":0,"opens":"14:00","closes":"18:00"}]`, true},
+		{"unordered periods", `[{"day":0,"opens":"14:00","closes":"18:00"},{"day":0,"opens":"09:00","closes":"12:00"}]`, true},
+		{"overlapping periods", `[{"day":0,"opens":"09:00","closes":"14:00"},{"day":0,"opens":"12:00","closes":"18:00"}]`, false},
+		{"period inside another", `[{"day":0,"opens":"09:00","closes":"18:00"},{"day":0,"opens":"12:00","closes":"13:00"}]`, false},
+		{"touching periods", `[{"day":0,"opens":"09:00","closes":"12:00"},{"day":0,"opens":"12:00","closes":"18:00"}]`, false},
+		{"repeated period", `[{"day":0,"opens":"09:00","closes":"12:00"},{"day":0,"opens":"09:00","closes":"12:00"}]`, false},
 		{"negative weekday", `[{"day":-1,"opens":"09:00","closes":"12:00"}]`, false},
 		{"weekday after Saturday", `[{"day":7,"opens":"09:00","closes":"12:00"}]`, false},
 		{"empty open", `[{"day":0,"opens":"","closes":"12:00"}]`, false},

@@ -233,6 +233,48 @@ async function fixture(
   };
 }
 
+for (const lang of ["ar", "en"] as const) {
+  test(`opening notification history preserves the scroll position in ${lang}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await fixture(page, { lang });
+    let releaseHistory!: () => void;
+    const historyReady = new Promise<void>((resolve) => {
+      releaseHistory = resolve;
+    });
+    await page.route(
+      "**/api/v1/staff/notification-settings/history?**",
+      async (route) => {
+        await historyReady;
+        await route.fallback();
+      },
+    );
+
+    const tabs = page.locator(".notification-settings-tabs");
+    const general = tabs.locator("#notification-tab-general");
+    const history = tabs.getByRole("tab", {
+      name: lang === "ar" ? "سجل الإشعارات" : "Notification History",
+    });
+    await general.focus();
+    const before = await tabs.evaluate((nav) => {
+      window.scrollBy(0, nav.getBoundingClientRect().top - 80);
+      return window.scrollY;
+    });
+    expect(before).toBeGreaterThan(0);
+
+    if (lang === "ar") await history.click();
+    else await general.press("End");
+    await expect(history).toHaveAttribute("aria-selected", "true");
+    const whileLoading = await page.evaluate(() => window.scrollY);
+    releaseHistory();
+    await expect(page.locator(".notification-settings-decision")).toBeVisible();
+
+    expect(whileLoading).toBe(before);
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
+}
+
 test("English notification settings preserve access roles with no English name", async ({
   page,
 }) => {

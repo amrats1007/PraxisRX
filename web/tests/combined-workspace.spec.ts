@@ -166,9 +166,38 @@ test("combined workspace title", () => {
 test.describe("combined clinic workspace in the browser", () => {
   test.use({ serviceWorkers: "block" });
 
+  test("clinic home lays out four application cards per desktop row", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1828, height: 900 });
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, {
+      permissions: ["*"],
+      role: "doctor",
+      workflowMode: "combined",
+      lang: "ar",
+      path: "/staff",
+    });
+    const cards = page.locator(".doctor-home .home-app-card");
+    await expect(cards).toHaveCount(7);
+    const rowPositions = () =>
+      cards.evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().top),
+      );
+    const [first, second, third, fourth, fifth, sixth, seventh] =
+      await rowPositions();
+    expect([second, third, fourth]).toEqual([first, first, first]);
+    expect(fifth).toBeGreaterThan(first);
+    expect([sixth, seventh]).toEqual([fifth, fifth]);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(async () => new Set(await rowPositions()).size).toBe(7);
+  });
+
   async function bookedPatient(
     page: Page,
     workflowMode: "separate" | "combined",
+    lang: "ar" | "en" = "en",
   ) {
     await serveRegistrationBuild(page);
     await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
@@ -176,11 +205,14 @@ test.describe("combined clinic workspace in the browser", () => {
       permissions: ["*"],
       role: "assistant",
       workflowMode,
+      lang,
       path:
         workflowMode === "combined"
           ? "/staff/clinical?section=desk"
           : "/staff/reception",
     });
+    if (workflowMode === "combined")
+      f.setPreferences({ ...f.preferences(), layout: "stacked" });
     f.setDay({
       ...f.day(),
       day: "2026-10-13",
@@ -228,7 +260,10 @@ test.describe("combined clinic workspace in the browser", () => {
     await expect(
       page
         .locator(".reception-booking-panel")
-        .getByRole("button", { name: "Record Attendance", exact: true }),
+        .getByRole("button", {
+          name: lang === "ar" ? "الحضور" : "Record Attendance",
+          exact: true,
+        }),
     ).toBeVisible({ timeout: 15000 });
     return writes;
   }
@@ -236,12 +271,26 @@ test.describe("combined clinic workspace in the browser", () => {
   test("a booked patient is admitted straight into the room and the examination opens", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1800, height: 900 });
     const writes = await bookedPatient(page, "combined");
     await expect(
       page.getByRole("tab", { name: "Booking & Registration" }),
     ).toHaveAttribute("aria-selected", "true");
-    await page
-      .locator(".reception-booking-panel")
+    const bookingPanel = page.locator(".reception-booking-panel");
+    const table = bookingPanel.locator('table[data-presentation="ledger"]');
+    const actions = table.locator(
+      ".reception-attendance-action, .reception-action-menu > summary",
+    );
+    await expect(actions).toHaveCount(3);
+    const centers = await actions.evaluateAll((elements) =>
+      elements.map((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      }),
+    );
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+
+    await bookingPanel
       .getByRole("button", { name: "Register and Enter Room", exact: true })
       .click();
     await page
@@ -259,6 +308,249 @@ test.describe("combined clinic workspace in the browser", () => {
       page.getByRole("tab", { name: "Examination" }),
     ).toHaveAttribute("aria-selected", "true");
     await expect(page).not.toHaveURL(/section=desk/);
+  });
+
+  test("the booking room-entry icon and confirmation show the Arabic attendance label", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await bookedPatient(page, "combined", "ar");
+    const label = "تسجيل حضور ودخول الغرفة";
+    const icon = page
+      .locator(".reception-booking-panel")
+      .getByRole("button", { name: label, exact: true });
+    await icon.hover();
+    await expect(page.getByRole("tooltip")).toHaveText(label);
+    await icon.click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "تأكيد الحضور ودخول الغرفة" })
+        .getByRole("button", { name: label, exact: true }),
+    ).toBeVisible();
+  });
+
+  test("selecting a patient at the desk keeps the examined patient open", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await bookedPatient(page, "combined");
+    const roomVisit = {
+      id: "room-visit",
+      patientId: "room-patient",
+      patientName: "Examined child",
+      patientDob: "2021-11-17",
+      version: 1,
+      status: "in_room",
+      lifecycle: "open",
+      arrivedAt: "2026-10-13T08:00:00Z",
+      visitType: "exam",
+      priority: "normal",
+    };
+    await page.route("**/api/v1/staff/visits?**", (route) =>
+      route.fulfill({
+        json: { data: [roomVisit] },
+        headers: { "X-Has-More": "false" },
+      }),
+    );
+    await page.route("**/api/v1/staff/patients/*", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            id: new URL(route.request().url()).pathname.split("/").pop(),
+            name: "Patient",
+            dob: "2021-11-17",
+            version: 1,
+          },
+        },
+      }),
+    );
+    await page.reload();
+    await page.getByRole("tab", { name: "Examination" }).click();
+    const examined = page.locator('[data-visit-id="room-visit"]');
+    await expect(examined).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("tab", { name: "Booking & Registration" }).click();
+    const bookings = page.locator(".reception-booking-panel");
+    await bookings.locator(".reception-action-menu > summary").first().click();
+    await page
+      .getByRole("button", { name: "Edit Visit", exact: true })
+      .first()
+      .click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // A replaced selection commits through a deferred transition.
+    await page.waitForTimeout(1000);
+
+    await page.getByRole("tab", { name: "Examination" }).click();
+    await expect(examined).toHaveAttribute("aria-pressed", "true");
+  });
+
+  async function openRequest(
+    page: Page,
+    source: "doctor_followup" | "guardian_portal",
+    workflowMode: "separate" | "combined",
+    failAttendance = false,
+  ) {
+    const guardian = source === "guardian_portal";
+    await serveRegistrationBuild(page);
+    await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
+    await receptionFixture(page, {
+      permissions: ["*"],
+      role: "assistant",
+      workflowMode,
+      lang: "ar",
+      path: "/staff",
+    });
+    const writes: { path: string; body: any }[] = [];
+    const booked = {
+      id: "book-r",
+      patientId: "child-r",
+      patientName: "Requested child",
+      status: "scheduled",
+      version: 4,
+      bookingDay: "2026-10-13",
+      bookingOrder: 1,
+    };
+    const row = {
+      id: "request-r",
+      rootRecordId: "request-r",
+      recordVersion: 2,
+      source,
+      patientId: "child-r",
+      patientName: "Requested child",
+      patientNumber: "17",
+      requestedDate: "2026-10-13",
+      visitType: "exam",
+      bookingStatus: "pending",
+      appointmentId: "",
+      ...(guardian
+        ? {
+            guardianRequest: {
+              id: "request-r",
+              patientId: "child-r",
+              patientName: "Requested child",
+              startAt: "2026-10-13T09:00:00Z",
+              visitType: "exam",
+              priority: "normal",
+              status: "pending",
+              version: 3,
+            },
+          }
+        : {}),
+    };
+    await page.route("**/api/v1/staff/reception/followups?**", (route) =>
+      route.fulfill({
+        json: { data: writes.length ? [] : [row] },
+        headers: { "X-Has-More": "false" },
+      }),
+    );
+    await page.route("**/api/v1/staff/patients/child-r", (route) =>
+      route.fulfill({
+        json: { data: { id: "child-r", name: "Requested child", version: 1 } },
+      }),
+    );
+    for (const path of [
+      "/staff/appointments",
+      "/staff/booking-requests/request-r/approve",
+      "/staff/visits",
+    ])
+      await page.route(`**/api/v1${path}`, (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        writes.push({ path, body: route.request().postDataJSON() });
+        if (path === "/staff/visits" && failAttendance)
+          return route.fulfill({
+            status: 409,
+            json: {
+              error: { code: "room_occupied", message: "الغرفة مشغولة" },
+            },
+          });
+        return route.fulfill({
+          json: {
+            data:
+              path === "/staff/visits"
+                ? { ...booked, id: "visit-r", status: "in_room" }
+                : path.endsWith("/approve")
+                  ? { outcome: "approved", appointment: booked }
+                  : booked,
+          },
+        });
+      });
+    await page.goto(
+      guardian ? "/staff/guardian-portal" : "/staff/booking-requests",
+    );
+    if (guardian)
+      await page.getByRole("tab", { name: "طلبات الحجز", exact: true }).click();
+    await page
+      .getByRole("button", { name: "استكمال الحجز", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "تسجيل/حجز زيارة" });
+    await expect(dialog).toBeVisible();
+    return {
+      writes,
+      dialog,
+      enter: dialog.getByRole("button", {
+        name: "تسجيل حضور ودخول الغرفة",
+        exact: true,
+      }),
+    };
+  }
+
+  for (const source of ["doctor_followup", "guardian_portal"] as const) {
+    test(`${source} request is booked and admitted straight into the room`, async ({
+      page,
+    }) => {
+      const f = await openRequest(page, source, "combined");
+      await expect(f.enter).toBeEnabled();
+      await page.screenshot({
+        path: test.info().outputPath(`request-room-${source}.png`),
+      });
+      // Only today's visits can be admitted.
+      const date = f.dialog.getByLabel("التاريخ", { exact: true });
+      await date.fill("2026/10/14");
+      await date.blur();
+      await expect(f.enter).toBeDisabled();
+      await date.fill("2026/10/13");
+      await date.blur();
+      await f.enter.click();
+      await expect.poll(() => f.writes.length).toBe(2);
+      expect(f.writes[0].path).toBe(
+        source === "guardian_portal"
+          ? "/staff/booking-requests/request-r/approve"
+          : "/staff/appointments",
+      );
+      expect(f.writes[0].body.day).toBe("2026-10-13");
+      expect(f.writes[1]).toEqual({
+        path: "/staff/visits",
+        body: {
+          patientId: "child-r",
+          appointmentId: "book-r",
+          appointmentVersion: 4,
+          enterRoom: true,
+        },
+      });
+      await expect(page).toHaveURL(/\/staff\/clinical/);
+    });
+
+    test(`${source} request has no room entry in separate workspaces`, async ({
+      page,
+    }) => {
+      const f = await openRequest(page, source, "separate");
+      await expect(
+        f.dialog.getByRole("button", { name: "حفظ", exact: true }),
+      ).toBeVisible();
+      await expect(f.enter).toHaveCount(0);
+    });
+  }
+
+  test("a request stays booked when room entry fails", async ({ page }) => {
+    const f = await openRequest(page, "doctor_followup", "combined", true);
+    await f.enter.click();
+    await expect(
+      page.getByText(/تم حجز الزيارة، وتعذر تسجيل الحضور ودخول الغرفة/).first(),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/staff\/booking-requests/);
+    expect(f.writes).toHaveLength(2);
   });
 
   test("separate workspaces keep attendance without direct room entry", async ({

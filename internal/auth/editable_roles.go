@@ -183,7 +183,8 @@ func (s *Service) deleteSystemRole(w http.ResponseWriter, r *http.Request) {
 }
 
 // The role identity owns grants, while workspace_role keeps its original
-// routing meaning. Explicit membership is needed only for custom roles.
+// routing meaning. Explicit membership is needed only for roles that share
+// another role's workspace.
 func saveSystemRoleMembership(ctx context.Context, tx *sql.Tx, userID, roleID, workspace string) error {
 	role, err := core.ReadSystemRole(ctx, tx, roleID)
 	if err != nil {
@@ -192,7 +193,7 @@ func saveSystemRoleMembership(ctx context.Context, tx *sql.Tx, userID, roleID, w
 	if role.BaseRole != workspace || workspace == "guardian" {
 		return core.E("invalid_input", 400)
 	}
-	if _, builtin := core.SystemRoleByID(roleID); builtin {
+	if roleID == workspace {
 		_, err = tx.ExecContext(ctx, "DELETE FROM system_role_memberships WHERE user_id=?", userID)
 	} else {
 		_, err = tx.ExecContext(ctx, "INSERT INTO system_role_memberships(user_id,role_id) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET role_id=excluded.role_id", userID, roleID)

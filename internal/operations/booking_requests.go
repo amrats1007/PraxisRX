@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -401,11 +402,13 @@ func (s *Service) validateBookingRequest(ctx context.Context, tx *sql.Tx, in boo
 	if err != nil {
 		return time.Time{}, err
 	}
-	open, close, allowed := window(config, day)
-	if !allowed || open.Add(time.Duration(duration)*time.Minute).After(close) {
+	periods := workingPeriods(config, day)
+	if !slices.ContainsFunc(periods, func(p workingPeriod) bool {
+		return p.fits(p.open, p.open.Add(time.Duration(duration)*time.Minute))
+	}) {
 		return time.Time{}, core.E("clinic_closed", 409)
 	}
-	if !keepDay && in.Day == today && !now.Before(open) {
+	if !keepDay && in.Day == today && !now.Before(periods[0].open) {
 		return time.Time{}, core.E("guardian_booking_cutoff", 409)
 	}
 	result, err := s.holidayCivilDayResult(ctx, tx, config, in.Day)
@@ -417,7 +420,7 @@ func (s *Service) validateBookingRequest(ctx context.Context, tx *sql.Tx, in boo
 	}
 	// No interval, quota consumption, appointment, visit or charge is created.
 	// All current capacity/price/duration/origin checks run at approval.
-	return close, nil
+	return periods[len(periods)-1].close, nil
 }
 
 // A guardian request still waiting for review holds its clinic day for the

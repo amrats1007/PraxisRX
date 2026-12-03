@@ -46,11 +46,22 @@ func GuardianApplicationCatalog() []ApplicationCatalogEntry {
 	}
 }
 
+// ManagementRoleID is the editable built-in role of the administration
+// workspace. Unlike the fixed administrator it opens no clinical workspace.
+const ManagementRoleID = "management"
+
+// IsAdministrationRole reports whether a role's accounts belong to the
+// administration workspace.
+func IsAdministrationRole(id string) bool {
+	return id == "admin" || id == ManagementRoleID
+}
+
 func SystemRoleCatalog() []SystemRole {
 	return []SystemRole{
 		{ID: "doctor", NameAr: "طبيب", NameEn: "Doctor", Description: "Shared clinical staff permissions", Applications: ApplicationCatalog()},
 		{ID: "assistant", NameAr: "استقبال", NameEn: "Reception", Description: "Shared reception staff permissions", Applications: ApplicationCatalog()},
 		{ID: "admin", NameAr: "مدير النظام", NameEn: "System Administrator", Description: "Shared system administration permissions", Applications: ApplicationCatalog()},
+		{ID: ManagementRoleID, BaseRole: "admin", NameAr: "إدارة", NameEn: "Administration", Description: "Shared administration workspace permissions", Applications: ApplicationCatalog()},
 		{ID: "guardian", NameAr: "ولي الأمر", NameEn: "Guardian", Description: "Shared guardian portal features; patient bindings remain required", Applications: GuardianApplicationCatalog()},
 	}
 }
@@ -81,26 +92,47 @@ func DefaultSystemRoleLevels(id string) map[string]int {
 		}
 		return levels
 	}
-	if id == "doctor" {
-		for _, app := range []string{"patients", "appointments", "visits", "intake", "clinical", "results", "attachments", "documents"} {
-			levels[app] = 3
+	if id == ManagementRoleID {
+		for _, app := range applicationDefinitions {
+			if app.AdministrationID == "" {
+				continue
+			}
+			levels[app.ID] = 5
+			if app.ReadOnly {
+				levels[app.ID] = 1
+			}
 		}
-		for _, app := range []string{"report-visits", "report-clinical"} {
-			levels[app] = 1
-		}
-		levels["messages"] = 3
 		return levels
 	}
-	if id == "assistant" {
-		for _, app := range []string{"patients", "guardians", "appointments", "visits", "intake", "payments", "charges"} {
-			levels[app] = 3
+	for _, scope := range DefaultSystemRoleScopes(id) {
+		for app, level := range scope {
+			// The global guardians application administers accounts; contact
+			// access inside a workspace application must not grant it.
+			if level > levels[app] && app != "guardians" {
+				levels[app] = level
+			}
 		}
-		levels["refunds"] = 2
-		levels["report-visits"] = 1
-		levels["report-queue"] = 1
-		levels["messages"] = 3
 	}
 	return levels
+}
+
+// DefaultSystemRoleScopes grants a work role every application of its own
+// workspace at the highest level and closes every other workspace. Roles whose
+// scopes are derived from their levels return nil.
+func DefaultSystemRoleScopes(id string) map[string]map[string]int {
+	workspace, ok := map[string]string{"doctor": "doctor", "assistant": "reception", ManagementRoleID: ""}[id]
+	if !ok {
+		return nil
+	}
+	out := map[string]map[string]int{}
+	for _, scope := range ApplicationScopeCatalog() {
+		level := 0
+		if scopeWorkspace(scope.ID) == workspace {
+			level = 5
+		}
+		out[scope.ID] = uniformApplicationScope(scope, level)
+	}
+	return out
 }
 
 func ReadSystemRole(ctx context.Context, q AccessQueryer, id string) (SystemRole, error) {
@@ -129,6 +161,9 @@ func ReadSystemRole(ctx context.Context, q AccessQueryer, id string) (SystemRole
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		err = readSystemRoleApplicationScopes(ctx, q, &role)
+		if scopes := DefaultSystemRoleScopes(id); scopes != nil && !role.ApplicationScopesConfigured {
+			role.ApplicationScopes = scopes
+		}
 		return role, err
 	}
 	if err != nil {

@@ -24,7 +24,8 @@ import { children, field, list, type Row } from "./api";
 import {
   ClinicContactDetails,
   clinicDayNames,
-  clinicTime,
+  clinicDayPeriods,
+  ClinicPeriods,
   clinicWeeklyHours,
 } from "./clinic-presentation";
 import { Card, day, State, time, useApp, useResource } from "./ui";
@@ -89,17 +90,17 @@ function GuardianClinicHours({ clinic, lang }: { clinic: Row; lang: Lang }) {
   if (!weekly.length) return null;
   const days = clinicDayNames(lang);
   const now = clinicClock();
-  const today = weekly.find((entry) => entry.day === now.weekday);
-  const opens = clockMinutes(today?.opens);
-  const closes = clockMinutes(today?.closes);
-  const open =
-    opens !== undefined &&
-    closes !== undefined &&
-    (closes > opens
-      ? now.minutes >= opens && now.minutes < closes
-      : now.minutes >= opens || now.minutes < closes);
-  // Egyptian weeks start on Saturday.
-  const order = [6, 0, 1, 2, 3, 4, 5];
+  const open = clinicDayPeriods(weekly, now.weekday).some((period) => {
+    const opens = clockMinutes(period.opens);
+    const closes = clockMinutes(period.closes);
+    return (
+      opens !== undefined &&
+      closes !== undefined &&
+      (closes > opens
+        ? now.minutes >= opens && now.minutes < closes
+        : now.minutes >= opens || now.minutes < closes)
+    );
+  });
   return (
     <Card
       className="guardian-clinic-hours"
@@ -118,17 +119,17 @@ function GuardianClinicHours({ clinic, lang }: { clinic: Row; lang: Lang }) {
       }
     >
       <dl className="guardian-hours-list">
-        {order.map((index) => {
-          const hours = weekly.find((entry) => entry.day === index);
+        {days.map((day, index) => {
+          const periods = clinicDayPeriods(weekly, index);
           const isToday = index === now.weekday;
           return (
             <div
               key={index}
               data-today={isToday || undefined}
-              data-closed={!hours || undefined}
+              data-closed={!periods.length || undefined}
             >
               <dt>
-                {days[index]}
+                {day}
                 {isToday && (
                   <span className="guardian-today-tag">
                     {arabic ? "اليوم" : "Today"}
@@ -136,16 +137,8 @@ function GuardianClinicHours({ clinic, lang }: { clinic: Row; lang: Lang }) {
                 )}
               </dt>
               <dd>
-                {hours ? (
-                  <bdi dir={arabic ? "rtl" : "ltr"}>
-                    <span dir={arabic ? "rtl" : "ltr"}>
-                      {clinicTime(hours.opens, lang)}
-                    </span>
-                    {" – "}
-                    <span dir={arabic ? "rtl" : "ltr"}>
-                      {clinicTime(hours.closes, lang)}
-                    </span>
-                  </bdi>
+                {periods.length ? (
+                  <ClinicPeriods periods={periods} lang={lang} />
                 ) : arabic ? (
                   "مغلق"
                 ) : (

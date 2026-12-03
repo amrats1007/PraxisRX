@@ -296,15 +296,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
   };
   const builtin = builtinClinicalTabs.find((item) => item.id === tab?.id);
   return (
-    <Card
-      title={
-        <>
-          <LayoutPanelTop size={22} aria-hidden="true" />
-          {ar ? "عناصر الكشف على المرضى" : "Patient Examination Items"}
-        </>
-      }
-      className="examination-settings clinical-tabs-settings"
-    >
+    <Card className="examination-settings clinical-tabs-settings">
       <p className="muted">
         {ar
           ? "رتّب تابات شاشة الكشف على المريض، وغيّر أسماءها وأيقوناتها، وأخفِ ما لا تحتاجه، وأضف تابات جديدة ببنود خاصة بعيادتك. تظهر التابات للطبيب حسب صلاحياته."

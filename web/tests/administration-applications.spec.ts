@@ -50,7 +50,6 @@ const applicationChildren: Record<string, string[]> = {
   ],
   clinic: ["Home", "Clinic Identity", "Clinic Services", "Address & Contacts"],
   team: ["Home", "Accounts & Access", "New Account"],
-  "booking-capacity": ["Home", "Daily Capacity", "Guardian Portal Booking"],
   vitals: ["Home", "Complaint", "Measurements & Vital Signs"],
   policies: ["Home", "Policy Versions", "New Policy Version"],
 };
@@ -59,7 +58,6 @@ const applicationSectionIds: Record<string, string[]> = {
   clinic: ["identity", "services", "contact"],
   hours: ["workday", "booking-hours", "holidays"],
   team: ["accounts", "new"],
-  "booking-capacity": ["daily", "portal"],
   vitals: ["complaint", "measurements"],
   policies: ["versions", "new"],
 };
@@ -406,6 +404,53 @@ async function expectHeadingWithoutBreadcrumb(page: Page) {
   );
 }
 
+test("a working day can be saved with more than one period", async ({
+  page,
+}) => {
+  const f = await administration(page, {
+    lang: "ar",
+    path: "/staff/admin/hours?section=booking-hours",
+  });
+  const content = page.locator(".administration-app-content");
+  await content.getByRole("button", { name: "تعديل", exact: true }).click();
+  const row = content.locator(".clinic-hours-row.is-open").first();
+  await row.locator('input[type="time"]').nth(0).fill("09:00");
+  await row.locator('input[type="time"]').nth(1).fill("12:00");
+  await row.getByRole("button", { name: /^إضافة فترة/ }).click();
+  await row.locator('input[type="time"]').nth(2).fill("11:00");
+  await row.locator('input[type="time"]').nth(3).fill("21:00");
+  const save = content.getByRole("button", { name: /^حفظ/ });
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "متداخلة أو متصلة",
+  );
+  expect(f.requests.filter((r) => r.method === "PUT")).toEqual([]);
+  await row.locator('input[type="time"]').nth(2).fill("17:00");
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: `test-results/working-periods/${width}.png`,
+      fullPage: true,
+    });
+  }
+  await save.click();
+  await expect
+    .poll(() => f.requests.filter((r) => r.method === "PUT").length)
+    .toBe(1);
+  const saved = f.requests.find((r) => r.method === "PUT")!.body.value;
+  const { day } = saved.weeklyHours[0];
+  expect(saved.weeklyHours.slice(0, 2)).toEqual([
+    { day, opens: "09:00", closes: "12:00" },
+    { day, opens: "17:00", closes: "21:00" },
+  ]);
+  await expect(row.locator('input[type="time"]')).toHaveCount(4);
+});
+
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} working hours uses the section title without a repeated editor heading`, async ({
     page,
@@ -619,6 +664,70 @@ for (const lang of ["ar", "en"] as const) {
     });
   });
 }
+
+test("fixed measurement requirements and comparison toggles save and reload", async ({
+  page,
+}) => {
+  const f = await administration(page, {
+    lang: "ar",
+    path: "/staff/admin/vitals?section=measurements",
+    vitalsCatalog: true,
+  });
+  const editor = page.locator(".vitals-settings");
+  await editor.locator(".vitals-settings-option").first().click();
+  const fixedCard = editor.locator(".vitals-system-card").filter({
+    has: page.getByRole("heading", { name: "الطول", exact: true }),
+  });
+  const openHeight = () =>
+    fixedCard.getByRole("button", { name: "عرض التفاصيل" }).click();
+  const dialog = page.getByRole("dialog", { name: "الطول", exact: true });
+  const closeHeight = () =>
+    dialog.getByRole("button", { name: "تم", exact: true }).click();
+  const height = dialog.getByRole("switch", {
+    name: "إظهار الطول في مقارنة القياسات",
+  });
+  const requireHeight = dialog.getByRole("switch", {
+    name: "إلزام قياس الطول",
+  });
+  const temperature = editor.getByRole("switch", {
+    name: "إظهار الحرارة في مقارنة القياسات",
+  });
+  await expect(fixedCard.getByRole("switch")).toHaveCount(0);
+  await openHeight();
+  await expect(
+    dialog
+      .locator('[data-detail="requirement"] + [data-detail="comparison"]')
+      .getByRole("switch"),
+  ).toBeChecked();
+  await expect(height).toBeDisabled();
+  await expect(requireHeight).not.toBeChecked();
+  await expect(requireHeight).toBeDisabled();
+  await closeHeight();
+  await expect(temperature).toBeChecked();
+  await editor.getByRole("button", { name: "تعديل", exact: true }).click();
+  await openHeight();
+  await height.uncheck();
+  await requireHeight.check();
+  await closeHeight();
+  await temperature.uncheck();
+  await editor.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect
+    .poll(() =>
+      f.settings.vitals.fields.map(
+        (field: { excludeFromComparison?: boolean }) =>
+          field.excludeFromComparison,
+      ),
+    )
+    .toEqual([undefined, true, true]);
+  expect(f.settings.vitals.fields[1].required).toBe(true);
+  await page.reload();
+  await openHeight();
+  await expect(height).not.toBeChecked();
+  await expect(requireHeight).toBeChecked();
+  await closeHeight();
+  await editor.locator(".vitals-settings-option").first().click();
+  await expect(temperature).not.toBeChecked();
+});
 
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} administration enables and disables the guardian portal without changing remote access or session settings`, async ({
@@ -1239,7 +1348,7 @@ test("a contact-only clinic save retains identity, services and hidden extension
 });
 
 for (const lang of ["ar", "en"] as const)
-  test(`${lang} merged booking capacity saves each section and preserves the other limits`, async ({
+  test(`${lang} booking capacity edits daily and portal limits on one screen`, async ({
     page,
   }) => {
     test.setTimeout(90000);
@@ -1249,76 +1358,45 @@ for (const lang of ["ar", "en"] as const)
       levels: { "booking-capacity": 5 },
       scopesConfigured: true,
     });
-    await expect(application(page, "daily-capacity")).toHaveCount(0);
-    await expect(application(page, "portal-capacity")).toHaveCount(0);
-    await application(page, "booking-capacity").click();
-    const navigation = page.locator(".administration-app-navigation");
-    const sunday = page.locator(".daily-capacity-sidebar").getByRole("button", {
-      name: ar ? "الأحد" : "Sunday",
+    const button = (arabic: string, english: string) =>
+      page.getByRole("button", { name: ar ? arabic : english, exact: true });
+    const puts = () => requests.filter((request) => request.method === "PUT");
+    const portalDaily = page.getByRole("spinbutton", {
+      name: ar
+        ? "الحد اليومي لجميع حجوزات البوابة"
+        : "Daily Limit for All Portal Bookings",
       exact: true,
     });
-    await navigation
-      .getByRole("button", {
-        name: ar ? "السعة اليومية" : "Daily Capacity",
-        exact: true,
-      })
-      .click();
-    await sunday.click();
-    await page
-      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-      .click();
-    await page
-      .getByRole("spinbutton", {
-        name: ar
-          ? "الحد اليومي للزيارات العادية يوم الأحد"
-          : "Sunday daily normal limit",
-        exact: true,
-      })
-      .fill("14");
-    await page
-      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
-      .click();
-    await expect
-      .poll(() => requests.filter((request) => request.method === "PUT").length)
-      .toBe(1);
-    expect(settings.schedule).toEqual({
-      ...schedule,
-      dailyLimits: [
-        { ...schedule.dailyLimits[0], normal: 14 },
-        schedule.dailyLimits[1],
-      ],
+    const sundayNormal = page.getByRole("spinbutton", {
+      name: ar
+        ? "الحد اليومي للزيارات العادية يوم الأحد"
+        : "Sunday daily normal limit",
+      exact: true,
     });
-    await navigation
-      .getByRole("button", {
-        name: ar ? "حجز بوابة ولي الأمر" : "Guardian Portal Booking",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-      .click();
-    await page
-      .getByRole("spinbutton", {
-        name: ar
-          ? "الحد اليومي لجميع حجوزات البوابة"
-          : "Daily Limit for All Portal Bookings",
-        exact: true,
-      })
-      .fill("0");
-    await page
-      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
-      .click();
-    await expect
-      .poll(() => requests.filter((request) => request.method === "PUT").length)
-      .toBe(2);
-    expect(
-      requests
-        .filter((request) => request.method === "PUT")
-        .map((request) => request.scope),
-    ).toEqual([
+    await application(page, "booking-capacity").click();
+    await expect(page.locator(".administration-app-navigation")).toHaveCount(0);
+    await expect(page.locator(".daily-capacity-sidebar")).toBeVisible();
+    await expect(portalDaily).toBeDisabled();
+    await button("الأحد", "Sunday").click();
+    await button("تعديل", "Edit").click();
+    await expect(
+      button("تعديل حدود البوابة", "Edit Portal Limits"),
+    ).toBeDisabled();
+    await sundayNormal.fill("14");
+    await button("حفظ", "Save").click();
+    await expect.poll(() => puts().length).toBe(1);
+    await button("تعديل حدود البوابة", "Edit Portal Limits").click();
+    await expect(portalDaily).toBeFocused();
+    await expect(button("تعديل", "Edit")).toBeDisabled();
+    await portalDaily.fill("0");
+    await button("حفظ حدود البوابة", "Save Portal Limits").click();
+    await expect.poll(() => puts().length).toBe(2);
+    expect(puts().map((request) => request.scope)).toEqual([
       "administration/booking-capacity",
       "administration/booking-capacity",
     ]);
+    // The second save builds on the first instead of conflicting with it.
+    expect(puts().map((request) => request.body.version)).toEqual([11, 12]);
     expect(settings.schedule).toEqual({
       ...schedule,
       dailyLimits: [
@@ -1328,14 +1406,9 @@ for (const lang of ["ar", "en"] as const)
       portalLimits: { ...schedule.portalLimits, daily: 0 },
     });
     await page.reload();
-    await expect(
-      page.getByRole("spinbutton", {
-        name: ar
-          ? "الحد اليومي لجميع حجوزات البوابة"
-          : "Daily Limit for All Portal Bookings",
-        exact: true,
-      }),
-    ).toHaveValue("0");
+    await expect(portalDaily).toHaveValue("0");
+    await button("الأحد", "Sunday").click();
+    await expect(sundayNormal).toHaveValue("14");
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 950 });
       expect(
@@ -1344,116 +1417,40 @@ for (const lang of ["ar", "en"] as const)
         ),
       ).toBeTruthy();
     }
-    await navigation
-      .getByRole("button", {
-        name: ar ? "السعة اليومية" : "Daily Capacity",
-        exact: true,
-      })
-      .click();
-    await sunday.click();
-    await expect(
-      page.getByRole("spinbutton", {
-        name: ar
-          ? "الحد اليومي للزيارات العادية يوم الأحد"
-          : "Sunday daily normal limit",
-        exact: true,
-      }),
-    ).toHaveValue("14");
   });
 
-for (const scenario of [
-  { level: 1, editable: false },
-  { level: 3, editable: true },
-])
-  test(`merged booking capacity applies one level ${scenario.level} to both sections`, async ({
+for (const level of [1, 3])
+  test(`booking capacity level ${level} applies to daily and portal limits`, async ({
     page,
   }) => {
     await administration(page, {
-      levels: { "booking-capacity": scenario.level },
-      path: "/staff/admin/booking-capacity?section=daily",
+      levels: { "booking-capacity": level },
+      path: "/staff/admin/booking-capacity",
     });
-    const navigation = page.locator(".administration-app-navigation");
-    await expect(navigation.getByRole("button")).toHaveCount(3);
-    await expect(page.locator(".daily-capacity-settings")).toBeVisible();
     await page.getByRole("button", { name: "Sunday", exact: true }).click();
-    const edit = page.getByRole("button", { name: "Edit", exact: true });
-    if (scenario.editable) await expect(edit).toBeEnabled();
-    else await expect(edit).toBeDisabled();
-    await navigation
-      .getByRole("button", { name: "Guardian Portal Booking", exact: true })
-      .click();
+    for (const name of ["Edit", "Edit Portal Limits"]) {
+      const edit = page.getByRole("button", { name, exact: true });
+      if (level === 3) await expect(edit).toBeEnabled();
+      else await expect(edit).toBeDisabled();
+    }
+  });
+
+for (const old of [
+  "daily-capacity",
+  "portal-capacity",
+  "booking-capacity?section=portal",
+])
+  test(`former ${old} link opens the merged booking capacity screen`, async ({
+    page,
+  }) => {
+    await administration(page, {
+      permissions: ["settings.manage"],
+      path: `/staff/admin/${old}`,
+    });
+    await expect(page).toHaveURL(/\/staff\/admin\/booking-capacity$/);
+    await expect(page.locator(".daily-capacity-sidebar")).toBeVisible();
     await expect(page.locator(".portal-capacity-editor")).toBeVisible();
-    if (scenario.editable) await expect(edit).toBeEnabled();
-    else await expect(edit).toBeDisabled();
   });
-
-test("daily-capacity saves preserve working hours, visit types and portal limits", async ({
-  page,
-}) => {
-  const { requests } = await administration(page, {
-    permissions: ["settings.manage"],
-    path: "/staff/admin/daily-capacity",
-  });
-  await expect(page).toHaveURL(
-    /\/staff\/admin\/booking-capacity\?section=daily$/,
-  );
-  await page.getByRole("button", { name: "Sunday", exact: true }).click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page
-    .getByRole("spinbutton", { name: "Sunday daily normal limit", exact: true })
-    .fill("14");
-  await expect(
-    page.getByRole("group", { name: "Patient Portal Booking Limits" }),
-  ).toHaveCount(0);
-  await expect(page.locator('input[name="durationMinutes"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect
-    .poll(() => requests.filter((request) => request.method === "PUT").length)
-    .toBe(1);
-  const saved = requests.find((request) => request.method === "PUT")!;
-  expect(saved.path).toBe("/api/v1/staff/settings/schedule");
-  expect(saved.body.version).toBe(11);
-  expect(saved.body.value).toEqual({
-    ...schedule,
-    dailyLimits: [
-      { ...schedule.dailyLimits[0], normal: 14 },
-      schedule.dailyLimits[1],
-    ],
-  });
-});
-
-test("portal-capacity saves preserve daily limits, visit types and weekly hours", async ({
-  page,
-}) => {
-  const { requests } = await administration(page, {
-    permissions: ["settings.manage"],
-    path: "/staff/admin/portal-capacity",
-  });
-  await expect(page).toHaveURL(
-    /\/staff\/admin\/booking-capacity\?section=portal$/,
-  );
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page
-    .getByRole("spinbutton", {
-      name: "Daily Limit for All Portal Bookings",
-      exact: true,
-    })
-    .fill("0");
-  await expect(
-    page.getByRole("group", { name: "Daily Booking Limits", exact: true }),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect
-    .poll(() => requests.filter((request) => request.method === "PUT").length)
-    .toBe(1);
-  const saved = requests.find((request) => request.method === "PUT")!;
-  expect(saved.path).toBe("/api/v1/staff/settings/schedule");
-  expect(saved.body.version).toBe(11);
-  expect(saved.body.value).toEqual({
-    ...schedule,
-    portalLimits: { ...schedule.portalLimits, daily: 0 },
-  });
-});
 
 test("users-only access exposes a merged team application without requesting clinic settings", async ({
   page,

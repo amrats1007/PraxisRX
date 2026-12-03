@@ -1,3 +1,4 @@
+import { PlanDocumentView } from "./plan-document-editor";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -520,7 +521,9 @@ function VisitClinicalRecords({ records }: { records: Row[] }) {
             <LocalizedDateTime value={record.createdAt} lang={lang} />
           </header>
         )}
-        {record.kind === "treatment_plan" ? (
+        {record.kind === "treatment_plan" && parse(record.body)?.document ? (
+          <PlanDocumentView value={parse(record.body).document} />
+        ) : record.kind === "treatment_plan" ? (
           <p className="preserve-lines" dir="auto">
             {parse(record.body)?.instructions || "—"}
           </p>

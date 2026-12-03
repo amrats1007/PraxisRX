@@ -547,14 +547,16 @@
 }
 .guardian-hours-list {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
+  gap: 2px 8px;
   margin: 0;
 }
 .guardian-hours-list > div {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  column-gap: normal;
   padding: 8px 12px;
   border-radius: 10px;
   font-size: var(--font-size-small);
@@ -562,15 +564,34 @@
 .guardian-hours-list dt {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   color: var(--text);
   font-weight: 500;
 }
 .guardian-hours-list dd {
+  grid-column: 2 / -1;
   margin: 0;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  text-align: end;
   white-space: nowrap;
+}
+.guardian-hours-list dd:has(> .clinic-period),
+.guardian-hours-list .clinic-period {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.guardian-hours-list dd:has(> .clinic-period) {
+  column-gap: normal;
+  justify-items: stretch;
+}
+.guardian-hours-list .clinic-period {
+  grid-column: 1 / -1;
+  align-items: center;
+}
+.guardian-hours-list .clinic-period > :first-child {
+  text-align: start;
 }
 .guardian-hours-list > div[data-closed] :is(dt, dd) {
   color: var(--muted);

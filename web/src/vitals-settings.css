@@ -508,7 +508,13 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   .vitals-system-dialog .vitals-system-overview .vitals-system-details > div {
     padding: 10px 12px;
   }
-  .vitals-system-dialog .vitals-system-overview [data-detail="name"] {
+  .vitals-system-dialog
+    .vitals-system-overview
+    :is(
+      [data-detail="name"],
+      [data-detail="requirement"],
+      [data-detail="comparison"]
+    ) {
     grid-column: 1 / -1;
   }
 }

@@ -157,10 +157,10 @@ func TestInitializedSystemRolesApplyToNewAccountsAndPreserveLaterEdits(t *testin
 	wantStatus(t, login, 200)
 	worker := responseClient(t, login)
 	levels := data(t, login)["actor"].(map[string]any)["applicationLevels"].(map[string]any)
-	if levels["clinical"] != float64(3) || levels["roles"] != float64(0) {
+	if levels["clinical"] != float64(5) || levels["roles"] != float64(0) {
 		t.Fatalf("new account did not inherit initialized role: %+v", levels)
 	}
-	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/doctor", "edit-initialized-role", `{"version":1,"levels":{"clinical":1}}`), 200)
+	wantStatus(t, f.request(owner, "PUT", "/api/v1/staff/system-roles/doctor", "edit-initialized-role", `{"version":1,"levels":{},"applicationScopes":{"doctor/clinical":{"clinical":1},"doctor/patient-file":{"clinical":0}}}`), 200)
 	if err := f.svc.InitializeSystemRoles(t.Context()); err != nil {
 		t.Fatal(err)
 	}

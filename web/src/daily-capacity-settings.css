@@ -1,5 +1,48 @@
+.daily-capacity-settings {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
 .daily-capacity-sidebar {
   --admin-list-status-width: 112px;
+}
+@media (min-width: 851px) {
+  .daily-capacity-settings > .admin-editor-layout > .admin-editor-navigation {
+    --workweek-sticky-offset: var(--space-4);
+    position: sticky;
+    inset-block-start: var(--workweek-sticky-offset);
+    max-block-size: calc(
+      100dvh - var(--workweek-sticky-offset) - var(--space-4)
+    );
+    overflow-y: auto;
+  }
+  html:is([data-device="phone"], [data-device="tablet"])
+    .daily-capacity-settings
+    > .admin-editor-layout
+    > .admin-editor-navigation {
+    --workweek-sticky-offset: calc(
+      var(--system-header-height) + var(--space-4)
+    );
+  }
+}
+.administration-design .daily-capacity-sidebar > .card-title {
+  margin-block-end: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+}
+.daily-capacity-sidebar .admin-table th {
+  white-space: normal;
+}
+.daily-capacity-summary {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.daily-capacity-summary bdi {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .daily-capacity-type-title {
   display: flex;
@@ -9,11 +52,50 @@
   gap: 8px;
   min-width: 0;
 }
+.daily-capacity-day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-end: var(--space-5);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--admin-soft);
+}
+.daily-capacity-day-header h3 {
+  margin: 0;
+  font-size: var(--font-size-section);
+  line-height: var(--line-heading);
+}
+.daily-capacity-day-header p,
 .daily-capacity-help {
-  margin-block: 0 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.daily-capacity-day-header p {
+  align-items: center;
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.daily-capacity-help {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--admin-soft);
+}
+.daily-capacity-help > svg {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--admin-accent);
 }
 .daily-capacity-totals,
-.daily-capacity-type-fields {
+.daily-capacity-type-fields,
+.daily-capacity-copy {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -28,7 +110,7 @@
 .daily-capacity-inputs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--space-3);
 }
 .daily-capacity-field {
   min-width: 0;
@@ -37,11 +119,62 @@
 .daily-capacity-field input {
   width: 100%;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.daily-capacity-day-totals .daily-capacity-field {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--admin-accent);
+  border-radius: var(--radius-control);
+  background: var(--admin-soft);
+}
+.daily-capacity-day-totals .daily-capacity-field[data-priority="urgent"] {
+  border-inline-start-color: var(--warning-text);
+  background: color-mix(in srgb, var(--warning-bg) 60%, var(--surface));
+}
+.daily-capacity-day-totals .daily-capacity-field input {
+  font-weight: 700;
+}
+.daily-capacity-day-totals:disabled .daily-capacity-field input {
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-size-section);
+  opacity: 1;
+}
+.daily-capacity-day-totals:disabled .daily-capacity-field input::placeholder {
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+[dir="rtl"] .daily-capacity-field input {
+  text-align: right;
 }
 .daily-capacity-field > .daily-capacity-field-hint {
+  color: var(--warning-text);
   font-size: var(--font-size-small);
-  font-weight: 400;
-  min-height: 1.5em;
+  font-weight: 500;
+}
+.daily-capacity-copy {
+  margin: 16px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.daily-capacity-copy-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.daily-capacity-copy-controls .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+}
+.daily-capacity-copy p {
+  margin: 8px 0 0;
 }
 .daily-capacity-types {
   margin-block-start: 24px;
@@ -61,7 +194,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(150px, 0.5fr);
   align-items: end;
   gap: 12px;
-  margin-block-end: 16px;
+  margin-block-end: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--admin-soft);
 }
 .daily-capacity-search {
   display: flex;
@@ -86,15 +222,23 @@
 }
 .daily-capacity-type-fields {
   display: grid;
-  gap: 12px;
+  border-block-start: 1px solid var(--border);
 }
 .daily-capacity-type-row {
   min-width: 0;
   display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  align-items: start;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+@media (min-width: 1150px) {
+  .daily-capacity-type-row {
+    grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr);
+  }
+  .daily-capacity-type-title {
+    align-self: center;
+  }
 }
 .daily-capacity-type-title strong {
   overflow-wrap: anywhere;
@@ -107,9 +251,51 @@
   border-block-start: 1px solid var(--border);
   padding-block-start: 16px;
   margin-block-start: 20px;
+  background: var(--surface);
+}
+.administration-design .booking-capacity-portal > .card-title {
+  justify-content: space-between;
+  align-items: center;
+  margin-block-end: var(--space-4);
+}
+.booking-capacity-portal .portal-capacity-overall {
+  align-items: stretch;
+}
+.booking-capacity-portal .portal-capacity-overall > .field {
+  margin: 0;
+  background: var(--admin-soft);
+}
+.booking-capacity-portal .portal-capacity-type-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+[dir="rtl"] .booking-capacity-portal input[type="number"] {
+  direction: ltr;
+  text-align: right;
+}
+@media (max-width: 850px) {
+  .daily-capacity-actions {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    padding-block: var(--space-2);
+  }
+  .daily-capacity-settings
+    form:has(> .daily-capacity-actions)
+    :is(input, select) {
+    scroll-margin-block-end: 64px;
+  }
+  html:is([data-device="phone"], [data-device="tablet"])
+    .daily-capacity-actions {
+    inset-block-end: var(--touch-nav-offset);
+  }
 }
 @media (max-width: 640px) {
-  .daily-capacity-inputs,
+  .administration-design
+    .daily-capacity-sidebar
+    .admin-table
+    .daily-capacity-day-select {
+    min-block-size: 44px;
+  }
   .daily-capacity-type-tools {
     grid-template-columns: minmax(0, 1fr);
   }

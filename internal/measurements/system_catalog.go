@@ -50,6 +50,7 @@ func EnsureSystemDefinitions(raw json.RawMessage) (json.RawMessage, error) {
 			}
 			canonical.Required = old.Required
 			canonical.LinkedFields = old.LinkedFields
+			canonical.ExcludeFromComparison = old.ExcludeFromComparison
 			settings.Fields[i] = canonical
 			found = true
 			break

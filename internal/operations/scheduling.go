@@ -11,6 +11,7 @@ import (
 	"github.com/misktech/praxisrx/internal/holidays"
 	"github.com/misktech/praxisrx/internal/identity"
 	"net/http"
+	"slices"
 	"time"
 	"unicode/utf8"
 )
@@ -105,16 +106,24 @@ func nextClinicDay(day time.Time) (time.Time, error) {
 	return clinicDay(next.Format("2006-01-02"))
 }
 
-func window(c config.Schedule, day time.Time) (time.Time, time.Time, bool) {
-	opens, closes, allowed := c.HoursForDay(day.Weekday())
-	if !allowed {
-		return time.Time{}, time.Time{}, false
+type workingPeriod struct{ open, close time.Time }
+
+// workingPeriods returns the day's opening periods in order; none means closed.
+func workingPeriods(c config.Schedule, day time.Time) []workingPeriod {
+	at := func(value string) time.Time {
+		clock, _ := time.Parse("15:04", value)
+		return time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), 0, 0, day.Location())
 	}
-	op, _ := time.Parse("15:04", opens)
-	cl, _ := time.Parse("15:04", closes)
-	open := time.Date(day.Year(), day.Month(), day.Day(), op.Hour(), op.Minute(), 0, 0, day.Location())
-	close := time.Date(day.Year(), day.Month(), day.Day(), cl.Hour(), cl.Minute(), 0, 0, day.Location())
-	return open, close, allowed
+	var periods []workingPeriod
+	for _, hours := range c.HoursForDay(day.Weekday()) {
+		periods = append(periods, workingPeriod{at(hours.Opens), at(hours.Closes)})
+	}
+	return periods
+}
+
+// fits reports whether the whole interval lies within this period.
+func (p workingPeriod) fits(start, end time.Time) bool {
+	return !start.Before(p.open) && !end.After(p.close)
 }
 
 type appointmentInput struct {
@@ -305,8 +314,7 @@ func (s *Service) reserveTx(ctx context.Context, tx *sql.Tx, a core.Actor, in ap
 		if local.Minute()%5 != 0 || local.Second() != 0 || local.Nanosecond() != 0 {
 			return nil, core.E("slot_grid", 400)
 		}
-		open, close, enabled := window(c, local)
-		if !enabled || start.Before(open) || end.After(close) {
+		if !slices.ContainsFunc(workingPeriods(c, local), func(p workingPeriod) bool { return p.fits(start, end) }) {
 			return nil, core.E("clinic_closed", 409)
 		}
 		now := s.e.Now()
@@ -619,9 +627,9 @@ func (s *Service) slots(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	open, close, enabled := window(c, day)
+	periods := workingPeriods(c, day)
 	out := []map[string]any{}
-	if !enabled {
+	if len(periods) == 0 {
 		core.Reply(w, 200, out)
 		return
 	}
@@ -645,40 +653,42 @@ func (s *Service) slots(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	reserved, err := rows(ctx, s.e.DB, "SELECT start_at,end_at FROM appointments WHERE status<>'cancelled' AND substr(end_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", core.Time(open), core.Time(close))
+	reserved, err := rows(ctx, s.e.DB, "SELECT start_at,end_at FROM appointments WHERE status<>'cancelled' AND substr(end_at,1,19)>=substr(?,1,19) AND substr(start_at,1,19)<substr(?,1,19)", core.Time(periods[0].open), core.Time(periods[len(periods)-1].close))
 	if err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	first := open.Add(time.Duration((5-open.Minute()%5)%5) * time.Minute)
-	for t := first; !t.Add(time.Duration(duration) * time.Minute).After(close); t = t.Add(5 * time.Minute) {
-		if t.Before(s.e.Now()) {
-			continue
-		}
-		end := t.Add(time.Duration(duration) * time.Minute)
-		available := true
-		for _, v := range reserved {
-			a, err := timeValue(v["startAt"].(string))
-			if err != nil {
-				core.Fail(w, r, err)
-				return
+	for _, period := range periods {
+		first := period.open.Add(time.Duration((5-period.open.Minute()%5)%5) * time.Minute)
+		for t := first; !t.Add(time.Duration(duration) * time.Minute).After(period.close); t = t.Add(5 * time.Minute) {
+			if t.Before(s.e.Now()) {
+				continue
 			}
-			b, err := timeValue(v["endAt"].(string))
-			if err != nil {
-				core.Fail(w, r, err)
-				return
+			end := t.Add(time.Duration(duration) * time.Minute)
+			available := true
+			for _, v := range reserved {
+				a, err := timeValue(v["startAt"].(string))
+				if err != nil {
+					core.Fail(w, r, err)
+					return
+				}
+				b, err := timeValue(v["endAt"].(string))
+				if err != nil {
+					core.Fail(w, r, err)
+					return
+				}
+				if t.Before(b) && end.After(a) {
+					available = false
+					break
+				}
 			}
-			if t.Before(b) && end.After(a) {
-				available = false
-				break
+			if available {
+				slot := map[string]any{"startAt": core.Time(t), "endAt": core.Time(end), "priceMinor": price, "visitType": kind, "priority": priority}
+				if capacity.reached() {
+					slot["capacityReached"] = true
+				}
+				out = append(out, slot)
 			}
-		}
-		if available {
-			slot := map[string]any{"startAt": core.Time(t), "endAt": core.Time(end), "priceMinor": price, "visitType": kind, "priority": priority}
-			if capacity.reached() {
-				slot["capacityReached"] = true
-			}
-			out = append(out, slot)
 		}
 	}
 	core.Reply(w, 200, out)

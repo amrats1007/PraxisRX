@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { deflateRawSync } from "node:zlib";
-import { DocxTextError, docxText, documentXmlText } from "../src/docx-text";
+import { DocxTextError, docxPlanDocument, readDocx } from "../src/docx-text";
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -51,47 +51,99 @@ function zip(entries: Record<string, string>, deflate = true) {
   return new Blob([Buffer.concat([...locals, directory, end])]);
 }
 
-const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
-<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr><w:r><w:t>خطة العلاج</w:t></w:r></w:p>
-<w:p/>
-<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">راحة تامة </w:t></w:r><w:r><w:t>لمدة 3 أيام</w:t></w:r></w:p>
-<w:p><w:r><w:t>Paracetamol</w:t><w:tab/><w:t>5 ml &amp; fluids</w:t><w:br/><w:t>every 6 hours</w:t></w:r></w:p>
+const w =
+  'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+const line = '<w:pBdr><w:bottom w:val="single" w:sz="6"/></w:pBdr>';
+const documentXml = `<?xml version="1.0"?><w:document ${w}><w:body>
+<w:p><w:pPr>${line}<w:jc w:val="center"/></w:pPr></w:p>
+<w:p><w:pPr><w:pStyle w:val="Title"/><w:bidi/><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr><w:r><w:rPr><w:rtl/></w:rPr><w:t>خطة العلاج</w:t></w:r></w:p>
 <w:p/><w:p/><w:p/>
-<w:p><w:r><w:instrText>PAGE</w:instrText><w:delText>removed</w:delText><w:t>متابعة بعد أسبوع</w:t></w:r></w:p>
+<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">Rest </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>3 days</w:t></w:r></w:p>
+<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>5 ml &amp; fluids</w:t><w:br/><w:t>daily</w:t><w:instrText>PAGE</w:instrText><w:delText>removed</w:delText></w:r></w:p>
+<w:tbl><w:tblPr><w:bidiVisual/><w:tblStyle w:val="Grid"/></w:tblPr><w:tblGrid><w:gridCol w:w="100"/><w:gridCol w:w="200"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl>
 <w:sectPr/></w:body></w:document>`;
+const stylesXml = `<w:styles ${w}><w:style w:type="paragraph" w:styleId="Title"><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:bCs/><w:szCs w:val="36"/></w:rPr></w:style><w:style w:type="table" w:styleId="Grid"><w:tblPr><w:tblBorders><w:top w:val="single"/></w:tblBorders></w:tblPr></w:style></w:styles>`;
+const numberingXml = `<w:numbering ${w}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:pPr><w:ind w:left="1440"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
 
-const expected =
-  "خطة العلاج\n\n• راحة تامة لمدة 3 أيام\nParacetamol\t5 ml & fluids\nevery 6 hours\n\nمتابعة بعد أسبوع";
+const blank = { type: "paragraph", align: "left", runs: [] };
+const expected = [
+  { type: "paragraph", align: "center", runs: [] },
+  { type: "rule" },
+  {
+    type: "paragraph",
+    align: "center",
+    rtl: true,
+    runs: [{ text: "خطة العلاج", bold: true, fontSize: 18 }],
+  },
+  blank,
+  blank,
+  blank,
+  {
+    type: "paragraph",
+    align: "left",
+    indent: 25.4,
+    runs: [{ text: "1. Rest " }, { text: "3 days", bold: true }],
+  },
+  {
+    type: "paragraph",
+    align: "left",
+    indent: 25.4,
+    runs: [{ text: "2. 5 ml & fluids\ndaily" }],
+  },
+  {
+    type: "table",
+    rtl: true,
+    borders: true,
+    widths: [100, 200],
+    rows: [
+      [
+        {
+          blocks: [{ type: "paragraph", align: "left", runs: [{ text: "A" }] }],
+        },
+        { blocks: [blank] },
+      ],
+    ],
+  },
+];
 
-test("Word paragraphs, lists, tabs and breaks become plan lines", () => {
-  expect(documentXmlText(documentXml)).toBe(expected);
+test("Word alignment, lines, numbering, styles and tables are kept", () => {
+  expect(
+    docxPlanDocument({
+      document: documentXml,
+      styles: stylesXml,
+      numbering: numberingXml,
+    }),
+  ).toEqual({ document: { blocks: expected }, omitted: false });
 });
 
-test("text is read from a compressed or stored .docx archive", async () => {
-  for (const deflate of [true, false])
-    expect(
-      await docxText(
-        zip(
-          {
-            "[Content_Types].xml": "<Types/>",
-            "word/document.xml": documentXml,
-          },
-          deflate,
-        ),
+test("a compressed or stored .docx archive is read", async () => {
+  for (const deflate of [true, false]) {
+    const result = await readDocx(
+      zip(
+        {
+          "word/document.xml": documentXml,
+          "word/styles.xml": stylesXml,
+          "word/numbering.xml": numberingXml,
+        },
+        deflate,
       ),
-    ).toBe(expected);
+    );
+    expect(result.document.blocks).toEqual(expected);
+    expect(result.text).toBe(
+      "خطة العلاج\n\n\n\n1. Rest 3 days\n2. 5 ml & fluids\ndaily\nA",
+    );
+  }
 });
 
 test("non-Word and empty documents are rejected with a reason", async () => {
-  await expect(docxText(new Blob(["plain text, not a zip"]))).rejects.toEqual(
+  await expect(readDocx(new Blob(["plain text, not a zip"]))).rejects.toEqual(
     new DocxTextError("not_docx"),
   );
-  await expect(docxText(zip({ "xl/workbook.xml": "<x/>" }))).rejects.toEqual(
+  await expect(readDocx(zip({ "xl/workbook.xml": "<x/>" }))).rejects.toEqual(
     new DocxTextError("not_docx"),
   );
   await expect(
-    docxText(
+    readDocx(
       zip({
         "word/document.xml": "<w:document><w:body><w:p/></w:body></w:document>",
       }),

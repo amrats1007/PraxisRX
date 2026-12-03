@@ -1,0 +1,6 @@
+.treatment-plan-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}

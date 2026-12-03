@@ -26,7 +26,9 @@ func SystemRoleRemoved(ctx context.Context, q AccessQueryer, id string) (bool, e
 
 func readSystemRoleDefinition(ctx context.Context, q AccessQueryer, id string) (SystemRole, error) {
 	role, builtin := SystemRoleByID(id)
-	role.BaseRole = id
+	if role.BaseRole == "" {
+		role.BaseRole = id
+	}
 	role.Protected = IsProtectedSystemRole(id)
 	var base, ar, en string
 	var version int64

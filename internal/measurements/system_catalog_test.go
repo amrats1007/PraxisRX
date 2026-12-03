@@ -6,7 +6,7 @@ import (
 )
 
 func TestSystemCatalogUpgradePreservesCustomFieldsAndRequirementPolicy(t *testing.T) {
-	legacy := json.RawMessage(`{"fields":[{"key":"chiefComplaint","required":true},{"key":"weight","nameAr":"وزن قديم","unit":"kg","required":false},{"key":"height","unit":"cm","required":true,"linkedFields":[{"key":"device","nameAr":"الجهاز","nameEn":"Device","type":"text"}]},{"key":"measurement_custom","nameAr":"محيط الرأس","nameEn":"Head circumference","unit":"mm","type":"number"}]}`)
+	legacy := json.RawMessage(`{"fields":[{"key":"chiefComplaint","required":true},{"key":"weight","nameAr":"وزن قديم","unit":"kg","required":false,"excludeFromComparison":true},{"key":"height","unit":"cm","required":true,"linkedFields":[{"key":"device","nameAr":"الجهاز","nameEn":"Device","type":"text"}]},{"key":"measurement_custom","nameAr":"محيط الرأس","nameEn":"Head circumference","unit":"mm","type":"number"}]}`)
 	raw, err := EnsureSystemDefinitions(legacy)
 	if err != nil {
 		t.Fatal(err)
@@ -24,6 +24,9 @@ func TestSystemCatalogUpgradePreservesCustomFieldsAndRequirementPolicy(t *testin
 	}
 	if byKey["measurement_custom"].Unit != "mm" || byKey["measurement_custom"].Protected {
 		t.Fatal("custom same-name field acquired canonical meaning")
+	}
+	if !byKey["weight"].ExcludeFromComparison || byKey["height"].ExcludeFromComparison {
+		t.Fatalf("lost comparison visibility: %s", raw)
 	}
 	for _, key := range []string{"weight", "height", "headCircumference", "bmi"} {
 		if !byKey[key].Protected || !IsProtected(key) {

@@ -53,7 +53,9 @@ export function comparisonColumns(visits: Row[], fields: Row[]): Row[] {
       comparisonObservations(visit),
     ))
       if (observation && hasMeasurementValue(observation.value)) keys.add(key);
-  const result = fields.filter((field) => keys.delete(field.key));
+  const result = fields.filter(
+    (field) => keys.delete(field.key) && field.excludeFromComparison !== true,
+  );
   return orderedMeasurementFields([
     ...result,
     ...[...keys].sort().map((key) => ({ key })),

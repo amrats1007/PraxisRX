@@ -15,6 +15,7 @@ import { ResourceLoadingBoundary } from "./resource-loading-boundary";
 
 export interface ModalProps {
   title: string;
+  titleAccessory?: ReactNode;
   /** Every dialog heading is a title and a short descriptive subtitle. */
   subtitle: string;
   children: ReactNode;
@@ -29,6 +30,7 @@ export interface ModalProps {
 
 export default function Modal({
   title,
+  titleAccessory,
   subtitle,
   children,
   onClose,
@@ -41,6 +43,11 @@ export default function Modal({
   const administrative = useAdministrationDesign();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const heading = (
+    <h2 id={titleId} dir="auto">
+      {title}
+    </h2>
+  );
   const [ready, setReady] = useState(false);
   const reveal = useCallback(() => setReady(true), []);
 
@@ -122,9 +129,14 @@ export default function Modal({
         {ready && <DataLoadingIndicator embedded />}
         <div className="modal-heading">
           <div className="modal-title-meta">
-            <h2 id={titleId} dir="auto">
-              {title}
-            </h2>
+            {titleAccessory ? (
+              <div className="modal-title-row">
+                {heading}
+                {titleAccessory}
+              </div>
+            ) : (
+              heading
+            )}
             <p className="modal-subtitle" dir="auto">
               {subtitle}
             </p>

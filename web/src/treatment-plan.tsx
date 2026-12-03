@@ -1,5 +1,5 @@
 import { emptyDataText } from "./i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { api, fileBlob, parse, type Row } from "./api";
 import { Card, CommandForm, Field, State, useApp, useResource } from "./ui";
@@ -7,7 +7,14 @@ import { hasPermission } from "./workspace-model";
 import { useApplicationGate } from "./application-access";
 import { withDataLoading } from "./data-loading";
 import "./prescription.css";
+import "./treatment-plan.css";
 import { isTreatmentPlanLayout } from "./print-template-purpose";
+import {
+  parsePlanDocument,
+  planDocumentText,
+  textPlanDocument,
+} from "./plan-document";
+import { PlanDocumentEditor, PlanDocumentView } from "./plan-document-editor";
 
 /** Put a ready plan's text into the plan field as if the doctor typed it. */
 function insertReadyPlan(form: HTMLFormElement | null, text: string) {
@@ -24,6 +31,104 @@ function insertReadyPlan(form: HTMLFormElement | null, text: string) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
   field.dispatchEvent(new Event("change", { bubbles: true }));
   field.focus();
+}
+
+type InsertPlan = (form: HTMLFormElement | null, plan: Row) => void;
+
+/**
+ * The plan text. Typed plans use a plain text field; once a formatted ready
+ * plan is added, the plan is edited with its formatting. Both forms live in
+ * named controls so drafts, cancel and save treat them like any other field.
+ */
+function PlanTextField({
+  text,
+  formatted,
+  editing,
+  insertPlan,
+}: {
+  text: string;
+  formatted: string;
+  editing: boolean;
+  /** Set to the action that adds a chosen ready plan to this field. */
+  insertPlan: { current: InsertPlan | null };
+}) {
+  const { lang } = useApp(),
+    ar = lang === "ar",
+    label = ar ? "خطة العلاج" : "Treatment Plan";
+  const store = useRef<HTMLTextAreaElement>(null);
+  const [value, setValue] = useState(formatted);
+  // Cancelling an edit restores the named controls; follow them.
+  useEffect(() => {
+    if (!editing && store.current) setValue(store.current.value);
+  }, [editing]);
+  const write = (next: string, plain: string) => {
+    const instructions =
+      store.current?.form?.querySelector<HTMLTextAreaElement>(
+        'textarea[name="instructions"]',
+      );
+    if (!store.current || !instructions) return;
+    instructions.value = plain;
+    const set = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )?.set;
+    set?.call(store.current, next);
+    store.current.dispatchEvent(new Event("input", { bubbles: true }));
+    setValue(next);
+  };
+  insertPlan.current = (form, plan) => {
+    const added = parsePlanDocument(plan.document);
+    if (!value && !added) return insertReadyPlan(form, plan.instructions || "");
+    const typed =
+      form
+        ?.querySelector<HTMLTextAreaElement>('textarea[name="instructions"]')
+        ?.value.trimEnd() || "";
+    const current =
+      value && typed
+        ? parsePlanDocument(value)
+        : typed
+          ? textPlanDocument(typed)
+          : null;
+    const next = {
+      blocks: [
+        ...(current ? [...current.blocks, ...textPlanDocument("").blocks] : []),
+        ...(added || textPlanDocument(plan.instructions || "")).blocks,
+      ],
+    };
+    write(JSON.stringify(next), planDocumentText(next));
+  };
+  return (
+    <>
+      {value && (
+        <div className="field wide">
+          <span>{label}</span>
+          <PlanDocumentEditor
+            value={value}
+            label={label}
+            disabled={!editing}
+            onChange={write}
+          />
+        </div>
+      )}
+      <div className="wide" hidden={!!value}>
+        <Field
+          name="instructions"
+          label={label}
+          type="textarea"
+          required={!value}
+          rows={8}
+          defaultValue={text}
+        />
+      </div>
+      <textarea
+        ref={store}
+        name="document"
+        hidden
+        aria-hidden="true"
+        defaultValue={formatted}
+      />
+    </>
+  );
 }
 
 export function TreatmentPlan({
@@ -77,6 +182,7 @@ export function TreatmentPlan({
     (plan: Row) => plan.enabled !== false,
   );
   const [editing, setEditing] = useState(false);
+  const insertPlan = useRef<InsertPlan | null>(null);
   // Printing uses the clinic's published print layout (the same paper as the
   // prescription); the plan text fills its instructions area.
   const templates = useResource<Row[]>(
@@ -144,6 +250,24 @@ export function TreatmentPlan({
     </button>
   );
   const showTemplateNotice = templates.data && published.length === 0;
+  const printTemplateField = showPrint && published.length > 1 && (
+    <label className="field">
+      <span>{ar ? "قالب الطباعة" : "Print Template"}</span>
+      <select
+        aria-label={ar ? "قالب الطباعة" : "Print Template"}
+        value={selectedTemplate?.id || ""}
+        disabled={printing}
+        onChange={(event) => setTemplateId(event.target.value)}
+      >
+        {published.map((template) => (
+          <option key={template.id} value={template.id}>
+            {template.name} · {ar ? "الإصدار" : "Version"}{" "}
+            {template.revision ?? 1}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   return (
     <Card
       title={showTitle ? (ar ? "خطة العلاج" : "Treatment Plan") : undefined}
@@ -162,6 +286,7 @@ export function TreatmentPlan({
               draft={
                 drafts.current[key]?.fields || {
                   instructions: body.instructions || "",
+                  document: body.document || "",
                 }
               }
               onDraft={(fields) => {
@@ -178,7 +303,13 @@ export function TreatmentPlan({
                   current
                     ? {
                         version: current.version,
-                        body: { ...body, instructions: v.instructions },
+                        body: {
+                          ...body,
+                          instructions: v.instructions,
+                          ...((v.document || body.document) && {
+                            document: v.document || "",
+                          }),
+                        },
                         reason: ar
                           ? "تحديث خطة العلاج"
                           : "Update treatment plan",
@@ -187,55 +318,72 @@ export function TreatmentPlan({
                         patientId,
                         visitId: visitId || undefined,
                         kind: "treatment_plan",
-                        body: { instructions: v.instructions },
+                        body: {
+                          instructions: v.instructions,
+                          ...(v.document && { document: v.document }),
+                        },
                       },
                 );
                 delete drafts.current[key];
                 setSaved(record);
                 changed();
               }}
+              beforeFields={(fieldsDisabled) =>
+                (readyPlans.length > 0 || printTemplateField) && (
+                  <div className="treatment-plan-options">
+                    {readyPlans.length > 0 && (
+                      <label className="field treatment-plan-ready">
+                        <span>
+                          {ar ? "خطة علاج جاهزة" : "Ready Treatment Plan"}
+                        </span>
+                        <select
+                          aria-label={
+                            ar ? "خطة علاج جاهزة" : "Ready Treatment Plan"
+                          }
+                          disabled={fieldsDisabled}
+                          value=""
+                          onChange={(event) => {
+                            const plan = readyPlans.find(
+                              (item) => item.id === event.target.value,
+                            );
+                            if (plan)
+                              insertPlan.current?.(
+                                event.currentTarget.form,
+                                plan,
+                              );
+                          }}
+                        >
+                          <option value="">
+                            {ar
+                              ? "اختر خطة جاهزة لإضافتها، أو اكتب خطة جديدة"
+                              : "Pick a ready plan to insert, or write a new one"}
+                          </option>
+                          {readyPlans.map((plan) => (
+                            <option key={plan.id} value={plan.id}>
+                              {plan[ar ? "nameAr" : "nameEn"] ||
+                                plan[ar ? "nameEn" : "nameAr"]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {printTemplateField}
+                  </div>
+                )
+              }
             >
-              {readyPlans.length > 0 && (
-                <label className="field wide treatment-plan-ready">
-                  <span>{ar ? "خطة علاج جاهزة" : "Ready Treatment Plan"}</span>
-                  <select
-                    aria-label={ar ? "خطة علاج جاهزة" : "Ready Treatment Plan"}
-                    value=""
-                    onChange={(event) => {
-                      const plan = readyPlans.find(
-                        (item) => item.id === event.target.value,
-                      );
-                      if (plan)
-                        insertReadyPlan(
-                          event.currentTarget.form,
-                          plan.instructions || "",
-                        );
-                    }}
-                  >
-                    <option value="">
-                      {ar
-                        ? "اختر خطة جاهزة لإضافتها، أو اكتب خطة جديدة"
-                        : "Pick a ready plan to insert, or write a new one"}
-                    </option>
-                    {readyPlans.map((plan) => (
-                      <option key={plan.id} value={plan.id}>
-                        {plan[ar ? "nameAr" : "nameEn"] ||
-                          plan[ar ? "nameEn" : "nameAr"]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <Field
-                name="instructions"
-                label={ar ? "خطة العلاج" : "Treatment Plan"}
-                type="textarea"
-                required
-                rows={8}
-                defaultValue={body.instructions || ""}
+              <PlanTextField
+                text={body.instructions || ""}
+                formatted={
+                  drafts.current[key]?.fields?.document ?? body.document ?? ""
+                }
+                editing={editing}
+                insertPlan={insertPlan}
               />
             </CommandForm>
           </div>
+        ) : body.document ? (
+          <PlanDocumentView value={body.document} />
         ) : (
           <p
             className="preserve-lines"
@@ -245,46 +393,29 @@ export function TreatmentPlan({
               emptyDataText(ar, "clinicalVisitTreatmentPlan")}
           </p>
         )}
-        {showPrint &&
-          (!printBesideEdit || published.length > 1 || showTemplateNotice) && (
-            <div className="row-actions treatment-plan-print">
-              {published.length > 1 && (
-                <label className="field">
-                  <span>{ar ? "قالب الطباعة" : "Print Template"}</span>
-                  <select
-                    aria-label={ar ? "قالب الطباعة" : "Print Template"}
-                    value={selectedTemplate?.id || ""}
-                    disabled={printing}
-                    onChange={(event) => setTemplateId(event.target.value)}
-                  >
-                    {published.map((template) => (
-                      <option key={template.id} value={template.id}>
-                        {template.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {!printBesideEdit && printButton}
-              {showTemplateNotice && (
-                <p className="muted">
-                  {ar
-                    ? "انشر قالب طباعة من الإدارة لتتمكن من الطباعة."
-                    : "Publish a print template in administration to print."}
-                </p>
-              )}
-              {source && printURL && (
-                <a
-                  className="button"
-                  href={printURL}
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {ar ? "فتح ملف الطباعة" : "Open Print Output"}
-                </a>
-              )}
-            </div>
-          )}
+        {showPrint && (!printBesideEdit || showTemplateNotice) && (
+          <div className="row-actions treatment-plan-print">
+            {!mayCompose && printTemplateField}
+            {!printBesideEdit && printButton}
+            {showTemplateNotice && (
+              <p className="muted">
+                {ar
+                  ? "انشر قالب طباعة من الإدارة لتتمكن من الطباعة."
+                  : "Publish a print template in administration to print."}
+              </p>
+            )}
+            {source && printURL && (
+              <a
+                className="button"
+                href={printURL}
+                target="_blank"
+                rel="noopener"
+              >
+                {ar ? "فتح ملف الطباعة" : "Open Print Output"}
+              </a>
+            )}
+          </div>
+        )}
         {showPrint && printURL && (
           <iframe
             title={ar ? "ملف طباعة خطة العلاج" : "Treatment Plan Print Output"}

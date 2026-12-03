@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { extname } from "node:path";
 import { receptionFixture } from "./helpers/reception-fixture";
+import { guardianWorkspaceFixture } from "./helpers/guardian-workspace-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
@@ -68,6 +69,41 @@ async function moduleFile(name: string) {
   if (!entry) throw new Error("Missing dynamic entry: " + name);
   return entry.file;
 }
+
+test("guardian navigation shows the destination loading state instead of locking the previous page", async ({
+  page,
+}) => {
+  await guardianWorkspaceFixture(page, { path: fixtureURL("/guardian/home") });
+  const home = page.locator(".guardian-home");
+  await expect(home).toBeVisible();
+  const file = await moduleFile("guardian-children");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/" + file, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const requested = page.waitForRequest("**/" + file);
+  const main = page.locator("main.family-workspace");
+  try {
+    await page
+      .locator(".sidebar")
+      .getByRole("button", { name: "Patients" })
+      .click();
+    await requested;
+    await expect(main).toHaveAttribute("aria-label", "Patients");
+    await expect(home).toBeHidden();
+    await expect(main).not.toHaveAttribute("inert", "");
+    await expect(
+      page.getByRole("status", { name: "Loading data..." }),
+    ).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(main.locator(".guardian-child-card")).toBeVisible();
+});
 
 for (const scenario of cases) {
   test(`${scenario.role} retains the current workspace while first opening ${scenario.module}`, async ({

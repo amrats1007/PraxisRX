@@ -1,3 +1,4 @@
+import { PlanDocumentView } from "./plan-document-editor";
 import { isCustomClinicalTabKind } from "./clinical-tabs-model";
 import { parse, download, type Row } from "./api";
 import { emptyValueProps } from "./empty-value";
@@ -138,6 +139,7 @@ export function PatientRecordBody({
         .filter(
           ([k]) =>
             !["tasks", "amendment", "provenance"].includes(k) &&
+            !(record.kind === "treatment_plan" && k === "document") &&
             !(followup && ["typeNameAr", "typeNameEn"].includes(k)) &&
             !(followup && k === "notes" && actor?.portal === "guardian"),
         )
@@ -167,7 +169,11 @@ export function PatientRecordBody({
                   )}
                 </strong>
               )}
-              {key === "profile" ? (
+              {record.kind === "treatment_plan" &&
+              key === "instructions" &&
+              body.document ? (
+                <PlanDocumentView value={body.document} />
+              ) : key === "profile" ? (
                 <ProfileSummary
                   profile={value as Row}
                   separateHistoryLabels={separateHistoryLabels}

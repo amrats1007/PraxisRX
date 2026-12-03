@@ -311,13 +311,48 @@ func TestReceptionFollowupBookingIsAtomicVersionedAndCannotBeDuplicated(t *testi
 	h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"Family requested cancellation"}`, "cancel", 200)
 	_, out = h.call("staff", "GET", "reception/followups?status=pending", "", "")
 	if len(out["data"].([]any)) != 1 {
-		t.Fatal("cancelled booking did not return follow-up to pending", out)
+		t.Fatal("the doctor's changed follow-up was not pending after its old booking was cancelled", out)
 	}
 	second := h.post("appointments", input("p", "revision", 1), "rebook", 200)["data"].(map[string]any)
 	if second["id"] == id {
 		t.Fatal("rebooking overwrote historical booking")
 	}
 	h.post("appointments/"+id+"/restore", `{"version":2}`, "restore-duplicate", 409)
+}
+
+// A cancelled follow-up booking is treated like a guardian's: the request stays
+// booked, marked cancelled, and is live again only when the booking is restored.
+func TestReceptionFollowupStaysBookedAfterItsBookingIsCancelled(t *testing.T) {
+	h := setup(t)
+	seedReceptionFollowup(t, h, "f", "p", "", "saved", "2026-10-07")
+	input := `{"patientId":"p","day":"2026-10-07","visitType":"consult","priority":"normal","source":"doctor-followup","followupRecordId":"f","followupRecordVersion":1}`
+	id := h.post("appointments", input, "book", 200)["data"].(map[string]any)["id"].(string)
+	h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"Family requested cancellation"}`, "cancel", 200)
+	check := func(requestID, status string, actionable bool) {
+		t.Helper()
+		for _, query := range []string{"", "&source=doctor_followup&includeGuardian=true"} {
+			if code, out := h.call("staff", "GET", "reception/followups?status=pending"+query, "", ""); code != 200 || len(out["data"].([]any)) != 0 {
+				t.Fatal("booked follow-up listed as pending", code, out)
+			}
+			for _, filter := range []string{"booked", "all"} {
+				code, out := h.call("staff", "GET", "reception/followups?status="+filter+query, "", "")
+				if code != 200 || len(out["data"].([]any)) != 1 {
+					t.Fatal(filter, code, out)
+				}
+				row := out["data"].([]any)[0].(map[string]any)
+				if row["id"] != requestID || row["bookingStatus"] != "booked" || row["appointmentId"] != id || row["appointmentStatus"] != status || row["appointmentActionable"] != actionable || row["followupChanged"] != false {
+					t.Fatal(filter, row)
+				}
+			}
+		}
+	}
+	check("f", "cancelled", false)
+	h.post("appointments", input, "rebook", 409)
+	// Saving the same date and visit type again is not a new booking request.
+	seedReceptionFollowup(t, h, "same", "p", "f", "saved", "2026-10-07")
+	check("same", "cancelled", false)
+	h.post("appointments/"+id+"/restore", `{"version":2}`, "restore", 200)
+	check("same", "scheduled", true)
 }
 
 func TestReceptionFollowupConcurrentBookingKeepsOneReservation(t *testing.T) {
@@ -390,7 +425,10 @@ func TestReceptionFollowupVisitRestoreCannotDuplicateRebookedRequest(t *testing.
 	visit := arrival(t, h, "p", first, "attend-followup")
 	id := visit["id"].(string)
 	h.post("visits/"+id+"/cancel", `{"version":1,"reason":"Family left before consultation"}`, "cancel-attended-followup", 200)
-	h.post("appointments", input, "replacement-followup", 200)
+	// The cancelled booking closes its request; the doctor's new date reopens it.
+	h.post("appointments", input, "rebook-cancelled-followup", 409)
+	seedReceptionFollowup(t, h, "revision", "p", "f", "saved", "2026-10-07")
+	h.post("appointments", `{"patientId":"p","day":"2026-10-07","visitType":"consult","priority":"normal","source":"doctor-followup","followupRecordId":"revision","followupRecordVersion":1}`, "replacement-followup", 200)
 	h.post("visits/"+id+"/restore", `{"version":2}`, "restore-old-followup-visit", 409)
 	var count int
 	h.db.QueryRow(`SELECT COUNT(*) FROM appointment_followup_requests l JOIN appointments a ON a.id=l.appointment_id WHERE l.root_record_id='f' AND a.status<>'cancelled'`).Scan(&count)

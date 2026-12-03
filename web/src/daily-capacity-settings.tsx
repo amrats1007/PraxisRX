@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Search, Users } from "lucide-react";
+import { Clock3, Copy, Globe2, Info, Search, Users } from "lucide-react";
 import { api, ApiError, type Row } from "./api";
 import { ActionButton } from "./action-button";
 import {
@@ -16,7 +16,16 @@ import { useListPage } from "./list-page";
 import { useOperationFeedback } from "./operation-feedback";
 import { ReceptionPagination } from "./reception-pagination";
 import { Card, Rows, useApp } from "./ui";
-import { scheduleWithDailyCapacity } from "./daily-capacity-settings-model";
+import {
+  copyWorkingDayCapacity,
+  scheduleWithDailyCapacity,
+} from "./daily-capacity-settings-model";
+import {
+  PortalCapacityEditor,
+  portalCapacityDrafts,
+  portalCapacityValue,
+  type PortalCapacityDraft,
+} from "./portal-capacity-fields";
 import {
   visitCapacityDrafts,
   type VisitCapacityDraft,
@@ -37,8 +46,9 @@ function CapacityField({
   const { lang } = useApp();
   const ar = lang === "ar",
     help = useId();
+  const requiresOverride = value.trim() !== "" && Number(value) === 0;
   return (
-    <label className="field daily-capacity-field">
+    <label className="field daily-capacity-field" data-priority={priority}>
       <span>
         {priority === "normal"
           ? ar
@@ -57,22 +67,14 @@ function CapacityField({
         value={value}
         placeholder={ar ? "بلا حد" : "No limit"}
         aria-label={label}
-        aria-describedby={help}
+        aria-describedby={requiresOverride ? help : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      <span id={help} className="muted small daily-capacity-field-hint">
-        {!value.trim()
-          ? ar
-            ? "بلا حد لهذه الفئة"
-            : "No Limit for This Category"
-          : Number(value) === 0
-            ? ar
-              ? "الحجز بواسطة الموظفين فقط"
-              : "Staff Booking Only"
-            : ar
-              ? "يُطبّق مع باقي حدود اليوم"
-              : "Other Daily Limits Also Apply"}
-      </span>
+      {requiresOverride && (
+        <span id={help} className="small daily-capacity-field-hint">
+          {ar ? "يتطلب تجاوز السعة" : "Requires a Capacity Override"}
+        </span>
+      )}
     </label>
   );
 }
@@ -90,6 +92,9 @@ export function DailyCapacitySettings({
 }) {
   const { lang, online, changed, notify } = useApp();
   const ar = lang === "ar";
+  const portalTitle = ar
+    ? "حدود الحجز عبر بوابة المرضى"
+    : "Patient Portal Booking Limits";
   const writable = useApplicationMutation();
   const canEdit = useApplicationOperation("settings.manage");
   const incoming = values.schedule || {},
@@ -102,13 +107,20 @@ export function DailyCapacitySettings({
   const types: Row[] = snapshot.value.visitTypes || [];
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [draft, setDraft] = useState<VisitCapacityDraft | null>(null);
+  // Both editors save the same versioned schedule, so only one is open at a time.
+  const [portalDraft, setPortalDraft] = useState<PortalCapacityDraft | null>(
+    null,
+  );
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("enabled");
+  const [copySource, setCopySource] = useState("");
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [, setError, reportError, inlineError] = useOperationFeedback();
   const submitting = useRef(false);
   const totals = useRef<HTMLFieldSetElement>(null);
+  const portalFields = useRef<HTMLFieldSetElement>(null);
+  const copyHelp = useId();
   const stale = conflict || incomingVersion > snapshot.version;
   const blocked =
     !canEdit ||
@@ -120,8 +132,11 @@ export function DailyCapacitySettings({
     stale;
   const selected = days.find((day) => day.day === selectedDay);
   const editing = !!draft;
+  const editingPortal = !!portalDraft;
   const capacities = visitCapacityDrafts(snapshot.value);
   const current = draft || (selected ? capacities[selected.day] : null);
+  const copyDays = days.filter((day) => day.enabled && day.day !== selectedDay);
+  const source = copyDays.find((day) => String(day.day) === copySource);
   const name = (type: Row) =>
     String(
       type[ar ? "nameAr" : "nameEn"] ||
@@ -146,19 +161,30 @@ export function DailyCapacitySettings({
   );
 
   useEffect(() => {
-    if (incomingVersion > snapshot.version && !draft && !busy) {
+    if (incomingVersion > snapshot.version && !draft && !portalDraft && !busy) {
       setSnapshot({ value: incoming, version: incomingVersion });
       setConflict(false);
     }
-  }, [incoming, incomingVersion, snapshot.version, draft, busy]);
+  }, [incoming, incomingVersion, snapshot.version, draft, portalDraft, busy]);
   useEffect(() => {
     if (editing) totals.current?.querySelector("input")?.focus();
   }, [editing]);
+  useEffect(() => {
+    if (editingPortal) portalFields.current?.querySelector("input")?.focus();
+  }, [editingPortal]);
 
   function cancel() {
     setDraft(null);
+    setPortalDraft(null);
     setConflict(false);
     setError("");
+  }
+  function copyToDraft() {
+    if (blocked || !draft || !selected?.enabled || !source) return;
+    setDraft(copyWorkingDayCapacity(draft, capacities[source.day], types));
+    setCopySource("");
+    setError("");
+    totals.current?.querySelector("input")?.focus();
   }
   function update(
     priority: "normal" | "urgent",
@@ -186,13 +212,33 @@ export function DailyCapacitySettings({
       };
     });
   }
-  async function save(event: FormEvent) {
+  function saveDay(event: FormEvent) {
     event.preventDefault();
-    if (!draft || blocked || !selected?.enabled || submitting.current) return;
+    if (!draft || !selected?.enabled) return;
+    void save(
+      () => scheduleWithDailyCapacity(snapshot.value, draft, lang),
+      ar
+        ? "تم حفظ سعة الحجز لهذا اليوم"
+        : "Booking capacity saved for this day",
+    );
+  }
+  function savePortal(event: FormEvent) {
+    event.preventDefault();
+    if (!portalDraft) return;
+    void save(
+      () => ({
+        ...snapshot.value,
+        portalLimits: portalCapacityValue(portalDraft, types, lang),
+      }),
+      ar ? "تم حفظ حدود حجز البوابة" : "Portal booking limits saved",
+    );
+  }
+  async function save(build: () => Row, savedMessage: string) {
+    if (blocked || submitting.current) return;
     setError("");
     let value: Row;
     try {
-      value = scheduleWithDailyCapacity(snapshot.value, draft, lang);
+      value = build();
     } catch (failure) {
       reportError(failure);
       return;
@@ -206,12 +252,9 @@ export function DailyCapacitySettings({
       });
       setSnapshot({ value: result.value, version: result.version });
       setDraft(null);
+      setPortalDraft(null);
       setConflict(false);
-      notify(
-        ar
-          ? "تم حفظ سعة الحجز لهذا اليوم"
-          : "Booking capacity saved for this day",
-      );
+      notify(savedMessage);
       changed();
     } catch (failure) {
       reportError(failure);
@@ -267,9 +310,7 @@ export function DailyCapacitySettings({
               if (readError) reload?.();
               else {
                 setSnapshot({ value: incoming, version: incomingVersion });
-                setDraft(null);
-                setConflict(false);
-                setError("");
+                cancel();
               }
             }}
           >
@@ -298,46 +339,72 @@ export function DailyCapacitySettings({
       <AdministrationEditorLayout
         compact
         navigation={
-          <Card className="daily-capacity-sidebar">
-            <Rows
-              rows={days.map((day) => ({ ...day, id: String(day.day) }))}
-              columns={[
-                {
-                  key: "day",
-                  title: ar ? "اليوم" : "Day",
-                  render: (day) => (
-                    <strong>{weekdayLabel(day.day, lang)}</strong>
-                  ),
-                },
-                {
-                  key: "enabled",
-                  title: ar ? "الحالة" : "Status",
-                  render: (day) => (
-                    <AdministrationStatus
-                      tone={day.enabled ? "success" : "neutral"}
-                    >
-                      {day.enabled
-                        ? ar
-                          ? "يوم عمل"
-                          : "Working Day"
-                        : ar
-                          ? "مغلق"
-                          : "Closed"}
-                    </AdministrationStatus>
-                  ),
-                },
-              ]}
-              emptyContext="records"
-              rowLabel={(day) => weekdayLabel(day.day, lang)}
-              rowSelectClassName="daily-capacity-day-select"
-              scrollLabel={ar ? "أيام الأسبوع" : "Days of the Week"}
-              selectedId={String(selectedDay ?? "")}
-              selectionDisabled={editing || busy}
-              onSelect={(day) => {
-                setSelectedDay(day.day);
-                setError("");
-              }}
-            />
+          <Card
+            className="daily-capacity-sidebar"
+            title={ar ? "أسبوع العمل" : "Working Week"}
+          >
+            <div data-touch-table="keep">
+              <Rows
+                rows={days.map((day) => ({ ...day, id: String(day.day) }))}
+                columns={[
+                  {
+                    key: "day",
+                    title: ar ? "اليوم" : "Day",
+                    render: (day) => (
+                      <strong>{weekdayLabel(day.day, lang)}</strong>
+                    ),
+                  },
+                  {
+                    key: "dailyTotal",
+                    title: ar ? "إجمالي اليوم" : "Daily Total",
+                    render: (day) => {
+                      if (!day.enabled) return null;
+                      const { normal, urgent } = capacities[day.day];
+                      const unlimited = ar ? "بلا حد" : "No limit";
+                      return (
+                        <div className="daily-capacity-summary small">
+                          <span>
+                            {ar ? "عادية" : "Normal"}{" "}
+                            <bdi>{normal || unlimited}</bdi>
+                          </span>
+                          <span>
+                            {ar ? "عاجلة" : "Urgent"}{" "}
+                            <bdi>{urgent || unlimited}</bdi>
+                          </span>
+                        </div>
+                      );
+                    },
+                  },
+                  {
+                    key: "enabled",
+                    title: ar ? "الحالة" : "Status",
+                    render: (day) => (
+                      <AdministrationStatus
+                        tone={day.enabled ? "success" : "neutral"}
+                      >
+                        {day.enabled
+                          ? ar
+                            ? "يوم عمل"
+                            : "Working Day"
+                          : ar
+                            ? "مغلق"
+                            : "Closed"}
+                      </AdministrationStatus>
+                    ),
+                  },
+                ]}
+                emptyContext="records"
+                rowLabel={(day) => weekdayLabel(day.day, lang)}
+                rowSelectClassName="daily-capacity-day-select"
+                scrollLabel={ar ? "أيام الأسبوع" : "Days of the Week"}
+                selectedId={String(selectedDay ?? "")}
+                selectionDisabled={editing || busy}
+                onSelect={(day) => {
+                  setSelectedDay(day.day);
+                  setError("");
+                }}
+              />
+            </div>
           </Card>
         }
       >
@@ -347,14 +414,22 @@ export function DailyCapacitySettings({
         >
           {selected && current ? (
             <>
-              <header className="admin-section-heading">
+              <header className="daily-capacity-day-header">
                 <div>
                   <h3>{weekdayLabel(selected.day, lang)}</h3>
                   <p>
                     {selected.enabled ? (
-                      <bdi dir="ltr">
-                        {selected.opens} – {selected.closes}
-                      </bdi>
+                      <>
+                        <Clock3 size={15} aria-hidden="true" />
+                        {selected.periods.map((period, index) => (
+                          <span key={index}>
+                            {index > 0 && (ar ? "، " : ", ")}
+                            <bdi dir="ltr">
+                              {period.opens} – {period.closes}
+                            </bdi>
+                          </span>
+                        ))}
+                      </>
                     ) : ar ? (
                       "يوم إغلاق؛ الحدود المحفوظة تُستخدم عند إعادة تفعيله."
                     ) : (
@@ -362,15 +437,24 @@ export function DailyCapacitySettings({
                     )}
                   </p>
                 </div>
+                {!editing && (
+                  <ActionButton
+                    action="edit"
+                    type="button"
+                    disabled={blocked || editingPortal || !selected.enabled}
+                    onClick={() => {
+                      setDraft(structuredClone(current));
+                      setCopySource("");
+                      setError("");
+                    }}
+                  >
+                    {ar ? "تعديل" : "Edit"}
+                  </ActionButton>
+                )}
               </header>
-              <p className="daily-capacity-help muted small">
-                {ar
-                  ? "الفارغ بلا حد. الصفر يوقف حجز بوابة المريض لهذه الفئة. يظل الحجز بواسطة الموظفين متاحاً. إجمالي اليوم وحد نوع الزيارة يُطبّقان معاً."
-                  : "Blank means no limit. Zero stops patient-portal booking for this category. Staff booking remains available. Daily totals and visit-type limits both apply."}
-              </p>
-              <form onSubmit={save}>
+              <form onSubmit={saveDay}>
                 <fieldset
-                  className="daily-capacity-totals"
+                  className="daily-capacity-totals daily-capacity-day-totals"
                   ref={totals}
                   disabled={!editing || blocked || !selected.enabled}
                 >
@@ -380,6 +464,57 @@ export function DailyCapacitySettings({
                     {field("urgent")}
                   </div>
                 </fieldset>
+                <p className="daily-capacity-help muted small">
+                  <Info size={16} aria-hidden="true" />
+                  <span>
+                    {ar
+                      ? "يُطبّق إجمالي اليوم وحد نوع الزيارة معًا. الحقل الفارغ بلا حد. الصفر يتطلب تجاوز السعة وفق قواعد الحجز."
+                      : "Daily and visit-type limits both apply. Blank means no limit. Zero requires a capacity override under the booking rules."}
+                  </span>
+                </p>
+                {editing && copyDays.length > 0 && (
+                  <fieldset
+                    className="daily-capacity-copy"
+                    disabled={blocked || !selected.enabled}
+                  >
+                    <div className="daily-capacity-copy-controls">
+                      <label className="field">
+                        <span>
+                          {ar ? "نسخ السعة من" : "Copy Capacity From"}
+                        </span>
+                        <select
+                          value={copySource}
+                          aria-describedby={copyHelp}
+                          onChange={(event) =>
+                            setCopySource(event.target.value)
+                          }
+                        >
+                          <option value="">
+                            {ar ? "اختر يوم عمل" : "Choose a working day"}
+                          </option>
+                          {copyDays.map((day) => (
+                            <option key={day.day} value={day.day}>
+                              {weekdayLabel(day.day, lang)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        disabled={!source}
+                        onClick={copyToDraft}
+                      >
+                        <Copy size={16} aria-hidden="true" />
+                        {ar ? "نسخ إلى المسودة" : "Copy to Draft"}
+                      </button>
+                    </div>
+                    <p id={copyHelp} className="muted small">
+                      {ar
+                        ? "يستبدل النسخ إجمالي اليوم وحدود أنواع الزيارات المفعّلة في المسودة. اضغط «حفظ» لتطبيقها."
+                        : "Copying replaces the daily totals and enabled visit-type limits in the draft. Select Save to apply them."}
+                    </p>
+                  </fieldset>
+                )}
                 <section
                   className="daily-capacity-types"
                   aria-label={ar ? "حدود أنواع الزيارات" : "Visit-Type Limits"}
@@ -477,45 +612,28 @@ export function DailyCapacitySettings({
                     </p>
                   )}
                 </section>
-                <div className="daily-capacity-actions">
-                  {editing ? (
-                    <>
-                      <ActionButton
-                        key="save"
-                        action="save"
-                        type="submit"
-                        busy={busy}
-                        disabled={blocked || !selected.enabled}
-                      >
-                        {ar ? "حفظ" : "Save"}
-                      </ActionButton>
-                      <ActionButton
-                        key="cancel"
-                        action="cancel"
-                        type="button"
-                        disabled={busy}
-                        onClick={cancel}
-                      >
-                        {ar ? "إلغاء" : "Cancel"}
-                      </ActionButton>
-                    </>
-                  ) : (
+                {editing && (
+                  <div className="daily-capacity-actions">
                     <ActionButton
-                      key="edit"
-                      action="edit"
-                      type="button"
+                      key="save"
+                      action="save"
+                      type="submit"
+                      busy={busy}
                       disabled={blocked || !selected.enabled}
-                      onClick={() => {
-                        if (!blocked && selected.enabled) {
-                          setDraft(structuredClone(current));
-                          setError("");
-                        }
-                      }}
                     >
-                      {ar ? "تعديل" : "Edit"}
+                      {ar ? "حفظ" : "Save"}
                     </ActionButton>
-                  )}
-                </div>
+                    <ActionButton
+                      key="cancel"
+                      action="cancel"
+                      type="button"
+                      disabled={busy}
+                      onClick={cancel}
+                    >
+                      {ar ? "إلغاء" : "Cancel"}
+                    </ActionButton>
+                  </div>
+                )}
               </form>
             </>
           ) : (
@@ -530,6 +648,63 @@ export function DailyCapacitySettings({
           )}
         </Card>
       </AdministrationEditorLayout>
+      <Card
+        className="booking-capacity-portal"
+        title={portalTitle}
+        icon={<Globe2 size={20} />}
+        aside={
+          !editingPortal && (
+            <ActionButton
+              action="edit"
+              type="button"
+              disabled={blocked || editing}
+              onClick={() => {
+                setPortalDraft(portalCapacityDrafts(snapshot.value));
+                setError("");
+              }}
+            >
+              {ar ? "تعديل حدود البوابة" : "Edit Portal Limits"}
+            </ActionButton>
+          )
+        }
+      >
+        <form onSubmit={savePortal}>
+          <fieldset
+            className="daily-capacity-totals"
+            ref={portalFields}
+            disabled={!editingPortal || blocked}
+          >
+            <PortalCapacityEditor
+              showHeading={false}
+              draft={portalDraft || portalCapacityDrafts(snapshot.value)}
+              visitTypes={types}
+              onChange={setPortalDraft}
+            />
+          </fieldset>
+          {editingPortal && (
+            <div className="daily-capacity-actions">
+              <ActionButton
+                key="save"
+                action="save"
+                type="submit"
+                busy={busy}
+                disabled={blocked}
+              >
+                {ar ? "حفظ حدود البوابة" : "Save Portal Limits"}
+              </ActionButton>
+              <ActionButton
+                key="cancel"
+                action="cancel"
+                type="button"
+                disabled={busy}
+                onClick={cancel}
+              >
+                {ar ? "إلغاء" : "Cancel"}
+              </ActionButton>
+            </div>
+          )}
+        </form>
+      </Card>
     </div>
   );
 }

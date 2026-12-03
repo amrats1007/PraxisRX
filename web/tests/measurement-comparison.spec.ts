@@ -48,6 +48,7 @@ async function fixture(
     lang?: "ar" | "en";
     theme?: "light" | "dark";
     visits?: Row[];
+    fields?: Row[];
     beforeRead?: (url: URL) => Promise<void>;
   } = {},
 ) {
@@ -77,7 +78,7 @@ async function fixture(
       return route.fulfill({
         json: {
           data: {
-            fields: [
+            fields: options.fields ?? [
               { key: "weight", nameAr: "الوزن", nameEn: "Weight", unit: "kg" },
               { key: "custom", nameEn: "Custom", nameAr: "مخصص" },
             ],
@@ -166,6 +167,28 @@ async function open(page: Page) {
     .getByRole("button", { name: "Compare Measurements", exact: true })
     .click();
 }
+
+test("excluded measurements stay out of both comparison columns and the displayed measurement picker", async ({
+  page,
+}) => {
+  await fixture(page, {
+    count: 3,
+    fields: [
+      { key: "weight", nameEn: "Weight", excludeFromComparison: true },
+      { key: "custom", nameEn: "Custom" },
+    ],
+  });
+  await open(page);
+  const picker = page.getByRole("combobox", { name: "Measurement to Display" });
+  await expect(picker).toHaveValue("retired");
+  await expect(picker.locator("option")).toHaveCount(1);
+  await expect(
+    page.getByRole("columnheader", { name: "Weight", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("columnheader", { name: "Custom", exact: true }),
+  ).toBeVisible();
+});
 
 test("comparison columns fit their contents and scroll inside the table on phones", async ({
   page,

@@ -257,6 +257,32 @@ test("an unpublished clinic policy is explained without fabricating policy text"
   );
 });
 
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} footer policy displays the version beside the title`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shell(page, { lang, path: "/guardian" });
+    const title = lang === "ar" ? "سياسة العيادة terms" : "Clinic terms";
+    await page.getByRole("button", { name: title, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: title, exact: true });
+    const version = dialog.locator(".footer-policy-version");
+    await expect(version).toHaveText(
+      lang === "ar" ? "الإصدار 3" : "Version 3",
+    );
+    await expect(
+      dialog.locator(".modal-heading .footer-policy-version"),
+    ).toBeVisible();
+    const titleBox = (await dialog.getByRole("heading").boundingBox())!;
+    const versionBox = (await version.boundingBox())!;
+    expect(versionBox.y).toBeLessThan(titleBox.y + titleBox.height);
+    expect(versionBox.y + versionBox.height).toBeGreaterThan(titleBox.y);
+    if (lang === "ar")
+      expect(versionBox.x + versionBox.width).toBeLessThan(titleBox.x);
+    else expect(versionBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+  });
+}
+
 test("footer leaves out a published policy the clinic hid from it", async ({
   page,
 }) => {

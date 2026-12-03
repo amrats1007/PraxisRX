@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 // Keep page.route fixtures authoritative when exercising the production shell.
 test.use({ serviceWorkers: "block" });
@@ -206,6 +207,8 @@ for (const lang of ["ar", "en"] as const) {
   test(`${lang} weekly hours distinguish midnight, noon, and the change to afternoon`, async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await serveRegistrationBuild(page);
     await publicShell(
       page,
       {
@@ -215,6 +218,7 @@ for (const lang of ["ar", "en"] as const) {
           closes: "18:00",
           weeklyHours: [
             { day: 0, opens: "00:00", closes: "12:00" },
+            { day: 0, opens: "13:00", closes: "18:00" },
             { day: 2, opens: "11:59", closes: "12:01" },
             { day: 3, opens: "12:01", closes: "23:59" },
             { day: 4, opens: "06:05", closes: "18:45" },
@@ -229,6 +233,7 @@ for (const lang of ["ar", "en"] as const) {
       lang === "ar"
         ? [
             "12:00 ص – 12:00 م",
+            "01:00 م – 06:00 م",
             "11:59 ص – 12:01 م",
             "12:01 م – 11:59 م",
             "06:05 ص – 06:45 م",
@@ -236,13 +241,34 @@ for (const lang of ["ar", "en"] as const) {
           ]
         : [
             "12:00 AM – 12:00 PM",
+            "1:00 PM – 6:00 PM",
             "11:59 AM – 12:01 PM",
             "12:01 PM – 11:59 PM",
             "6:05 AM – 6:45 PM",
             "9:00 AM – 6:00 PM",
           ],
     );
-    for (const hours of await page.locator(".clinic-weekly-hours bdi").all()) {
+    const periods = page.locator(".clinic-weekly-hours bdi");
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const overflow = await page
+        .locator(".clinic-weekly-hours")
+        .evaluate((card) => card.scrollWidth - card.clientWidth);
+      expect(overflow).toBe(0);
+      const bounds = await periods.evaluateAll((items) =>
+        items.map((period) => {
+          const { left, right, top } = period.getBoundingClientRect();
+          return { left, right, top };
+        }),
+      );
+      for (const period of bounds) {
+        expect(period.left).toBeCloseTo(bounds[0].left, 0);
+        expect(period.right).toBeCloseTo(bounds[0].right, 0);
+      }
+      expect(bounds[1].top).toBeGreaterThan(bounds[0].top);
+    }
+    for (const hours of await periods.all()) {
       const positions = await hours.evaluate((element) => {
         const positions: number[] = [];
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);

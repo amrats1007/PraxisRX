@@ -33,6 +33,7 @@ import Modal from "./modal";
 import { list, type Row } from "./api";
 import { FormEditButton, useFormEditMode } from "./form-edit-mode";
 import { Card, useApp } from "./ui";
+import { ToggleState } from "./toggle-state";
 import "./vitals-settings.css";
 import { fixedMeasurementOrder } from "./measurement-order";
 import { MeasurementUnitOptions } from "./measurement-unit-options";
@@ -109,6 +110,9 @@ function VitalsSettingsEditor({
 }) {
   const { actor, accessRevision, lang, t, online, notify, changed } = useApp();
   const ar = lang === "ar";
+  const comparisonLabel = ar
+    ? "إظهار في مقارنة القياسات"
+    : "Show in Measurement Comparison";
   const [original, setOriginal] = useState(() => entries(value));
   const [rows, setRows] = useState(original);
   const [originalRoomEntryPolicy, setOriginalRoomEntryPolicy] = useState(
@@ -177,7 +181,7 @@ function VitalsSettingsEditor({
     );
   const fixedDetail = fixedMeasurements.find(
     (entry) => entry.field.key === fixedDetailKey,
-  )?.field;
+  );
   const selected =
     section === "complaint"
       ? rows.find((entry) => entry.field.key === "chiefComplaint")
@@ -221,14 +225,75 @@ function VitalsSettingsEditor({
     clearFilters();
     selectMeasurement(entry);
   };
-  const update = (patch: Row) => {
-    if (!selected) return;
+  const updateEntry = (id: string, patch: Row) => {
     setRows((current) =>
       current.map((entry) =>
-        entry.id === selected.id
+        entry.id === id
           ? { ...entry, field: { ...entry.field, ...patch } }
           : entry,
       ),
+    );
+  };
+  const update = (patch: Row) => {
+    if (selected) updateEntry(selected.id, patch);
+  };
+  const requirementToggle = (entry: Entry, disabled: boolean) => {
+    const required = entry.field.required === true;
+    return (
+      <label className="check system-toggle">
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label={
+            ar
+              ? `إلزام قياس ${name(entry.field)}`
+              : `Require ${name(entry.field)} Measurement`
+          }
+          checked={required}
+          disabled={disabled}
+          onChange={(event) =>
+            updateEntry(entry.id, { required: event.target.checked })
+          }
+        />
+        <span
+          className="system-toggle-state"
+          data-ghost={requirementName(!required)}
+        >
+          {requirementName(required)}
+        </span>
+      </label>
+    );
+  };
+  const comparisonToggle = (
+    entry: Entry,
+    disabled: boolean,
+    showLabel = true,
+  ) => {
+    const checked = entry.field.excludeFromComparison !== true;
+    return (
+      <label className="check system-toggle">
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label={
+            ar
+              ? `إظهار ${name(entry.field)} في مقارنة القياسات`
+              : `Show ${name(entry.field)} in Measurement Comparison`
+          }
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) =>
+            updateEntry(entry.id, {
+              excludeFromComparison: event.target.checked ? undefined : true,
+            })
+          }
+        />
+        {showLabel ? (
+          comparisonLabel
+        ) : (
+          <ToggleState ar={ar} enabled={checked} />
+        )}
+      </label>
     );
   };
   const updateLinked = (index: number, patch: Row) => {
@@ -373,7 +438,10 @@ function VitalsSettingsEditor({
     ["date", ar ? "تاريخ" : "Date"],
     ["boolean", ar ? "نعم / لا" : "Yes / No"],
   ];
-  const fixedFieldDetails = (field: Row) => {
+  const fixedFieldDetails = (
+    field: Row,
+    controls?: { requirement: ReactNode; comparison: ReactNode },
+  ) => {
     const defaultOption = list(field.options).find(
       (option) => option.value === field.defaultValue,
     );
@@ -420,14 +488,13 @@ function VitalsSettingsEditor({
         : []),
       [
         ar ? "حالة الإلزام" : "Requirement",
-        field.required
-          ? ar
-            ? "مطلوب"
-            : "Required"
-          : ar
-            ? "اختياري"
-            : "Optional",
+        controls?.requirement ?? requirementName(!!field.required),
+        undefined,
+        "requirement",
       ],
+      ...(controls
+        ? [[comparisonLabel, controls.comparison, undefined, "comparison"]]
+        : []),
       ...(field.defaultValue !== undefined && field.defaultValue !== null
         ? [[ar ? "القيمة الافتراضية" : "Default Value", defaultValue]]
         : []),
@@ -439,7 +506,14 @@ function VitalsSettingsEditor({
             <div key={label} data-detail={detail}>
               <dt>{label}</dt>
               <dd>
-                <bdi dir={direction as "rtl" | "ltr" | undefined}>{value}</bdi>
+                {controls &&
+                (detail === "requirement" || detail === "comparison") ? (
+                  value
+                ) : (
+                  <bdi dir={direction as "rtl" | "ltr" | undefined}>
+                    {value}
+                  </bdi>
+                )}
               </dd>
             </div>
           ))}
@@ -465,7 +539,11 @@ function VitalsSettingsEditor({
       </>
     );
   };
-  const fixedMeasurementDetails = (field: Row) => (
+  const fixedMeasurementDetails = (
+    field: Row,
+    requirement: ReactNode,
+    comparison: ReactNode,
+  ) => (
     <>
       <section
         className="vitals-system-overview"
@@ -475,7 +553,7 @@ function VitalsSettingsEditor({
           <SlidersHorizontal size={18} aria-hidden="true" />
           <h3>{ar ? "بيانات القياس" : "Measurement Details"}</h3>
         </header>
-        {fixedFieldDetails(field)}
+        {fixedFieldDetails(field, { requirement, comparison })}
       </section>
       <section
         className="vitals-system-linked-fields"
@@ -1113,6 +1191,11 @@ function VitalsSettingsEditor({
                           : "This measurement must be entered when the patient enters the examination room"}
                     </p>
                   </div>
+                  {section === "measurements" && (
+                    <div className="wide">
+                      {comparisonToggle(selected, !editable)}
+                    </div>
+                  )}
                 </fieldset>
                 {optionControls(
                   selected.field,
@@ -1391,7 +1474,7 @@ function VitalsSettingsEditor({
       {section === "measurements" && fixedDetail && (
         <Modal
           className="vitals-system-dialog"
-          title={name(fixedDetail)}
+          title={name(fixedDetail.field)}
           subtitle={
             ar
               ? "تفاصيل القياس الثابت في النظام"
@@ -1412,7 +1495,18 @@ function VitalsSettingsEditor({
             </footer>
           }
         >
-          {fixedMeasurementDetails(fixedDetail)}
+          {fixedMeasurementDetails(
+            fixedDetail.field,
+            requirementToggle(
+              fixedDetail,
+              unavailable || !canEdit || edit.locked,
+            ),
+            comparisonToggle(
+              fixedDetail,
+              unavailable || !canEdit || edit.locked,
+              false,
+            ),
+          )}
         </Modal>
       )}
     </Card>

@@ -29,8 +29,7 @@ export function hasSavedSetting(
   }
   if (applicationId === "booking-capacity")
     return (
-      value?.[section === "portal" ? "portalLimits" : "dailyLimits"] !==
-      undefined
+      value?.dailyLimits !== undefined || value?.portalLimits !== undefined
     );
   const fields: Record<string, string> = {
     "visit-types": "visitTypes",

@@ -7,7 +7,7 @@ import (
 )
 
 func TestFirstMeasurementNormalizationRetainsLegacyFieldsAndProtectsSystemKeys(t *testing.T) {
-	raw := json.RawMessage(`{"fields":[{"key":"chiefComplaint","required":true},{"key":"height","unit":"cm","required":true,"defaultPosture":"recumbent"},{"key":"","nameAr":"ملاحظة","nameEn":"Note","type":"text","linkedFields":[{"key":"","nameAr":"تفصيل","nameEn":"Detail","type":"text"}]}]}`)
+	raw := json.RawMessage(`{"fields":[{"key":"chiefComplaint","required":true},{"key":"height","unit":"cm","required":true,"defaultPosture":"recumbent","excludeFromComparison":true},{"key":"","nameAr":"ملاحظة","nameEn":"Note","type":"text","linkedFields":[{"key":"","nameAr":"تفصيل","nameEn":"Detail","type":"text"}]}]}`)
 	normalized, err := NormalizeUpdate(nil, raw)
 	if err != nil {
 		t.Fatal(err)
@@ -20,7 +20,7 @@ func TestFirstMeasurementNormalizationRetainsLegacyFieldsAndProtectsSystemKeys(t
 		t.Fatal("initialization added unrequested legacy requirements", settings.Fields)
 	}
 	height := settings.Fields[1]
-	if !height.Protected || !height.Required || height.DefaultPosture != "recumbent" || height.NameEn != "Length / Height" {
+	if !height.Protected || !height.Required || height.DefaultPosture != "recumbent" || height.NameEn != "Length / Height" || !height.ExcludeFromComparison {
 		t.Fatal("initialization lost legacy meaning", height)
 	}
 	custom := settings.Fields[2]

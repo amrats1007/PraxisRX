@@ -191,7 +191,11 @@ function NotificationSettingsEditor({
   const [draft, setDraft] = useState<NotificationPolicy>(() =>
     structuredClone(incoming.policy),
   );
-  const [tab, setTab] = useState<Tab>("general");
+  const [{ tab, panelMinHeight }, setTabLayout] = useState<{
+    tab: Tab;
+    panelMinHeight?: number;
+  }>({ tab: "general" });
+  const panelRef = useRef<HTMLDivElement>(null);
   const [editEpoch, setEditEpoch] = useState(0);
   const [conflict, setConflict] = useState(false);
   const [soundBusy, setSoundBusy] = useState(false);
@@ -217,6 +221,24 @@ function NotificationSettingsEditor({
     },
     [],
   );
+  function selectTab(nextTab: Tab) {
+    if (nextTab === tab) return;
+    const page = document.scrollingElement;
+    const panel = panelRef.current;
+    if (!page?.scrollTop || !panel) {
+      setTabLayout({ tab: nextTab });
+      return;
+    }
+    // Keep enough document height for the current scroll offset when the new
+    // panel is shorter, including while the history request is pending.
+    const spaceBelowViewport =
+      page.scrollHeight - page.scrollTop - page.clientHeight;
+    const minHeight = panel.getBoundingClientRect().height - spaceBelowViewport;
+    setTabLayout({
+      tab: nextTab,
+      panelMinHeight: Math.max(0, Math.ceil(minHeight)),
+    });
+  }
   // Permission changes end edit mode through CommandForm, while preserving the draft.
   const loadLatest = async () => {
     try {
@@ -344,7 +366,7 @@ function NotificationSettingsEditor({
             aria-selected={tab === id}
             aria-controls={`notification-panel-${id}`}
             tabIndex={tab === id ? 0 : -1}
-            onClick={() => setTab(id)}
+            onClick={() => selectTab(id)}
             onKeyDown={(event) => {
               const direction =
                 event.key === "ArrowRight"
@@ -365,10 +387,10 @@ function NotificationSettingsEditor({
                   : event.key === "End"
                     ? tabs.length - 1
                     : (index + direction + tabs.length) % tabs.length;
-              setTab(tabs[next].id);
               document
                 .getElementById(`notification-tab-${tabs[next].id}`)
                 ?.focus();
+              selectTab(tabs[next].id);
             }}
           >
             <Icon size={17} aria-hidden="true" />
@@ -377,10 +399,12 @@ function NotificationSettingsEditor({
         ))}
       </nav>
       <div
+        ref={panelRef}
         role="tabpanel"
         id={`notification-panel-${tab}`}
         aria-labelledby={`notification-tab-${tab}`}
         className="notification-settings-panel"
+        style={{ minHeight: panelMinHeight }}
       >
         <CommandForm
           editFirst={snapshot.version > 0}

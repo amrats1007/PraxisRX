@@ -2,6 +2,34 @@ import type { Row } from "./api";
 import type { Lang } from "./i18n";
 import type { VisitCapacityDraft } from "./visit-capacity-fields";
 
+export function copyWorkingDayCapacity(
+  target: VisitCapacityDraft,
+  source: VisitCapacityDraft,
+  visitTypes: Row[],
+): VisitCapacityDraft {
+  const activeTypes = new Set(
+    visitTypes
+      .filter((type) => type.enabled !== false)
+      .map((type) => String(type.id)),
+  );
+  const sourceLimits = new Map(
+    source.visitTypes.map((type) => [type.visitType, type]),
+  );
+  return {
+    ...target,
+    normal: source.normal,
+    urgent: source.urgent,
+    visitTypes: [
+      ...target.visitTypes.filter((type) => !activeTypes.has(type.visitType)),
+      ...Array.from(
+        activeTypes,
+        (visitType) =>
+          sourceLimits.get(visitType) ?? { visitType, normal: "", urgent: "" },
+      ),
+    ],
+  };
+}
+
 /** Patch one weekday without reconstructing the shared schedule or sibling limits. */
 export function scheduleWithDailyCapacity(
   schedule: Row,

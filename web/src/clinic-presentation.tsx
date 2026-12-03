@@ -255,6 +255,33 @@ export function clinicWeeklyHours(clinic: Row): Row[] {
       : [];
 }
 
+/** One weekday's opening periods, earliest first; none means closed. */
+export const clinicDayPeriods = (weekly: Row[], day: number): Row[] =>
+  weekly
+    .filter((hours) => Number(hours.day) === day)
+    .sort((a, b) =>
+      String(a.opens)
+        .padStart(5, "0")
+        .localeCompare(String(b.opens).padStart(5, "0")),
+    );
+
+export function ClinicPeriods({
+  periods,
+  lang,
+}: {
+  periods: Row[];
+  lang: Lang;
+}) {
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  return periods.map((hours, index) => (
+    <bdi className="clinic-period" dir={dir} key={index}>
+      <span dir={dir}>{clinicTime(hours.opens, lang)}</span>
+      {" – "}
+      <span dir={dir}>{clinicTime(hours.closes, lang)}</span>
+    </bdi>
+  ));
+}
+
 export const clinicDayNames = (lang: Lang) =>
   lang === "ar"
     ? ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
@@ -294,21 +321,13 @@ export function ClinicWeeklyHours({
       </header>
       <dl>
         {days.map((day, index) => {
-          const hours = weekly.find((hours) => hours.day === index);
+          const periods = clinicDayPeriods(weekly, index);
           return (
             <div key={index}>
               <dt>{day}</dt>
               <dd>
-                {hours ? (
-                  <bdi dir={lang === "ar" ? "rtl" : "ltr"}>
-                    <span dir={lang === "ar" ? "rtl" : "ltr"}>
-                      {clinicTime(hours.opens, lang)}
-                    </span>
-                    {" – "}
-                    <span dir={lang === "ar" ? "rtl" : "ltr"}>
-                      {clinicTime(hours.closes, lang)}
-                    </span>
-                  </bdi>
+                {periods.length ? (
+                  <ClinicPeriods periods={periods} lang={lang} />
                 ) : lang === "ar" ? (
                   "مغلق"
                 ) : (

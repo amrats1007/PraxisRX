@@ -182,8 +182,26 @@ for (const { lang, width, theme } of [
       ar ? "واقف / مستلقي" : "Standing / Recumbent",
     );
     await expect(dialog).toContainText("height");
+    await expect(dialog.getByRole("switch")).toHaveCount(2);
     await expect(
-      dialog.locator("input,select,textarea,[type=submit]"),
+      dialog.locator('[data-detail="requirement"]').getByRole("switch"),
+    ).not.toBeChecked();
+    await expect(
+      dialog.locator('[data-detail="comparison"]').getByRole("switch"),
+    ).toBeChecked();
+    if (width < 600) {
+      const comparisonField = dialog.locator('[data-detail="comparison"]');
+      await expect(comparisonField).toHaveCSS("grid-column-start", "1");
+      await expect(comparisonField).toHaveCSS("grid-column-end", "-1");
+      await expect(dialog.locator('[data-detail="requirement"]')).toHaveCSS(
+        "grid-column-end",
+        "-1",
+      );
+    }
+    await expect(
+      dialog.locator(
+        'input:not([role="switch"]),select,textarea,[type=submit]',
+      ),
     ).toHaveCount(0);
     expect(
       await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),

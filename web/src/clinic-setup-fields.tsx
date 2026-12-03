@@ -16,11 +16,12 @@ export type ClinicPhone = Record<string, unknown> & {
   labelAr?: string;
   labelEn?: string;
 };
+export type WorkingPeriod = { opens: string; closes: string };
+/** A day always has at least one period, left empty until it is filled in. */
 export type WorkingDay = {
   day: number;
   enabled: boolean;
-  opens: string;
-  closes: string;
+  periods: WorkingPeriod[];
 };
 const phoneKinds = [
   "mobile",
@@ -55,23 +56,35 @@ export function clinicPhones(current: Row = {}): ClinicPhone[] {
   return [{ number: String(current.phone || ""), kind: "mobile" }];
 }
 
+const byOpening = (a: WorkingPeriod, b: WorkingPeriod) =>
+  a.opens.localeCompare(b.opens);
+
 export function workingDays(current: Row = {}): WorkingDay[] {
   return Array.from({ length: 7 }, (_, day) => {
     if (Array.isArray(current.weeklyHours) && current.weeklyHours.length) {
-      const hours = current.weeklyHours.find((row: Row) => row.day === day);
+      const periods = current.weeklyHours
+        .filter((row: Row) => row.day === day)
+        .map((row: Row) => ({
+          opens: String(row.opens || ""),
+          closes: String(row.closes || ""),
+        }))
+        .sort(byOpening);
       return {
         day,
-        enabled: !!hours,
-        opens: String(hours?.opens || ""),
-        closes: String(hours?.closes || ""),
+        enabled: periods.length > 0,
+        periods: periods.length ? periods : [{ opens: "", closes: "" }],
       };
     }
     const enabled = Array.isArray(current.days) && current.days.includes(day);
     return {
       day,
       enabled,
-      opens: enabled ? String(current.opens || "") : "",
-      closes: enabled ? String(current.closes || "") : "",
+      periods: [
+        {
+          opens: enabled ? String(current.opens || "") : "",
+          closes: enabled ? String(current.closes || "") : "",
+        },
+      ],
     };
   });
 }
@@ -185,8 +198,12 @@ export function weekdayLabel(day: number, lang: Lang) {
 export function weeklyScheduleValue(rows: WorkingDay[], lang: Lang) {
   const weeklyHours = rows
     .filter((row) => row.enabled)
-    .map(({ day, opens, closes }) => ({ day, opens, closes }))
-    .sort((a, b) => a.day - b.day);
+    .sort((a, b) => a.day - b.day)
+    .flatMap(({ day, periods }) =>
+      [...periods]
+        .sort(byOpening)
+        .map(({ opens, closes }) => ({ day, opens, closes })),
+    );
   if (!weeklyHours.length)
     throw Error(
       lang === "ar"
@@ -205,9 +222,18 @@ export function weeklyScheduleValue(rows: WorkingDay[], lang: Lang) {
           ? `أدخل وقت الفتح والإغلاق ليوم ${weekdayLabel(row.day, lang)}؛ يجب أن يكون الإغلاق بعد الفتح في اليوم نفسه`
           : `Enter opening and closing times for ${weekdayLabel(row.day, lang)}; closing must follow opening on the same day`,
       );
+  for (const [index, row] of weeklyHours.entries()) {
+    const previous = weeklyHours[index - 1];
+    if (previous?.day === row.day && row.opens <= previous.closes)
+      throw Error(
+        lang === "ar"
+          ? `فترات العمل يوم ${weekdayLabel(row.day, lang)} متداخلة أو متصلة؛ يجب أن تبدأ كل فترة بعد انتهاء الفترة السابقة`
+          : `Working periods on ${weekdayLabel(row.day, lang)} overlap or touch; each period must start after the previous one ends`,
+      );
+  }
   return {
     weeklyHours,
-    days: weeklyHours.map((row) => row.day),
+    days: [...new Set(weeklyHours.map((row) => row.day))],
     opens: weeklyHours[0].opens,
     closes: weeklyHours[0].closes,
   };
@@ -567,16 +593,18 @@ export function WeeklyHoursEditor({
           </h3>
           <p className="muted small">
             {lang === "ar"
-              ? "اختر أيام العمل، ثم أدخل وقت الفتح والإغلاق لكل يوم. الأيام غير المحددة مغلقة."
-              : "Select working days, then enter each day's opening and closing times. Unselected days are closed."}
+              ? "اختر أيام العمل، ثم أدخل وقت الفتح والإغلاق لكل يوم. يمكن إضافة أكثر من فترة لليوم. الأيام غير المحددة مغلقة."
+              : "Select working days, then enter each day's opening and closing times. A day can have more than one period. Unselected days are closed."}
           </p>
         </>
       )}
       <div className="clinic-hours-list">
         <div className="clinic-hours-header" aria-hidden="true">
           <span>{lang === "ar" ? "يوم العمل" : "Working Day"}</span>
-          <span>{lang === "ar" ? "وقت الفتح" : "Opening Time"}</span>
-          <span>{lang === "ar" ? "وقت الإغلاق" : "Closing Time"}</span>
+          <div className="clinic-hours-header-times">
+            <span>{lang === "ar" ? "وقت الفتح" : "Opening Time"}</span>
+            <span>{lang === "ar" ? "وقت الإغلاق" : "Closing Time"}</span>
+          </div>
         </div>
         {days.map((row) => {
           const day = weekdayLabel(row.day, lang);
@@ -610,48 +638,115 @@ export function WeeklyHoursEditor({
                   </AdministrationStatus>
                 </span>
               </label>
-              <label className="field">
-                <span>
-                  {lang === "ar" ? "يفتح" : "Opens"}
-                  <RequiredMark required={row.enabled} />
-                </span>
-                <input
-                  type="time"
-                  lang="en"
-                  aria-label={
+              <div className="clinic-hours-periods">
+                {row.periods.map((period, index) => {
+                  // The first period keeps the day's plain name.
+                  const suffix =
+                    index === 0
+                      ? ""
+                      : lang === "ar"
+                        ? ` - الفترة ${index + 1}`
+                        : `, period ${index + 1}`;
+                  const updatePeriod = (value: Partial<WorkingPeriod>) =>
+                    update(row.day, {
+                      periods: row.periods.map((item, i) =>
+                        i === index ? { ...item, ...value } : item,
+                      ),
+                    });
+                  const addLabel =
                     lang === "ar"
-                      ? `وقت فتح العيادة يوم ${day}`
-                      : `${day} opening time`
-                  }
-                  disabled={!row.enabled}
-                  required={row.enabled}
-                  value={row.opens}
-                  onChange={(event) =>
-                    update(row.day, { opens: event.target.value })
-                  }
-                />
-              </label>
-              <label className="field">
-                <span>
-                  {lang === "ar" ? "يغلق" : "Closes"}
-                  <RequiredMark required={row.enabled} />
-                </span>
-                <input
-                  type="time"
-                  lang="en"
-                  aria-label={
+                      ? `إضافة فترة ليوم ${day}`
+                      : `Add a period to ${day}`;
+                  const removeLabel =
                     lang === "ar"
-                      ? `وقت إغلاق العيادة يوم ${day}`
-                      : `${day} closing time`
-                  }
-                  disabled={!row.enabled}
-                  required={row.enabled}
-                  value={row.closes}
-                  onChange={(event) =>
-                    update(row.day, { closes: event.target.value })
-                  }
-                />
-              </label>
+                      ? `حذف الفترة ${index + 1} من يوم ${day}`
+                      : `Remove period ${index + 1} from ${day}`;
+                  return (
+                    <div className="clinic-hours-period" key={index}>
+                      <label className="field">
+                        <span>
+                          {lang === "ar" ? "يفتح" : "Opens"}
+                          <RequiredMark required={row.enabled} />
+                        </span>
+                        <input
+                          type="time"
+                          lang="en"
+                          aria-label={
+                            (lang === "ar"
+                              ? `وقت فتح العيادة يوم ${day}`
+                              : `${day} opening time`) + suffix
+                          }
+                          disabled={!row.enabled}
+                          required={row.enabled}
+                          value={period.opens}
+                          onChange={(event) =>
+                            updatePeriod({ opens: event.target.value })
+                          }
+                        />
+                      </label>
+                      <label className="field">
+                        <span>
+                          {lang === "ar" ? "يغلق" : "Closes"}
+                          <RequiredMark required={row.enabled} />
+                        </span>
+                        <input
+                          type="time"
+                          lang="en"
+                          aria-label={
+                            (lang === "ar"
+                              ? `وقت إغلاق العيادة يوم ${day}`
+                              : `${day} closing time`) + suffix
+                          }
+                          disabled={!row.enabled}
+                          required={row.enabled}
+                          value={period.closes}
+                          onChange={(event) =>
+                            updatePeriod({ closes: event.target.value })
+                          }
+                        />
+                      </label>
+                      <div className="clinic-hours-actions">
+                        {row.enabled && index === row.periods.length - 1 && (
+                          <button
+                            type="button"
+                            className="clinic-hours-action"
+                            aria-label={addLabel}
+                            data-tooltip={addLabel}
+                            onClick={() =>
+                              update(row.day, {
+                                periods: [
+                                  ...row.periods,
+                                  { opens: "", closes: "" },
+                                ],
+                              })
+                            }
+                          >
+                            <Plus size={16} aria-hidden="true" />
+                          </button>
+                        )}
+                        {row.enabled && row.periods.length > 1 && (
+                          <button
+                            type="button"
+                            className="clinic-hours-action"
+                            data-action="delete"
+                            aria-label={removeLabel}
+                            data-tooltip={removeLabel}
+                            onClick={() =>
+                              update(row.day, {
+                                periods: row.periods.filter(
+                                  (_, i) => i !== index,
+                                ),
+                              })
+                            }
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           );
         })}

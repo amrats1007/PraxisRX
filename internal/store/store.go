@@ -175,6 +175,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err = applyClinicianRoleRetirement(ctx, tx); err != nil {
 		return fail(err)
 	}
+	if err = applyManagementRoleSchema(ctx, tx); err != nil {
+		return fail(err)
+	}
 	if err = applyJSONWriteGuards(ctx, tx); err != nil {
 		return fail(err)
 	}

@@ -1049,6 +1049,11 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
   border: 0;
   gap: 0;
 }
+.reception-appointment-attendance:not(:has([role="alert"])) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
 @media (pointer: coarse) {
   .reception-row-actions .reception-icon-action {
     flex-basis: 44px;

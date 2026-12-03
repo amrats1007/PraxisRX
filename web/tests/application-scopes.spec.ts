@@ -220,19 +220,11 @@ test("scope seeds grant each application one level and retain explicit zeros", (
   expect(configured["doctor/clinical"].patients).toBe(0);
 });
 
-test("both booking capacity sections send the merged application's server scope", () => {
+test("booking capacity sends its own server scope", () => {
   expect(
     workspaces.workspaceApplicationScope(actor, {
       surface: "admin",
       page: "booking-capacity",
-      section: "daily",
-    }),
-  ).toBe("administration/booking-capacity");
-  expect(
-    workspaces.workspaceApplicationScope(actor, {
-      surface: "admin",
-      page: "booking-capacity",
-      section: "portal",
     }),
   ).toBe("administration/booking-capacity");
 });

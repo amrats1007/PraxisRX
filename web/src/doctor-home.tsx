@@ -118,7 +118,9 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
         }
         date={<WorkspaceHeadingDate lang={lang} value={new Date(now)} />}
       />
-      <div className="doctor-home-launch home-app-launch">
+      <div
+        className={`doctor-home-launch home-app-launch${combined ? " clinic-home-launch" : ""}`}
+      >
         <DoctorApplications />
       </div>
       {can("patients.read") && (

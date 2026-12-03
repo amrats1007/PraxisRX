@@ -257,6 +257,9 @@ for (const lang of ["ar", "en"] as const) {
     const workspace = page.locator(".daily-capacity-settings");
     const sidebar = workspace.locator(".daily-capacity-sidebar");
     const details = workspace.locator(".daily-capacity-details");
+    await expect(sidebar.getByRole("row").nth(1)).toContainText(
+      lang === "ar" ? "عادية 12" : "Normal 12",
+    );
     await expect(workspace).not.toHaveClass(/\bcard\b/);
     await expect(sidebar).toHaveClass(/\badmin-panel\b/);
     await expect(details).toHaveClass(/\badmin-panel\b/);
@@ -273,6 +276,9 @@ for (const lang of ["ar", "en"] as const) {
         exact: true,
       })
       .click();
+    await expect(
+      details.getByLabel(lang === "ar" ? "نسخ السعة من" : "Copy Capacity From"),
+    ).toBeVisible();
     expect(f.writes).toHaveLength(0);
     await normal.fill("14");
     await expect(
@@ -339,8 +345,13 @@ for (const lang of ["ar", "en"] as const) {
     await page.locator(".daily-capacity-day-select").first().click();
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
-      const rail = (await sidebar.boundingBox())!;
-      const panel = (await details.boundingBox())!;
+      const [rail, panel] = await workspace.evaluate((element) => {
+        window.scrollTo({ top: 0, behavior: "instant" });
+        return [".daily-capacity-sidebar", ".daily-capacity-details"].map(
+          (selector) =>
+            element.querySelector(selector)!.getBoundingClientRect().toJSON(),
+        );
+      });
       if (width === 390) {
         expect(panel.x).toBeCloseTo(rail.x);
         expect(panel.width).toBeCloseTo(rail.width);
@@ -391,6 +402,157 @@ test("cancel restores totals and disabled-type limits; blank saves unlimited whi
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.writes[0].value.dailyLimits[0]).not.toHaveProperty("normal");
   expect(f.writes[0].value.dailyLimits[0].urgent).toBe(0);
+});
+
+test("the working week follows desktop scrolling beside the daily limits", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 760 });
+  await fixture(page, { lang: "ar", extraTypes: 20 });
+  const sidebar = page.locator(".daily-capacity-sidebar");
+  const navigation = page.locator(
+    ".daily-capacity-settings .admin-editor-navigation",
+  );
+  await expect(page.locator(".daily-capacity-type-row")).toHaveCount(10);
+
+  await page.evaluate(() => window.scrollTo({ top: 420, behavior: "instant" }));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(420);
+  const sidebarTop = () =>
+    sidebar.evaluate((element) => element.getBoundingClientRect().top);
+  const pinnedTop = await sidebarTop();
+  expect(pinnedTop).toBeGreaterThanOrEqual(0);
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+
+  await page.evaluate(() => window.scrollTo({ top: 600, behavior: "instant" }));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
+  expect(await sidebarTop()).toBeCloseTo(pinnedTop);
+
+  await page.setViewportSize({ width: 390, height: 850 });
+  await expect(navigation).toHaveCSS("position", "static");
+});
+
+test("weekday summary shows saved daily totals, including zero and unlimited", async ({
+  page,
+}) => {
+  const f = await fixture(page, { select: false });
+  const sidebar = page.locator(".daily-capacity-sidebar");
+  const sunday = sidebar.getByRole("row").filter({ hasText: "Sunday" });
+  const monday = sidebar.getByRole("row").filter({ hasText: "Monday" });
+  const friday = sidebar.getByRole("row").filter({ hasText: "Friday" });
+  await expect(sunday).toContainText("Normal 12");
+  await expect(sunday).toContainText("Urgent 0");
+  await expect(monday).toContainText("Closed");
+  await expect(friday).not.toContainText("Normal 4");
+  await page.setViewportSize({ width: 320, height: 850 });
+  await expect(sunday).toHaveCSS("display", "table-row");
+  const { scrollWidth, clientWidth } = await sidebar
+    .getByRole("region")
+    .evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  await sunday.getByRole("button", { name: "Sunday" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Sunday daily normal limit", { exact: true }).clear();
+  await expect(sunday).toContainText("Normal 12");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sunday).toContainText("Normal No limit");
+  await expect(sunday).toContainText("Urgent 0");
+  expect(f.writes).toHaveLength(1);
+});
+
+test("mobile capacity shows a plain week heading and keeps edit actions near their headings", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await fixture(page, { select: false });
+  const workspace = page.locator(".daily-capacity-settings");
+  const weekHeading = workspace.locator(".daily-capacity-sidebar .card-title");
+  await expect(
+    weekHeading.getByRole("heading", { name: "Working Week" }),
+  ).toBeInViewport();
+  await expect(weekHeading.locator("svg")).toHaveCount(0);
+  await expect(workspace.getByRole("navigation")).toHaveCount(0);
+  const portal = page.locator(".booking-capacity-portal");
+  await portal.locator(".card-title").scrollIntoViewIfNeeded();
+  await expect(
+    portal.getByRole("heading", { name: "Patient Portal Booking Limits" }),
+  ).toBeInViewport();
+  await expect(
+    portal
+      .locator(".card-title")
+      .getByRole("button", { name: "Edit Portal Limits" }),
+  ).toBeInViewport();
+  await page.getByRole("button", { name: "Sunday", exact: true }).click();
+  const dayHeader = page.locator(".daily-capacity-day-header");
+  await dayHeader.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(
+    page.getByLabel("Sunday daily normal limit", { exact: true }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Save", exact: true }),
+  ).toBeInViewport();
+});
+
+test("copying a working day updates only the destination draft until saved", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  const initial = structuredClone(f.settings.schedule);
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  const source = page.getByLabel("Copy Capacity From");
+  const copy = page.getByRole("button", { name: "Copy to Draft" });
+  const consult = page.getByLabel("Sunday normal limit: Consultation");
+
+  await edit.click();
+  await expect(source.locator("option")).toHaveText([
+    "Choose a working day",
+    "Tuesday",
+  ]);
+  await expect(copy).toBeDisabled();
+  await source.selectOption({ label: "Tuesday" });
+  await copy.click();
+  await expect(consult).toHaveValue("");
+  await page.getByLabel("Show Visit Types").selectOption("disabled");
+  await expect(page.getByLabel("Sunday normal limit: Retired")).toHaveValue(
+    "3",
+  );
+  expect(f.writes).toHaveLength(0);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByLabel("Show Visit Types").selectOption("enabled");
+  await expect(consult).toHaveValue("5");
+
+  await page
+    .locator(".daily-capacity-sidebar")
+    .getByRole("button", { name: "Tuesday" })
+    .click();
+  await edit.click();
+  await source.selectOption({ label: "Sunday" });
+  await copy.click();
+  await expect(page.getByLabel("Tuesday daily urgent limit")).toHaveValue("0");
+  await expect(
+    page.getByLabel("Tuesday normal limit: Consultation"),
+  ).toHaveValue("5");
+  expect(f.writes).toHaveLength(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.writes[0]).toEqual({
+    version: 7,
+    value: {
+      ...initial,
+      dailyLimits: [
+        initial.dailyLimits[0],
+        {
+          day: 2,
+          normal: 12,
+          urgent: 0,
+          visitTypes: [{ visitType: "consult", normal: 5, urgent: 1 }],
+        },
+        initial.dailyLimits[2],
+      ],
+    },
+  });
 });
 
 for (const failure of [503, 409]) {

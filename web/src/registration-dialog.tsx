@@ -8,6 +8,7 @@ import {
   operationErrorMessage,
 } from "./operation-errors";
 import {
+  attendIntoRoom,
   canRegisterIntoRoom,
   enterRoomDirectly,
   examinationContext,
@@ -79,7 +80,7 @@ import {
   HolidayNotice,
   requireHolidayAvailability,
 } from "./holiday-availability";
-import { useReceptionToday } from "./reception-day-clock";
+import { useReceptionToday, useReceptionWorkday } from "./reception-day-clock";
 import {
   RegistrationSourceSelect,
   useRegistrationSources,
@@ -102,6 +103,7 @@ import {
   receptionPatientReference,
   receptionAppointmentDay,
   requestBookingDay,
+  type ReceptionDay,
   type ReceptionRow,
 } from "./reception-model";
 function newRegistrationVisitSections(): ReceptionDraft["sections"] {
@@ -602,15 +604,30 @@ function RegularRegistrationDialog({
     row.bookingDay
       ? `${fileDate(row.bookingDay, lang)} · ${ar ? "الدور" : "Booking Position"} ${row.bookingOrder}`
       : date(row.startAt || row.slotAt, lang);
-  const queueDay = useResource<Row>(
+  // In the combined workspace a follow-up or guardian request can be booked,
+  // attended and entered into the room at once, so it needs today's workday.
+  const requestIntoRoom =
+    requestLinked &&
+    mode === "booking" &&
+    canRegisterIntoRoom(actor) &&
+    c.visitCreate &&
+    c.queueManage;
+  const queueDay = useResource<ReceptionDay>(
     !patientOnly &&
       c.visitCreate &&
       !receptionAccessPending &&
-      mode === "arrival" &&
+      (mode === "arrival" || requestIntoRoom) &&
       !visit
       ? "/staff/reception/day"
       : null,
   );
+  const workday = useReceptionWorkday(queueDay.data);
+  const requestRoomBlocked =
+    requestIntoRoom && (!workday || bookingDay !== workday)
+      ? ar
+        ? "دخول الغرفة متاح لزيارات يوم عمل العيادة الحالي فقط؛ اختر تاريخ اليوم."
+        : "Room entry is only available for the current clinic workday; choose today's date."
+      : "";
   const registered =
     !patientOnly &&
     !visit &&
@@ -1474,6 +1491,29 @@ function RegularRegistrationDialog({
       );
     }
   };
+  // The request's booking is already saved; a failed attendance leaves it
+  // booked for today, ready to be attended from the reception desk.
+  const attendRequestIntoRoom = async (booked: Row) => {
+    const { patientId, patientName } = draft.context;
+    try {
+      const entered = await attendIntoRoom(booked, patientId!);
+      changed();
+      navigate?.(
+        "clinical",
+        examinationContext({ ...entered, patientId }, patientName),
+      );
+    } catch (e) {
+      notifyOperationError(
+        notify,
+        new Error(
+          (ar
+            ? "تم حجز الزيارة، وتعذر تسجيل الحضور ودخول الغرفة: "
+            : "The visit is booked, but the patient could not be registered into the room: ") +
+            operationErrorMessage(e),
+        ),
+      );
+    }
+  };
   const save = async (enterRoom = false) => {
     if (
       flow.current ||
@@ -1520,6 +1560,8 @@ function RegularRegistrationDialog({
               "staff",
               guardianRequest ? { visitType, priority } : undefined,
             );
+          if (enterRoom)
+            await requireHolidayAvailability("attendance", "", lang);
         } else {
           await requireHolidayAvailability(
             pinned ? "attendance" : "directVisit",
@@ -1887,6 +1929,8 @@ function RegularRegistrationDialog({
         arrivedVisit.current
       )
         await enterExaminationRoom(arrivedVisit.current);
+      else if (enterRoomAfterSave.current && requestIntoRoom)
+        await attendRequestIntoRoom(saved);
     } catch (e) {
       if (mounted.current) reportSaveError(e);
     } finally {
@@ -2280,20 +2324,24 @@ function RegularRegistrationDialog({
         {!bookingEdit.locked &&
           !patientOnly &&
           !registered &&
-          mode === "arrival" &&
-          canRegisterIntoRoom(actor) && (
+          (requestIntoRoom ||
+            (mode === "arrival" && canRegisterIntoRoom(actor))) && (
             <ActionButton
               busy={busy}
               action="save"
               icon={<DoorOpen size={17} aria-hidden="true" />}
               className="registration-enter-room"
               type="button"
+              data-tooltip={requestRoomBlocked || undefined}
+              aria-description={requestRoomBlocked || undefined}
               disabled={
                 busy ||
                 !!uncertain ||
                 receptionAccessPending ||
                 !online ||
                 !applicationWritable("visits") ||
+                (requestIntoRoom && !applicationWritable("appointments")) ||
+                !!requestRoomBlocked ||
                 (creating && !applicationWritable("patients")) ||
                 (!creating && !draft.context.patientId) ||
                 !visitType ||

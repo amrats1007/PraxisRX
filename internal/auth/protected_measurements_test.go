@@ -60,6 +60,79 @@ func TestProtectedDefinitionsRejectDirectSettingsEdits(t *testing.T) {
 	wantStatus(t, f.request(admin, "PUT", "/api/v1/staff/settings/growth.optionalMetrics", "retired-toggle", `{"version":0,"value":[]}`), 400)
 }
 
+func TestMeasurementComparisonVisibilityCanBeEditedForFixedAndCustomMeasurements(t *testing.T) {
+	f := fixture(t)
+	editor := f.actor("comparison-editor", "staff", []string{"settings.manage"})
+	creator := f.actor("comparison-creator", "staff", []string{"settings.create"})
+	original, err := measurements.EnsureSystemDefinitions(json.RawMessage(`{"fields":[{"key":"chiefComplaint","required":true},{"key":"note","nameAr":"مخصص","nameEn":"Custom","type":"text"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('vitals',?,1,'now')`, string(original)); err != nil {
+		t.Fatal(err)
+	}
+	const path = "/api/v1/staff/settings/vitals"
+	value := core.DecodeJSON(original).(map[string]any)
+	setExcluded := func(value map[string]any, exclude bool) {
+		for _, item := range value["fields"].([]any) {
+			field := item.(map[string]any)
+			if field["key"] == "weight" || field["key"] == "note" {
+				field["excludeFromComparison"] = exclude
+			}
+		}
+	}
+	setExcluded(value, true)
+	saved := f.request(editor, "PUT", path, "hide-from-comparison", core.JSON(map[string]any{"version": 1, "value": value}))
+	wantStatus(t, saved, 200)
+	value = data(t, saved)["value"].(map[string]any)
+	for _, item := range value["fields"].([]any) {
+		field := item.(map[string]any)
+		if (field["key"] == "weight" || field["key"] == "note") && field["excludeFromComparison"] != true {
+			t.Fatalf("comparison preference not saved: %v", field)
+		}
+	}
+	setExcluded(value, false)
+	body := core.JSON(map[string]any{"version": 2, "value": value})
+	wantStatus(t, f.request(creator, "PUT", path, "cannot-enable-comparison", body), 403)
+	wantStatus(t, f.request(editor, "PUT", path, "show-in-comparison", body), 200)
+}
+
+func TestFixedMeasurementRequirementCanBeEdited(t *testing.T) {
+	f := fixture(t)
+	const path = "/api/v1/staff/settings/vitals"
+	editor := f.actor("requirement-editor", "staff", []string{"settings.manage"})
+	creator := f.actor("requirement-creator", "staff", []string{"settings.create"})
+	value := measurements.DefaultSettings()
+	if _, err := f.db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('vitals',?,1,'now')`, core.JSON(value)); err != nil {
+		t.Fatal(err)
+	}
+	for i := range value.Fields {
+		switch value.Fields[i].Key {
+		case "weight":
+			value.Fields[i].Required = false
+		case "height":
+			value.Fields[i].Required = true
+		}
+	}
+	body := core.JSON(map[string]any{"version": 1, "value": value})
+	saved := f.request(editor, "PUT", path, "edit-fixed-requirements", body)
+	wantStatus(t, saved, 200)
+	fields := data(t, saved)["value"].(map[string]any)["fields"].([]any)
+	for _, item := range fields {
+		field := item.(map[string]any)
+		if field["key"] == "weight" && field["required"] != false || field["key"] == "height" && field["required"] != true {
+			t.Fatalf("requirement not saved: %v", field)
+		}
+	}
+	for i := range value.Fields {
+		if value.Fields[i].Key == "height" {
+			value.Fields[i].Required = false
+		}
+	}
+	body = core.JSON(map[string]any{"version": 2, "value": value})
+	wantStatus(t, f.request(creator, "PUT", path, "cannot-edit-fixed-requirements", body), 403)
+}
+
 func TestRetiredGrowthPermissionsAreNotActiveOptions(t *testing.T) {
 	for _, permission := range activePermissions() {
 		if strings.HasPrefix(permission, "growth.") || strings.Contains(permission, "growth-metrics") || strings.Contains(permission, "growth-references") {

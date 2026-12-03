@@ -17,6 +17,16 @@ export function enterRoomDirectly(visit: Row) {
   );
 }
 
+/** Records attendance for a visit booked for today and enters the room. */
+export function attendIntoRoom(appointment: Row, patientId: string) {
+  return api<Row>("/staff/visits", "POST", {
+    patientId,
+    appointmentId: appointment.id,
+    appointmentVersion: Number(field(appointment, "version")) || undefined,
+    enterRoom: true,
+  });
+}
+
 /** The examination tab's context for a visit now in the room. */
 export function examinationContext(visit: Row, patientName?: string) {
   return {
@@ -27,5 +37,5 @@ export function examinationContext(visit: Row, patientName?: string) {
 }
 
 export function registerAndEnterLabel(ar: boolean) {
-  return ar ? "تسجيل ودخول الغرفة" : "Register and Enter Room";
+  return ar ? "تسجيل حضور ودخول الغرفة" : "Register and Enter Room";
 }

@@ -153,8 +153,6 @@ export function ReceptionBookingRequests({
   };
   const requestedType = (row: ReceptionBookingRequest) =>
     typeName(row.visitType, row.visitTypeNameAr, row.visitTypeNameEn);
-  // A booked request shows its booking's type, which reception may have
-  // changed while booking or editing; the original request stays beside it.
   const bookedType = (row: ReceptionBookingRequest) =>
     row.bookingStatus === "booked" && row.appointmentVisitType
       ? typeName(
@@ -284,18 +282,7 @@ export function ReceptionBookingRequests({
                 </div>
                 <div className="reception-request-visit-type">
                   <dt>{ar ? "نوع الزيارة" : "Visit Type"}</dt>
-                  {bookedType(row) &&
-                  row.appointmentVisitType !== row.visitType ? (
-                    <dd className="reception-request-type-change">
-                      <span>{bookedType(row)}</span>
-                      <small>
-                        {ar ? "المطلوب: " : "Requested: "}
-                        {requestedType(row)}
-                      </small>
-                    </dd>
-                  ) : (
-                    <dd>{bookedType(row) || requestedType(row)}</dd>
-                  )}
+                  <dd>{bookedType(row) || requestedType(row)}</dd>
                 </div>
                 <div className="reception-request-date">
                   <dt>{ar ? "التاريخ المطلوب" : "Requested Date"}</dt>

@@ -107,18 +107,27 @@ async function addVisit(
   return row;
 }
 
-async function save(page: Page, requests: any[], language: "ar" | "en") {
+async function save(
+  page: Page,
+  requests: any[],
+  language: "ar" | "en",
+  portal = false,
+) {
+  const label = (ar: string, en: string) =>
+    language === "ar"
+      ? ar + (portal ? " حدود البوابة" : "")
+      : en + (portal ? " Portal Limits" : "");
   const next = requests.length + 1;
   await page
     .getByRole("button", {
-      name: language === "ar" ? "حفظ" : "Save",
+      name: label("حفظ", "Save"),
       exact: true,
     })
     .click();
   await expect.poll(() => requests.length).toBe(next);
   await expect(
     page.getByRole("button", {
-      name: language === "ar" ? "تعديل" : "Edit",
+      name: label("تعديل", "Edit"),
       exact: true,
     }),
   ).toBeVisible();
@@ -180,7 +189,7 @@ for (const language of ["ar", "en"] as const) {
     await page.goto("/staff/admin/portal-capacity");
     await page
       .getByRole("button", {
-        name: language === "ar" ? "تعديل" : "Edit",
+        name: language === "ar" ? "تعديل حدود البوابة" : "Edit Portal Limits",
         exact: true,
       })
       .click();
@@ -190,7 +199,7 @@ for (const language of ["ar", "en"] as const) {
         exact: true,
       })
       .fill("0");
-    await save(page, requests, language);
+    await save(page, requests, language, true);
     await page.goto("/staff/admin/visit-types");
     await page
       .getByRole("button", {

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { CalendarPlus, ClipboardPlus } from "lucide-react";
 import { WithoutApplicationScope } from "./application-access";
 import { Clinical } from "./clinical";
@@ -23,16 +23,25 @@ function TabContext({
   children: ReactNode;
 }) {
   const context = useApp();
+  // Registering or selecting a patient at the desk must not replace the patient
+  // under examination. Entering the room opens the examination explicitly.
+  const [deskSelection, setDeskSelection] = useState<Row | null>(null);
   const value = useMemo(
     () => ({
       ...context,
+      ...(role === "assistant"
+        ? {
+            workflowContext: deskSelection,
+            updateWorkflowContext: setDeskSelection,
+          }
+        : {}),
       actor: projectApplicationActor(
         context.sessionActor ?? context.actor,
         context.actor?.applicationScopesConfigured ? scope : null,
       ),
       activeWorkspaceRole: role,
     }),
-    [context, role, scope],
+    [context, role, scope, deskSelection],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

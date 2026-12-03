@@ -199,31 +199,6 @@ export const administrationApplications: AdministrationApplication[] = [
       "Daily capacity and guardian portal booking limits",
     ],
     Users,
-    undefined,
-    [
-      section(
-        "daily",
-        ["السعة اليومية", "Daily Capacity"],
-        [
-          "حدود الحجز حسب اليوم ونوع الزيارة",
-          "Booking limits by day and visit type",
-        ],
-        Users,
-      ),
-      section(
-        "portal",
-        ["حجز بوابة ولي الأمر", "Guardian Portal Booking"],
-        [
-          "الحدود اليومية والإجمالية للحجز الإلكتروني",
-          "Daily and total online booking limits",
-        ],
-        CalendarDays,
-      ),
-    ],
-    [
-      "نظّم سعة الحجز في العيادة والبوابة",
-      "Manage clinic and portal booking capacity",
-    ],
   ),
   app(
     "registration-policy",

@@ -408,10 +408,18 @@ html[data-theme="dark"] .landing {
   font-size: var(--font-size-small);
   line-height: var(--line-label);
 }
+.landing .clinic-weekly-hours dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
+  column-gap: 6px;
+}
 .landing .clinic-weekly-hours dl > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   min-height: 45px;
   align-items: center;
-  gap: 12px;
+  column-gap: normal;
   padding: 8px 0;
 }
 .landing .clinic-weekly-hours dl > div:last-child {
@@ -424,11 +432,21 @@ html[data-theme="dark"] .landing {
   font-weight: 500;
 }
 .landing .clinic-weekly-hours dd {
+  grid-column: 2 / -1;
   font-size: var(--font-size-small);
   color: var(--muted);
+  text-align: end;
 }
-.landing .clinic-weekly-hours bdi {
-  display: inline-block;
+.landing .clinic-weekly-hours dd:has(> .clinic-period) {
+  grid-template-columns: subgrid;
+  column-gap: normal;
+  justify-items: stretch;
+}
+.landing .clinic-weekly-hours .clinic-period {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
   padding: 3px 10px;
   border-radius: 7px;
   color: var(--teal);
@@ -437,6 +455,10 @@ html[data-theme="dark"] .landing {
   font-size: var(--font-size-small);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.landing .clinic-weekly-hours .clinic-period > :first-child {
+  text-align: start;
 }
 .landing-section-heading {
   margin-bottom: 20px;
@@ -607,7 +629,7 @@ html[data-theme="dark"] .landing {
   .landing .clinic-phones li > span {
     padding: 11px;
   }
-  .landing .clinic-weekly-hours bdi {
+  .landing .clinic-weekly-hours .clinic-period {
     padding-inline: 8px;
     font-size: var(--font-size-small);
   }

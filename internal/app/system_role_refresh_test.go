@@ -30,6 +30,10 @@ func TestEditableSystemRoleChangesRefreshEveryOpenRoleConnection(t *testing.T) {
 			if role.ID == "guardian" {
 				portal, application = "guardian", "guardian-records"
 			}
+			workspace := role.ID
+			if role.BaseRole != "" {
+				workspace, application = role.BaseRole, "clinic"
+			}
 			server := httptest.NewServer(a.Handler("development"))
 			defer server.Close()
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -39,7 +43,10 @@ func TestEditableSystemRoleChangesRefreshEveryOpenRoleConnection(t *testing.T) {
 			for _, id := range []string{"first-member", "second-member"} {
 				client := fileActor(t, a, id, portal, nil)
 				if portal == "staff" {
-					execFixture(t, a, "INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES(?,?)", id, role.ID)
+					execFixture(t, a, "INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES(?,?)", id, workspace)
+					if workspace != role.ID {
+						execFixture(t, a, "INSERT INTO system_role_memberships(user_id,role_id) VALUES(?,?)", id, role.ID)
+					}
 				} else {
 					execFixture(t, a, "INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) SELECT ?,id,? FROM policies WHERE published=1", id, core.Now())
 				}
@@ -55,8 +62,9 @@ func TestEditableSystemRoleChangesRefreshEveryOpenRoleConnection(t *testing.T) {
 			}
 			levels := core.DefaultSystemRoleLevels(role.ID)
 			levels[application] = 0
+			scopes := core.SeedApplicationScopes(nil)
 			started := time.Now()
-			result := fileJSON(t, a, owner, "PUT", "/api/v1/staff/system-roles/"+role.ID, "refresh-"+role.ID, core.JSON(map[string]any{"version": 1, "levels": levels}))
+			result := fileJSON(t, a, owner, "PUT", "/api/v1/staff/system-roles/"+role.ID, "refresh-"+role.ID, core.JSON(map[string]any{"version": 1, "levels": levels, "applicationScopes": scopes}))
 			fileStatus(t, result, http.StatusOK)
 			for i, connection := range connections {
 				for {

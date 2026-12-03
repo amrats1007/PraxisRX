@@ -99,6 +99,18 @@ func loadPreparedPrint(tx *sql.Tx, r *http.Request, p recordPrintInput, now time
 	for _, key := range []string{"instructions", "diagnosis"} {
 		values[key] = clinicalText(clinical[key])
 	}
+	if raw, _ := clinical["document"].(string); raw != "" && kind == "treatment_plan" {
+		plan, err := core.ParsePlanDocument(raw, values["instructions"])
+		if err != nil {
+			return nil, core.E("invalid_record_body", 422)
+		}
+		t.Body.Fields = append([]Field(nil), t.Body.Fields...)
+		for i := range t.Body.Fields {
+			if t.Body.Fields[i].Key == "instructions" {
+				t.Body.Fields[i].plan = plan
+			}
+		}
+	}
 	values["medicines"] = medicineText(clinical["medicines"])
 	values["tests"] = testText(clinical["tests"])
 	var testContent *prescriptionTestContent

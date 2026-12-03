@@ -894,7 +894,7 @@ function App() {
       (clinician && destination === "clinical" && page !== "clinical");
     const nextContext =
       selected || (resetPatientSelection ? null : workflowContext);
-    startPageTransition(() => {
+    const openPage = () => {
       if (selected || resetPatientSelection) {
         setWorkflowContext(nextContext);
         if (destination === "clinical") setClinicalContext(nextContext);
@@ -903,7 +903,10 @@ function App() {
       }
       setView(next);
       setMobile(false);
-    });
+    };
+    // Show the guardian destination's loading state as soon as it is opened.
+    if (actor.portal === "guardian") openPage();
+    else startPageTransition(openPage);
     pushLocation(next, nextContext, !options?.root);
   };
   /** Recovered work opens on the first page this actor can reach. */
@@ -2144,6 +2147,21 @@ function Attribution({
             </span>
           </div>
         </div>
+        <p className="footer-copyright">
+          {lang === "ar"
+            ? "تم تطوير نظام PraxisRX بواسطة "
+            : "PraxisRX is developed and owned by "}
+          <a
+            href="https://misktech.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {lang === "ar" ? "مسك التقنية" : "MiskTech"}
+          </a>
+          {lang === "ar"
+            ? "، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة."
+            : ". All rights to the system are reserved."}
+        </p>
         {!staffWorkspace && footerLinks.length > 0 && (
           <nav
             className="footer-policy-links"
@@ -2168,26 +2186,18 @@ function Attribution({
             ))}
           </nav>
         )}
-        <p className="footer-copyright">
-          {lang === "ar"
-            ? "تم تطوير نظام PraxisRX بواسطة "
-            : "PraxisRX is developed and owned by "}
-          <a
-            href="https://misktech.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {lang === "ar" ? "مسك التقنية" : "MiskTech"}
-          </a>
-          {lang === "ar"
-            ? "، وهي المالكة لحقوقه. جميع حقوق النظام محفوظة."
-            : ". All rights to the system are reserved."}
-        </p>
       </div>
       {!staffWorkspace && selected && (
         <Modal
           id="clinic-footer-policy"
           title={policy?.title || footerLabel(selected)}
+          titleAccessory={
+            !policies.loading && !policies.error && policy ? (
+              <span className="footer-policy-version">
+                {t("version")} <bdi>{policy.version}</bdi>
+              </span>
+            ) : undefined
+          }
           subtitle={
             lang === "ar"
               ? "سياسة العيادة المعتمدة"
@@ -2207,18 +2217,13 @@ function Attribution({
                 </button>
               </div>
             ) : policy ? (
-              <>
-                <span className="footer-policy-version">
-                  {t("version")} <bdi>{policy.version}</bdi>
-                </span>
-                <p
-                  className="policy-text"
-                  lang={policy.language}
-                  dir={policy.language === "ar" ? "rtl" : "ltr"}
-                >
-                  {policy.content}
-                </p>
-              </>
+              <p
+                className="policy-text"
+                lang={policy.language}
+                dir={policy.language === "ar" ? "rtl" : "ltr"}
+              >
+                {policy.content}
+              </p>
             ) : (
               <p>
                 {lang === "ar"

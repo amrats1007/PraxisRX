@@ -167,6 +167,51 @@ test("guardian portal pages fit the screen", async ({ page }) => {
   await expectFullMoreSheet(page, true);
 });
 
+test("guardian application navigation does not slide the page vertically", async ({
+  page,
+  browserName,
+}) => {
+  const ar = browserName === "webkit";
+  await guardianWorkspaceFixture(page, { lang: ar ? "ar" : "en" });
+  const main = page.locator("main.family-workspace");
+  await expect(page.locator(".guardian-home")).toBeVisible();
+  await expect(main).not.toHaveAttribute("data-touch-enter", "");
+  await main.evaluate((node) => {
+    node.addEventListener("animationstart", (event) => {
+      if (event.target !== node) return;
+      const translates = node.getAnimations().some((animation) => {
+        const effect = animation.effect;
+        return (
+          effect instanceof KeyframeEffect &&
+          effect.getKeyframes().some((frame) => {
+            const transform = frame.transform;
+            return (
+              typeof transform === "string" &&
+              transform !== "none" &&
+              new DOMMatrixReadOnly(transform).m42 !== 0
+            );
+          })
+        );
+      });
+      if (translates) node.dataset.verticalPageMotion = "true";
+    });
+  });
+
+  await touchTab(page, ar ? "المرضى" : "Patients").tap();
+  await expect(page.locator(".guardian-child-card")).toBeVisible();
+  await expect(main).not.toHaveAttribute("data-touch-enter", "");
+
+  await touchTab(page, ar ? "المزيد" : "More").tap();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: ar ? "الرسائل" : "Messages", exact: true })
+    .tap();
+  await expect(page).toHaveURL(/\/guardian\/messages$/);
+  await expect(main).toHaveAttribute("aria-label", ar ? "الرسائل" : "Messages");
+  await expect(main).not.toHaveAttribute("data-touch-enter", "");
+  await expect(main).not.toHaveAttribute("data-vertical-page-motion", "true");
+});
+
 test("guardian landscape uses the whole tablet without a sidebar", async ({
   page,
   browserName,

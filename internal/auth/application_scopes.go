@@ -100,7 +100,41 @@ func canDelegateScopes(a core.Actor, scopes map[string]map[string]int) error {
 	return nil
 }
 
+// managesWorkAccounts recognizes the built-in administration role, the only
+// administration-workspace role with its own scopes. It staffs the doctor and
+// reception workspaces without opening them itself.
+func managesWorkAccounts(a core.Actor, workspace string) bool {
+	return a.Portal == "staff" && a.WorkspaceRole == "admin" && a.ApplicationScopesConfigured &&
+		(workspace == "doctor" || workspace == "assistant")
+}
+
+// administrationLevels are the grants a work role holds outside the work
+// workspaces. Those always stay within the editor's own authority.
+func administrationLevels(levels map[string]int) map[string]int {
+	out := map[string]int{}
+	for id, level := range levels {
+		if !core.IsOperationalApplication(id) {
+			out[id] = level
+		}
+	}
+	return out
+}
+
+// canManageAccount covers one account's details, role, status and password.
+// Editing a role's shared permissions still requires full dominance.
+func canManageAccount(a, target core.Actor) bool {
+	if target.Portal == "staff" && target.ApplicationLevels != nil && managesWorkAccounts(a, target.WorkspaceRole) &&
+		core.RequireApplicationLevel(a, "team", 3) == nil {
+		return canDelegate(a, administrationLevels(target.ApplicationLevels)) == nil
+	}
+	return accessDominates(a, target)
+}
+
+// canDelegateSystemRole decides whether an account may be given a role.
 func canDelegateSystemRole(a core.Actor, role core.SystemRole) error {
+	if role.Configured && managesWorkAccounts(a, role.BaseRole) {
+		return canDelegate(a, administrationLevels(role.Levels))
+	}
 	if err := canDelegate(a, delegationBaseLevels(role.Levels, role.ApplicationScopesConfigured)); err != nil {
 		return err
 	}

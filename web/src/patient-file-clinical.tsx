@@ -36,15 +36,15 @@ export const patientClinicalTabs = (
     icon: Stethoscope,
   },
   { id: "diagnosis", label: t("diagnosis"), icon: ClipboardList },
+  { id: "growth", label: ar ? "النمو" : "Growth", icon: BarChart3 },
+  { id: "vaccine", label: t("vaccine"), icon: Syringe },
+  { id: "test", label: ar ? "الفحوصات" : "Tests", icon: Stethoscope },
+  { id: "prescription", label: ar ? "الروشتة" : "Prescription", icon: Pill },
   {
     id: "treatmentPlan",
     label: ar ? "خطة العلاج" : "Treatment Plan",
     icon: FilePenLine,
   },
-  { id: "growth", label: ar ? "النمو" : "Growth", icon: BarChart3 },
-  { id: "vaccine", label: t("vaccine"), icon: Syringe },
-  { id: "test", label: ar ? "الفحوصات" : "Tests", icon: Stethoscope },
-  { id: "prescription", label: ar ? "الروشتة" : "Prescription", icon: Pill },
   { id: "followup", label: t("followup"), icon: CalendarDays },
 ];
 

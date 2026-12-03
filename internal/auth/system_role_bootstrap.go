@@ -75,6 +75,20 @@ func (s *Service) InitializeSystemRoles(ctx context.Context) error {
 				return err
 			}
 		}
+		for scope, levels := range core.DefaultSystemRoleScopes(spec.ID) {
+			for app, level := range levels {
+				if _, err := tx.ExecContext(ctx, "INSERT INTO system_role_scope_grants(role_id,scope_id,application_id,level) VALUES(?,?,?,?)", spec.ID, scope, app, level); err != nil {
+					return err
+				}
+			}
+		}
+		// Memberships reference a stored definition when a role shares another
+		// role's workspace.
+		if spec.BaseRole != "" {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO system_role_definitions(id,base_role,name_ar,name_en,version) VALUES(?,?,?,?,1) ON CONFLICT(id) DO NOTHING", spec.ID, spec.BaseRole, spec.NameAr, spec.NameEn); err != nil {
+				return err
+			}
+		}
 	}
 	if len(administrators) > 0 {
 		if err := s.retainInitializedAdministrator(ctx, tx, administrators, affected); err != nil {

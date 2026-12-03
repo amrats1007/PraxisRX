@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/mail"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -83,6 +84,8 @@ type PortalVisitTypeLimits struct {
 	VisitType string `json:"visitType"`
 	Daily     *int   `json:"daily,omitempty"`
 }
+
+// DayHours is one opening period. A weekday may have several separate periods.
 type DayHours struct {
 	Day    int    `json:"day"`
 	Opens  string `json:"opens"`
@@ -129,15 +132,21 @@ func (s Schedule) Validate() error {
 		}
 	}
 	if len(s.WeeklyHours) > 0 {
-		seen := map[int]bool{}
 		for _, hours := range s.WeeklyHours {
-			if hours.Day < 0 || hours.Day > 6 || seen[hours.Day] {
+			if hours.Day < 0 || hours.Day > 6 {
 				return fmt.Errorf("invalid weekday")
 			}
 			if err := validateHours(hours.Opens, hours.Closes); err != nil {
 				return err
 			}
-			seen[hours.Day] = true
+		}
+		for day := time.Sunday; day <= time.Saturday; day++ {
+			periods := s.HoursForDay(day)
+			for i := 1; i < len(periods); i++ {
+				if clockMinutes(periods[i].Opens) <= clockMinutes(periods[i-1].Closes) {
+					return fmt.Errorf("working periods must be separate")
+				}
+			}
 		}
 	} else {
 		if err := validateHours(s.Opens, s.Closes); err != nil {
@@ -232,23 +241,33 @@ func validateHours(opens, closes string) error {
 	return nil
 }
 
-// HoursForDay resolves explicit weekly hours first; an omitted weekday is closed.
+func clockMinutes(value string) int {
+	t, _ := time.Parse("15:04", value)
+	return t.Hour()*60 + t.Minute()
+}
+
+// HoursForDay returns the day's opening periods, earliest first; none means closed.
+// Explicit weekly hours apply first, and a weekday omitted from them is closed.
 // Older settings retain their shared hours and enabled weekday list.
-func (s Schedule) HoursForDay(day time.Weekday) (opens, closes string, open bool) {
+func (s Schedule) HoursForDay(day time.Weekday) []DayHours {
 	if len(s.WeeklyHours) > 0 {
+		var periods []DayHours
 		for _, hours := range s.WeeklyHours {
 			if hours.Day == int(day) {
-				return hours.Opens, hours.Closes, true
+				periods = append(periods, hours)
 			}
 		}
-		return "", "", false
+		sort.SliceStable(periods, func(i, j int) bool {
+			return clockMinutes(periods[i].Opens) < clockMinutes(periods[j].Opens)
+		})
+		return periods
 	}
 	for _, enabled := range s.Days {
 		if enabled == int(day) {
-			return s.Opens, s.Closes, true
+			return []DayHours{{Day: int(day), Opens: s.Opens, Closes: s.Closes}}
 		}
 	}
-	return "", "", false
+	return nil
 }
 
 func (c Clinic) Validate() error {

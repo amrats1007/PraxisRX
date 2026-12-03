@@ -22,7 +22,7 @@ func accountApplication(portal, role string) string {
 	if portal == "guardian" {
 		return "guardians"
 	}
-	if role == "admin" {
+	if core.IsAdministrationRole(role) {
 		return "administrators"
 	}
 	return "team"
@@ -238,7 +238,7 @@ func (s *Service) managedUsers(w http.ResponseWriter, r *http.Request) {
 		// Account controls use the same full, scope-specific dominance check as
 		// their mutations. The current page's projected actor cannot describe
 		// authority over the target's other independently configured scopes.
-		row["canManage"] = accessDominates(a, target)
+		row["canManage"] = canManageAccount(a, target)
 		// Accounts keep their role when the workflow mode changes; this tells
 		// administrators which ones cannot sign in under the current mode.
 		if row["portal"] == "staff" {
@@ -346,7 +346,7 @@ func (s *Service) access(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		if !accessDominates(a, target) {
+		if !canManageAccount(a, target) {
 			return nil, core.E("forbidden", 403)
 		}
 		nextRole := target.WorkspaceRole

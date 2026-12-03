@@ -25,6 +25,8 @@ const receptionAppointmentActionableSQL = `CASE WHEN a.status='scheduled' AND a.
 // Reception receives the booking projection, never the clinical body or other
 // sections of a patient's record; the follow-up's own notes are the doctor's
 // booking instructions to reception. Saved follow-ups become actionable on save.
+// Like a guardian's request, a follow-up stays booked after its booking is
+// cancelled; only a new date or visit type from the doctor makes it pending again.
 var followupRequestsSQL = followupChains + `, requests AS (
  SELECT r.id,c.root_id AS root_record_id,r.version AS record_version,
  'doctor_followup' AS source,f.root_id AS patient_id,r.patient_id AS source_patient_id,
@@ -48,8 +50,8 @@ var followupRequestsSQL = followupChains + `, requests AS (
  LEFT JOIN patient_numbers n ON n.patient_id=p.id
  LEFT JOIN users u ON u.id=r.created_by LEFT JOIN visits v ON v.id=r.visit_id
  LEFT JOIN patient_search_terms t ON t.patient_id=f.root_id
- LEFT JOIN appointments a ON a.id=(SELECT l.appointment_id FROM appointment_followup_requests l JOIN appointments reserved ON reserved.id=l.appointment_id WHERE l.root_record_id=c.root_id AND reserved.status<>'cancelled' ORDER BY l.created_at DESC,l.appointment_id DESC LIMIT 1)
- LEFT JOIN appointment_followup_requests link ON link.appointment_id=a.id
+ LEFT JOIN appointment_followup_requests link ON link.appointment_id=(SELECT l.appointment_id FROM appointment_followup_requests l JOIN appointments reserved ON reserved.id=l.appointment_id WHERE l.root_record_id=c.root_id ORDER BY reserved.status='cancelled',l.created_at DESC,l.appointment_id DESC LIMIT 1)
+ LEFT JOIN appointments a ON a.id=link.appointment_id AND (a.status<>'cancelled' OR (link.requested_date=trim(COALESCE(json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.targetDate'),json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.date'),'')) AND link.visit_type=trim(COALESCE(json_extract(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END,'$.type'),''))))
  LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id
  WHERE r.status='saved' AND (r.visit_id IS NULL OR v.status<>'cancelled')
  AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.kind='followup')

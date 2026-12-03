@@ -159,6 +159,9 @@ func (s *Service) recordsExport(w http.ResponseWriter, r *http.Request) {
 		}
 		keys := []string{}
 		for key := range body {
+			if kind == "treatment_plan" && key == "document" {
+				continue // Formatting of the same words as "instructions".
+			}
 			keys = append(keys, key)
 		}
 		sort.Strings(keys)

@@ -51,6 +51,8 @@ type Field struct {
 	// Generated medicine markers are drawn, but do not choose clinical direction.
 	directionPrefix string
 	textFormats     []prescriptionTextRange
+	// plan replaces the plain instructions of a formatted treatment plan.
+	plan *core.PlanDocument
 }
 type Layout struct {
 	// Purpose is "" for prescription templates or "treatment_plan" for

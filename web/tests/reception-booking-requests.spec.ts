@@ -1222,7 +1222,7 @@ test("reception may book a guardian request for another day and type details", a
   ]);
 });
 
-test("booked follow-ups show the booking's own visit type beside the request", async ({
+test("booked follow-ups show only the booked visit type", async ({
   page,
 }) => {
   const f = await requestsFixture(page, "en");
@@ -1259,13 +1259,11 @@ test("booked follow-ups show the booking's own visit type beside the request", a
   const changedType = cards
     .filter({ hasText: "Changed Type" })
     .locator(".reception-request-visit-type dd");
-  await expect(changedType.locator("span")).toHaveText("Urgent Exam");
-  await expect(changedType.locator("small")).toHaveText("Requested: Review");
+  await expect(changedType).toHaveText("Urgent Exam");
   const sameType = cards
     .filter({ hasText: "Same Type" })
     .locator(".reception-request-visit-type dd");
   await expect(sameType).toHaveText("Review");
-  await expect(sameType.locator("small")).toHaveCount(0);
 });
 
 test("a booked request whose visit was cancelled says so instead of keeping its position", async ({

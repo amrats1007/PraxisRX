@@ -460,7 +460,7 @@ func (s *Service) reissueCredential(w http.ResponseWriter, r *http.Request, guar
 		if err != nil {
 			return nil, err
 		}
-		if (guardianOnly && target.Portal != "guardian") || !accessDominates(a, target) {
+		if (guardianOnly && target.Portal != "guardian") || !canManageAccount(a, target) {
 			return nil, core.E("forbidden", 403)
 		}
 		// A deactivated guardian account gets no new sign-in until it is

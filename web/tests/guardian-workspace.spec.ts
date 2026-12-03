@@ -445,11 +445,16 @@ async function portal(
         },
         schedule: options.clinicInfo
           ? {
-              weeklyHours: [6, 0, 1, 2, 3, 4].map((day) => ({
-                day,
-                opens: "10:00",
-                closes: "18:00",
-              })),
+              weeklyHours: [
+                { day: 6, opens: "05:06", closes: "10:06" },
+                { day: 0, opens: "01:01", closes: "08:02" },
+                { day: 0, opens: "15:36", closes: "20:36" },
+                ...[1, 2, 3, 4].map((day) => ({
+                  day,
+                  opens: "10:00",
+                  closes: "18:00",
+                })),
+              ],
             }
           : {},
         policies: [],
@@ -695,6 +700,52 @@ for (const lang of ["ar", "en"] as const) {
       expect(geometry.overflow).toBe(0);
       expect(geometry.sideBySide).toBe(true);
       expect(geometry.badgesAtOppositeEdge).toBe(true);
+    }
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} guardian clinic hours start on Sunday and align split periods`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await portal(page, { lang, clinicInfo: true });
+    const schedule = page.locator(".guardian-hours-list");
+    const days = schedule.locator("dt");
+    await expect(days.first()).toHaveText(lang === "ar" ? "الأحد" : "Sunday");
+    await expect(days.last()).toHaveText(lang === "ar" ? "السبت" : "Saturday");
+    const periods = schedule.locator(".clinic-period");
+    await expect(periods).toHaveCount(7);
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const times = await periods.evaluateAll((ranges) =>
+        ranges.map((range) => {
+          const [opening, closing] = Array.from(range.children, (time) =>
+            time.getBoundingClientRect(),
+          );
+          const row = range.closest("dl > div")!;
+          const day = row.querySelector("dt")!.getBoundingClientRect();
+          const rtl = getComputedStyle(range).direction === "rtl";
+          return {
+            start: rtl ? opening.right : opening.left,
+            end: rtl ? closing.left : closing.right,
+            fitsWithinRow:
+              row.scrollWidth === row.clientWidth &&
+              (rtl
+                ? closing.right < opening.left && opening.right < day.left
+                : opening.right < closing.left && day.right < opening.left),
+            top: opening.top,
+          };
+        }),
+      );
+      for (const time of times) {
+        expect(time.start).toBeCloseTo(times[0].start, 0);
+        expect(time.end).toBeCloseTo(times[0].end, 0);
+        expect(time.fitsWithinRow).toBe(true);
+      }
+      expect(times[1].top).toBeGreaterThan(times[0].top);
     }
   });
 }

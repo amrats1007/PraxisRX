@@ -87,6 +87,15 @@ func validateClinical(kind string, raw string) error {
 		if !required(textField(b, "instructions")) {
 			return invalid()
 		}
+		if value, present := b["document"]; present {
+			raw, ok := value.(string)
+			if !ok {
+				return invalid()
+			}
+			if _, err := core.ParsePlanDocument(raw, textField(b, "instructions")); err != nil {
+				return invalid()
+			}
+		}
 	case "medical_examination", "diagnosis":
 		if !validEncounter(kind, b) {
 			return invalid()

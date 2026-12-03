@@ -17,7 +17,7 @@ func TestScheduleAllowsDeferredVisitTypesWithoutRelaxingSuppliedConfiguration(t 
 		{"hours still required", `{}`, false},
 		{"weekdays still required", `{"opens":"09:00","closes":"18:00"}`, false},
 		{"invalid hours", `{"weeklyHours":[{"day":3,"opens":"18:00","closes":"09:00"}]}`, false},
-		{"duplicate weekdays", `{"weeklyHours":[{"day":3,"opens":"09:00","closes":"18:00"},{"day":3,"opens":"10:00","closes":"18:00"}]}`, false},
+		{"overlapping periods", `{"weeklyHours":[{"day":3,"opens":"09:00","closes":"18:00"},{"day":3,"opens":"10:00","closes":"18:00"}]}`, false},
 		{"invalid supplied type", `{"weeklyHours":[{"day":3,"opens":"09:00","closes":"18:00"}],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consultation","durationMinutes":20,"priceMinor":-1}]}`, false},
 		{"negative daily limit", `{"weeklyHours":[{"day":3,"opens":"09:00","closes":"18:00"}],"dailyLimits":[{"day":3,"normal":-1}]}`, false},
 		{"daily limit references an absent type", `{"weeklyHours":[{"day":3,"opens":"09:00","closes":"18:00"}],"dailyLimits":[{"day":3,"visitTypes":[{"visitType":"consult","normal":1}]}]}`, false},
@@ -33,9 +33,9 @@ func TestScheduleAllowsDeferredVisitTypesWithoutRelaxingSuppliedConfiguration(t 
 				t.Fatalf("valid=%v, want %v: %v", err == nil, tc.valid, err)
 			}
 			if tc.valid {
-				opens, closes, open := schedule.HoursForDay(time.Wednesday)
-				if !open || opens != "09:00" || closes != "18:00" {
-					t.Fatalf("deferred configuration lost clinic hours: %s-%s open=%v", opens, closes, open)
+				hours := schedule.HoursForDay(time.Wednesday)
+				if len(hours) != 1 || hours[0].Opens != "09:00" || hours[0].Closes != "18:00" {
+					t.Fatalf("deferred configuration lost clinic hours: %+v", hours)
 				}
 				if _, enabled := schedule.Type("consult"); enabled {
 					t.Fatal("deferred configuration invented a bookable visit type")

@@ -2,8 +2,58 @@ import { test, expect } from "@playwright/test";
 import { bookingRequestFixture } from "./booking-request-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { expectFieldHints } from "./helpers/field-hint-checks";
+import { guardianWorkspaceFixture } from "./helpers/guardian-workspace-fixture";
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => serveRegistrationBuild(page));
+
+test("guardian booking fields first appear with the clinic rules applied", async ({
+  page,
+}) => {
+  await guardianWorkspaceFixture(page);
+  await expect(page.locator(".guardian-home")).toBeVisible();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let rulesReads = 0;
+  await page.route("**/api/v1/guardian/booking-rules", async (route) => {
+    if (++rulesReads === 1) {
+      await held;
+      await route.fulfill({
+        status: 503,
+        json: { error: { code: "unavailable", message: "Rules unavailable" } },
+      });
+      return;
+    }
+    await route.fulfill({
+      json: { data: { requestsDisabled: false, urgentDisabled: true } },
+    });
+  });
+  const requested = page.waitForRequest("**/api/v1/guardian/booking-rules");
+  const card = page.locator(".guardian-booking-form-card");
+  const visitType = card.getByRole("combobox", { name: "Visit Type" });
+  try {
+    await page
+      .locator(".sidebar")
+      .getByRole("button", { name: "Book a Visit" })
+      .click();
+    await requested;
+    await expect(card).toBeVisible();
+    await expect(visitType).toBeHidden();
+    await expect(
+      page.getByRole("status", { name: "Loading data..." }),
+    ).toBeVisible();
+  } finally {
+    release();
+  }
+  const error = card.getByRole("alert");
+  await expect(error).toContainText("Rules unavailable");
+  await expect(visitType).toBeHidden();
+  await error.getByRole("button", { name: "Retry" }).click();
+  await expect(visitType).toBeEnabled();
+  await expect(card.getByRole("radio", { name: "Urgent" })).toBeDisabled();
+});
+
 test("guardian booking headers align both lines beside the section icon in Arabic", async ({
   page,
 }) => {

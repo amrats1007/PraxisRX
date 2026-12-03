@@ -32,16 +32,17 @@ type LinkedField struct {
 }
 
 type Definition struct {
-	Key            string        `json:"key"`
-	NameAr         string        `json:"nameAr"`
-	NameEn         string        `json:"nameEn"`
-	Unit           string        `json:"unit"`
-	Required       bool          `json:"required"`
-	Type           string        `json:"type,omitempty"`
-	Options        []Option      `json:"options,omitempty"`
-	DefaultPosture string        `json:"defaultPosture,omitempty"`
-	LinkedFields   []LinkedField `json:"linkedFields,omitempty"`
-	Protected      bool          `json:"protected,omitempty"`
+	Key                   string        `json:"key"`
+	NameAr                string        `json:"nameAr"`
+	NameEn                string        `json:"nameEn"`
+	Unit                  string        `json:"unit"`
+	Required              bool          `json:"required"`
+	Type                  string        `json:"type,omitempty"`
+	Options               []Option      `json:"options,omitempty"`
+	DefaultPosture        string        `json:"defaultPosture,omitempty"`
+	LinkedFields          []LinkedField `json:"linkedFields,omitempty"`
+	Protected             bool          `json:"protected,omitempty"`
+	ExcludeFromComparison bool          `json:"excludeFromComparison,omitempty"`
 }
 
 type Settings struct {
@@ -86,7 +87,7 @@ func Parse(raw json.RawMessage, allowNew bool) (Settings, error) {
 			seen[f.Key] = true
 		}
 		if f.Key == "chiefComplaint" {
-			if !f.Required || f.Unit != "" || (f.Type != "" && f.Type != "textarea") || len(f.LinkedFields) > 0 || len(f.Options) > 0 || f.DefaultPosture != "" {
+			if !f.Required || f.Unit != "" || (f.Type != "" && f.Type != "textarea") || len(f.LinkedFields) > 0 || len(f.Options) > 0 || f.DefaultPosture != "" || f.ExcludeFromComparison {
 				return settings, errInvalid
 			}
 			complaint = true
@@ -190,6 +191,7 @@ func NormalizeUpdate(previousRaw, incomingRaw json.RawMessage) (json.RawMessage,
 					canonical.Required = field.Required
 					canonical.LinkedFields = field.LinkedFields
 					canonical.DefaultPosture = field.DefaultPosture
+					canonical.ExcludeFromComparison = field.ExcludeFromComparison
 					next.Fields[i] = canonical
 					break
 				}
@@ -213,9 +215,15 @@ func NormalizeUpdate(previousRaw, incomingRaw json.RawMessage) (json.RawMessage,
 				break
 			}
 		}
+		if retained == nil {
+			return nil, errInvalid
+		}
+		// Intake requirements and comparison visibility can change independently of the protected definition.
+		field.Required = retained.Required
+		field.ExcludeFromComparison = retained.ExcludeFromComparison
 		before, _ := json.Marshal(field)
 		after, _ := json.Marshal(retained)
-		if retained == nil || !bytes.Equal(before, after) {
+		if !bytes.Equal(before, after) {
 			return nil, errInvalid
 		}
 	}

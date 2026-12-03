@@ -74,10 +74,12 @@ export function PortalCapacityEditor({
   draft,
   onChange,
   visitTypes,
+  showHeading = true,
 }: {
   draft: PortalCapacityDraft;
   onChange: (draft: PortalCapacityDraft) => void;
   visitTypes: Row[];
+  showHeading?: boolean;
 }) {
   const { lang } = useApp();
   const helpId = useId();
@@ -127,11 +129,13 @@ export function PortalCapacityEditor({
       }
     >
       <div className="portal-capacity-heading">
-        <h3>
-          {lang === "ar"
-            ? "حدود الحجز عبر بوابة المرضى"
-            : "Patient Portal Booking Limits"}
-        </h3>
+        {showHeading && (
+          <h3>
+            {lang === "ar"
+              ? "حدود الحجز عبر بوابة المرضى"
+              : "Patient Portal Booking Limits"}
+          </h3>
+        )}
         <p className="muted small" id={helpId}>
           {lang === "ar" ? (
             <>

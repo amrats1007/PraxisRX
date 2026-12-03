@@ -128,8 +128,36 @@
 .clinic-hours-header,
 .clinic-hours-row {
   display: grid;
-  grid-template-columns: minmax(14.5rem, 1.25fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(14.5rem, 1.25fr) minmax(0, 2fr);
   gap: 12px;
+}
+.clinic-hours-periods {
+  display: grid;
+  gap: 8px;
+}
+/* The last column holds the add and remove buttons of a period. */
+.clinic-hours-header-times,
+.clinic-hours-period {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 84px;
+  align-items: center;
+  gap: 12px;
+}
+.clinic-hours-actions {
+  display: flex;
+  gap: 4px;
+}
+/* Periods are only added or removed while editing. */
+fieldset:disabled .clinic-hours-actions {
+  display: none;
+}
+.clinic-hours-action {
+  flex: none;
+  justify-content: center;
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
 }
 .clinic-hours-header {
   padding-inline: 12px;
@@ -190,16 +218,24 @@
     gap: 14px;
   }
   .clinic-hours-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .clinic-hours-period {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  .clinic-hours-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .clinic-hours-actions:empty {
+    display: none;
   }
   .clinic-hours-header {
     display: none;
   }
   .clinic-hours-row .field > span {
     display: block;
-  }
-  .clinic-hours-toggle {
-    grid-column: 1 / -1;
   }
 }

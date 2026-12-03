@@ -136,7 +136,7 @@ func CommandApplications(ctx context.Context, tx *sql.Tx, actor Actor, action, r
 	account := func(portal, role string) {
 		if portal == "guardian" {
 			add("guardians")
-		} else if role == "admin" {
+		} else if IsAdministrationRole(role) {
 			add("administrators")
 		} else {
 			add("team")

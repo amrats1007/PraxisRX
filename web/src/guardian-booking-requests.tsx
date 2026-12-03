@@ -18,7 +18,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { ApiError, children, field, list, type Row } from "./api";
-import { clinicWeeklyHours } from "./clinic-presentation";
+import { clinicDayPeriods, clinicWeeklyHours } from "./clinic-presentation";
 import {
   Card,
   State,
@@ -81,7 +81,7 @@ const shiftDay = (value: string, offset: number) => {
   return next.toISOString().slice(0, 10);
 };
 /**
- * Today's requests close at opening time. Future working days remain
+ * Today's requests close when the first period opens. Future working days remain
  * available, and the server checks the cutoff when a request is submitted.
  */
 function requestDayState(
@@ -95,7 +95,7 @@ function requestDayState(
   const weekly = clinicWeeklyHours(clinic);
   if (!weekly.length) return "open";
   const weekday = new Date(selected + "T12:00:00Z").getUTCDay();
-  const hours = weekly.find((entry) => Number(entry.day) === weekday);
+  const hours = clinicDayPeriods(weekly, weekday)[0];
   if (!hours) return "closed";
   const opens = clockValue(hours.opens);
   if (selected === today && opens && clinicClock.format(now) >= opens)
@@ -369,9 +369,11 @@ export function GuardianBookingRequests({
         "&bookingsOnly=true&limit=25&includeTestResults=true",
     );
   const types = list(clinic.visitTypes);
-  // The clinic's Registration & Booking Rules for new requests. The server
-  // checks them again on send; until they load, the form stays as it was.
-  const rulesRead = useResource<Row>("/guardian/booking-rules").data;
+  const bookingRules = useResource<Row>("/guardian/booking-rules");
+  const formResource =
+    bookingRules.loading || bookingRules.error ? bookingRules : linked;
+  const formWaiting = formResource.loading || !!formResource.error;
+  const rulesRead = bookingRules.data;
   const rules =
     rulesRead && typeof rulesRead.requestsDisabled === "boolean"
       ? rulesRead
@@ -460,9 +462,9 @@ export function GuardianBookingRequests({
     setPatient(contextPatient);
   }, [contextPatient, busy, uncertain, editing]);
   useEffect(() => {
-    if (!editing) return;
+    if (!editing || formWaiting) return;
     form.current?.focus();
-  }, [editing]);
+  }, [editing, formWaiting]);
   // Context may identify a patient beyond the first loaded page. Resolve that
   // identity without silently choosing a different linked patient.
   useEffect(() => {
@@ -548,7 +550,8 @@ export function GuardianBookingRequests({
       !online ||
       !canContinue() ||
       (!exact &&
-        (!selectedPatient ||
+        (formWaiting ||
+          !selectedPatient ||
           !visitType ||
           dayBlocked ||
           uncertain ||
@@ -850,8 +853,10 @@ export function GuardianBookingRequests({
                 : "Choose the patient, day and visit type; the clinic team confirms the appointment."
           }
         >
+          {formWaiting && <State resource={formResource}>{null}</State>}
           <form
             className="form-grid"
+            style={formWaiting ? { display: "none" } : undefined}
             key={editing?.id ?? "new"}
             ref={form}
             tabIndex={-1}

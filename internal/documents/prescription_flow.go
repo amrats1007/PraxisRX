@@ -351,7 +351,22 @@ func prescriptionFlowPagesWithTests(l Layout, values map[string]string, testCont
 	if err := appendTests("after_medicines"); err != nil {
 		return nil, err
 	}
-	if err := appendSection(instructionField, values["instructions"], flow.InstructionSeparator, 2); err != nil {
+	if instructionField != nil && instructionField.plan != nil {
+		plan := &planFlow{y: y, top: flow.StartY, bottom: bottom, paperHeight: l.HeightMm, shape: shape, place: appendLine}
+		plan.newPage = func() error {
+			err := newPage()
+			plan.y = y
+			return err
+		}
+		plan.add = func(line drawnLine) error {
+			pages[len(pages)-1] = append(pages[len(pages)-1], line)
+			return budget.addLine(line)
+		}
+		if err := plan.draw(*instructionField, instructionField.plan, flow.StartX, width); err != nil {
+			return nil, err
+		}
+		y, printedContent = plan.y, true
+	} else if err := appendSection(instructionField, values["instructions"], flow.InstructionSeparator, 2); err != nil {
 		return nil, err
 	}
 	if err := appendTests("after_instructions"); err != nil {

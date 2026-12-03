@@ -875,6 +875,7 @@ export const values = (form: HTMLFormElement) =>
   Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
 export function CommandForm({
   children,
+  beforeFields,
   onSubmit,
   submitLabel,
   submitAction = "save",
@@ -905,6 +906,7 @@ export function CommandForm({
   ariaLabel,
 }: {
   children: ReactNode;
+  beforeFields?: (fieldsDisabled: boolean) => ReactNode;
   onSubmit: (v: Record<string, string>, form: HTMLFormElement) => Promise<any>;
   submitLabel?: string;
   submitAction?: SystemAction;
@@ -1184,6 +1186,7 @@ export function CommandForm({
         className={`form-grid ${administrative ? "admin-form" : ""} ${className}`}
       >
         {errorPosition === "start" && errorFeedback}
+        {beforeFields?.(busy || !online || disabled || edit.locked)}
         <fieldset
           disabled={busy || !online || disabled || edit.locked}
         >

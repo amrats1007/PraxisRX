@@ -36,8 +36,8 @@ func TestClinicSetupPersistsMultilineContactsAndWeekdayHours(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &schedule); err != nil {
 		t.Fatal(err)
 	}
-	opens, closes, open := schedule.HoursForDay(time.Monday)
-	if len(schedule.WeeklyHours) != 2 || !open || opens != "14:00" || closes != "18:00" {
+	monday := schedule.HoursForDay(time.Monday)
+	if len(schedule.WeeklyHours) != 2 || len(monday) != 1 || monday[0].Opens != "14:00" || monday[0].Closes != "18:00" {
 		t.Fatalf("setup discarded configured weekly hours: %+v", schedule)
 	}
 
@@ -97,7 +97,7 @@ func TestClinicAndWeeklySettingsRejectInvalidConfigurationBeforePersisting(t *te
 		{"clinic", `{"nameAr":"عيادة","nameEn":"Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo","phone":"01000000000","mapsUrl":"http://maps.google.com/maps?q=Cairo"}`},
 		{"clinic", `{"nameAr":"عيادة","nameEn":"Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo","phone":"01000000000","phones":[{"number":"","kind":"mobile"}]}`},
 		{"clinic", `{"nameAr":"عيادة","nameEn":"Clinic","specialtyAr":"أطفال","specialtyEn":"Pediatrics","address":"Cairo","phone":"01000000000","phones":[{"number":"01000000000","kind":"unsafe"}]}`},
-		{"schedule", `{"opens":"09:00","closes":"18:00","days":[0],"weeklyHours":[{"day":0,"opens":"09:00","closes":"12:00"},{"day":0,"opens":"14:00","closes":"18:00"}],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"priceMinor":10000,"enabled":true}]}`},
+		{"schedule", `{"opens":"09:00","closes":"18:00","days":[0],"weeklyHours":[{"day":0,"opens":"09:00","closes":"14:00"},{"day":0,"opens":"12:00","closes":"18:00"}],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"priceMinor":10000,"enabled":true}]}`},
 		{"schedule", `{"opens":"09:00","closes":"18:00","days":[0],"weeklyHours":[{"day":1,"opens":"18:00","closes":"18:00"}],"visitTypes":[{"id":"consult","nameAr":"كشف","nameEn":"Consult","durationMinutes":20,"priceMinor":10000,"enabled":true}]}`},
 	} {
 		out := f.request(admin, "PUT", "/api/v1/staff/settings/"+tc.key, fmt.Sprintf("invalid-config-%d", i), `{"version":0,"value":`+tc.value+`}`)

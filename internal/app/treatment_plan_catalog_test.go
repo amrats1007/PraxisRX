@@ -1,6 +1,11 @@
 package app
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/misktech/praxisrx/internal/core"
+)
 
 func TestTreatmentPlanCatalogPersistsAndProjectsEnabledPlansToPhysician(t *testing.T) {
 	a := testApp(t)
@@ -22,5 +27,24 @@ func TestTreatmentPlanCatalogPersistsAndProjectsEnabledPlansToPhysician(t *testi
 		if response := fileJSON(t, a, admin, "PUT", "/api/v1/staff/settings/clinicalMasterData", key, `{"version":1,"value":`+invalid+`}`); response.Code < 400 {
 			t.Fatalf("%s accepted invalid treatment plans: %d", key, response.Code)
 		}
+	}
+}
+
+func TestTreatmentPlanCatalogKeepsFormattingThatMatchesTheText(t *testing.T) {
+	a := testApp(t)
+	admin := fileActor(t, a, "plan-format-admin", "staff", []string{"*"})
+	save := func(key, text string) int {
+		document := core.JSON(core.JSON(map[string]any{"blocks": []any{map[string]any{"type": "paragraph", "align": "center", "runs": []any{map[string]any{"text": "راحة"}}}}}))
+		return fileJSON(t, a, admin, "PUT", "/api/v1/staff/settings/clinicalMasterData", key, `{"version":0,"value":{"treatmentPlans":[{"id":"x","nameAr":"س","nameEn":"X","instructions":`+core.JSON(text)+`,"document":`+document+`,"enabled":true}]}}`).Code
+	}
+	if code := save("plan-format-differs", "سوائل"); code < 400 {
+		t.Fatalf("accepted formatting with other words: %d", code)
+	}
+	if code := save("plan-format", "راحة"); code != 200 {
+		t.Fatalf("formatted plan: %d", code)
+	}
+	long := strings.Repeat("ش", 19000)
+	if response := fileJSON(t, a, admin, "PUT", "/api/v1/staff/settings/clinicalMasterData", "plan-long", `{"version":1,"value":{"treatmentPlans":[{"id":"x","nameAr":"س","nameEn":"X","instructions":"`+long+`","enabled":true}]}}`); response.Code != 200 {
+		t.Fatalf("Arabic text inside the character limit was refused: %d", response.Code)
 	}
 }
