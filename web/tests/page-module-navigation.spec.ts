@@ -200,6 +200,11 @@ test("guardian home counts keep their layout and values during a return refresh"
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const originalLayout = await layout();
   for (const { gap } of originalLayout) expect(gap).toBeCloseTo(12, 0);
+  // WebKit can round the measured gap differently when the count changes width.
+  const expectedLayout = originalLayout.map(({ gap, ...position }) => ({
+    ...position,
+    gap: expect.closeTo(gap, 1),
+  }));
   const menu = page.locator(".sidebar nav");
   await menu.getByRole("button", { name: "المرضى", exact: true }).click();
   await expect(
@@ -234,12 +239,12 @@ test("guardian home counts keep their layout and values during a return refresh"
     await menu.getByRole("button", { name: "الرئيسية", exact: true }).click();
     await refreshing;
     await expect(counts).toHaveText(["1", "1", "1"]);
-    expect(await layout()).toEqual(originalLayout);
+    expect(await layout()).toEqual(expectedLayout);
   } finally {
     release();
   }
   await expect(counts).toHaveText(["1", "0", "25+"]);
-  expect(await layout()).toEqual(originalLayout);
+  expect(await layout()).toEqual(expectedLayout);
 });
 
 test("guardian records open the patient selection screen without loading the clinical module", async ({

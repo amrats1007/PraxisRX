@@ -370,6 +370,10 @@ test("guardian registration wizard and mobile keyboard access", async ({
   await expect(security).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Tab");
   await expect(
+    page.getByRole("button", { name: "إنشاء رمز الربط", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
     page.getByLabel("كلمة المرور الحالية", { exact: true }),
   ).toBeFocused();
   await page.screenshot({
