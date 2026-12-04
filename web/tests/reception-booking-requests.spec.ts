@@ -1269,7 +1269,8 @@ test("booked follow-ups show only the booked visit type", async ({
 test("a booked request whose visit was cancelled says so instead of keeping its position", async ({
   page,
 }) => {
-  const f = await requestsFixture(page, "en");
+  const f = await requestsFixture(page);
+  const reason = "طلبت الأسرة إلغاء الحجز";
   const booked = {
     ...f.followup,
     id: "f-live",
@@ -1287,15 +1288,16 @@ test("a booked request whose visit was cancelled says so instead of keeping its 
     patientName: "Cancelled Booking",
     appointmentId: "a-cancelled",
     appointmentStatus: "cancelled",
+    appointmentCancellationReason: reason,
     appointmentActionable: false,
     bookingOrder: 2,
   };
   f.setRows([booked, cancelled]);
   await page
-    .getByRole("button", { name: "Follow-Up Booking Requests", exact: true })
+    .getByRole("button", { name: "طلبات حجز المتابعة", exact: true })
     .click();
   await page
-    .getByLabel("Booking Status", { exact: true })
+    .getByLabel("حالة الحجز", { exact: true })
     .selectOption("booked");
   const cards = page.locator(".reception-followup-request");
   const live = cards.filter({ hasText: "Live Booking" });
@@ -1305,9 +1307,9 @@ test("a booked request whose visit was cancelled says so instead of keeping its 
   );
   const ended = cards.filter({ hasText: "Cancelled Booking" });
   await expect(ended.locator(".reception-request-position dd")).toHaveText("—");
-  await expect(ended.locator(".reception-request-visit-date small")).toHaveText(
-    "Cancelled",
-  );
+  const badge = ended.getByText("ملغي", { exact: true });
+  await badge.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(`سبب الإلغاء: ${reason}`);
 });
 
 for (const lang of ["ar", "en"])

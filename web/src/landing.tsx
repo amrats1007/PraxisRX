@@ -20,6 +20,7 @@ import {
   ClinicContactDetails,
   ClinicSpecialty,
   ClinicWeeklyHours,
+  clinicEmails,
 } from "./clinic-presentation";
 
 function ClinicMark({
@@ -76,6 +77,7 @@ export function Landing({ clinic }: { clinic: Row }) {
     clinic.phones?.some(
       (phone: Row) => typeof phone?.number === "string" && phone.number.trim(),
     ) ||
+    clinicEmails(clinic).length ||
     clinic.mapsUrl
   );
   const Arrow = arabic ? ArrowLeft : ArrowRight;
@@ -229,6 +231,7 @@ export function Landing({ clinic }: { clinic: Row }) {
                 clinic={clinic}
                 lang={lang}
                 mapsBesideAddress
+                showEmail
               />
             </section>
           )}

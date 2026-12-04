@@ -775,7 +775,8 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
   max-width: 320px;
   transition: background 0.15s;
 }
-button.message-file:hover {
+button.message-file:hover,
+a.message-voice-load:hover {
   background: color-mix(in srgb, currentColor 11%, transparent);
 }
 .message-file-icon {
@@ -810,6 +811,26 @@ html[data-theme="dark"] .message-file-icon {
 .message-file small {
   opacity: 0.8;
   font-size: 12px;
+}
+.message-voice-player,
+.message-voice-load {
+  inline-size: 270px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.message-voice-player {
+  display: block;
+  block-size: 44px;
+}
+.message-voice-load {
+  text-decoration: none;
+}
+.message-voice-load .message-file-icon {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+}
+.message-voice-load small {
+  align-self: start;
 }
 .message-typing {
   display: inline-flex;
@@ -953,6 +974,31 @@ html[data-theme="dark"] .message-file-icon {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.message-voice-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.message-recording-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text);
+  font-size: var(--font-size-small);
+}
+.message-recording-status i {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.message-recording-status [role="timer"] {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .message-about,
 .message-attachment-chip {
@@ -1137,6 +1183,10 @@ html[data-theme="dark"] .message-file-icon {
 .message-field .message-icon-button {
   margin-block-end: 2px;
 }
+.message-field .message-icon-button[data-recording] {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
 .message-send {
   display: inline-grid;
   place-items: center;
@@ -1156,6 +1206,7 @@ html[data-theme="dark"] .message-file-icon {
     opacity 0.15s;
 }
 .message-send:hover:not(:disabled) {
+  background: var(--message-out);
   filter: brightness(1.08);
   transform: scale(1.05);
 }

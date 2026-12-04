@@ -57,3 +57,207 @@ html:is([data-device="phone"], [data-device="tablet"])
   min-width: 40px;
   min-height: 40px;
 }
+
+/* An application's home starts with its sections: the heading above already
+   names it. */
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(
+    .administration-app-welcome,
+    .administration-app-header:has(+ .administration-app-welcome)
+      > .administration-app-navigation
+  ) {
+  display: none;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .administration-app-header {
+  gap: 10px;
+  margin-block-end: 14px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .print-template-selection-prompt {
+  display: none;
+}
+
+/* "Choose from the list" is only useful beside the list; below it, it is an
+   empty card. Choosing a record brings its details into view. */
+@media (max-width: 850px) {
+  html:is([data-device="phone"], [data-device="tablet"])
+    :is(
+      .admin-editor-content:has(> .admin-panel > .admin-selection-prompt),
+      .portal-guardian-placeholder
+    ) {
+    display: none;
+  }
+}
+
+html[data-device="tablet"] .admin-record-order > button {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+html[data-device="tablet"]
+  .administration-design
+  .admin-editor-navigation
+  .admin-table
+  .row-select {
+  min-height: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(.admin-table .admin-status, .print-template-status) {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .print-template-name
+  > strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Numbered settings: the position sits in the card's corner, with the switch and
+   the row's buttons sharing the last line. */
+html[data-device="phone"] .payment-method-fields,
+html[data-device="phone"] .registration-source-row {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+html[data-device="phone"]
+  :is(.payment-method-fields, .registration-source-row)
+  > .field {
+  grid-column: 1 / -1;
+}
+
+html[data-device="phone"]
+  :is(.payment-method-fields, .registration-source-row)
+  > :is(.check, .system-toggle) {
+  grid-column: 1;
+  justify-self: start;
+  align-self: center;
+}
+
+html[data-device="phone"]
+  :is(.payment-method-actions, .registration-source-actions) {
+  grid-column: 2;
+  align-self: center;
+}
+
+html[data-device="phone"]
+  :is(.payment-method-position, .registration-source-position) {
+  position: absolute;
+  inset-block-start: 9px;
+  inset-inline-end: 12px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .print-template-name {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  gap: 4px 10px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .print-template-purpose {
+  grid-column: 2;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .vitals-system-catalog
+  li {
+  flex: 1 1 228px;
+}
+
+/* Notification sections and switches line up instead of wrapping raggedly. */
+html[data-device="phone"] .notification-settings-toggles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-device="phone"] .notification-settings-toggles > label {
+  justify-self: stretch;
+  inline-size: auto;
+}
+
+html[data-device="phone"] .clinical-tabs-list .admin-record-order {
+  flex-direction: row;
+}
+
+html[data-device="tablet"] .notification-settings-tabs button {
+  flex-basis: 30%;
+}
+
+/* Reports: both dates share a row, and figures stay readable. */
+html[data-device="phone"] .report-period-form > .field {
+  flex-basis: 8rem;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .report-presets button {
+  min-height: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .collections-report
+  :is(
+    small,
+    th,
+    td,
+    .collections-basis,
+    .collections-notes,
+    .collections-footnote,
+    .collections-metric-label,
+    .collections-presets > button,
+    .collections-dates label,
+    .collections-tabs button,
+    .collections-status,
+    .collections-pagination
+  ) {
+  font-size: var(--font-size-small);
+}
+
+html[data-device="phone"] .collections-panel .collections-table-scroll {
+  padding-inline: 10px;
+}
+
+html[data-device="tablet"] .collections-detail-table {
+  min-width: 0;
+}
+
+html[data-device="tablet"] .collections-detail-table :is(th, td) {
+  min-width: 0 !important;
+  padding-inline: 6px;
+  white-space: normal !important;
+}
+
+html[data-device="tablet"] .collections-detail-table td:first-child {
+  width: 28%;
+}
+
+html[data-device="tablet"] .collections-detail-table .collections-view-details {
+  min-inline-size: 0;
+  padding-inline: 8px;
+}
+
+html[data-device="tablet"] .print-template-library .admin-table :is(th, td) {
+  padding-inline: 8px;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+@media (max-width: 360px) {
+  html[data-device="phone"]
+    :is(.payment-method-actions, .registration-source-actions) {
+    grid-column: 1 / -1;
+  }
+
+  html[data-device="phone"] .collections-metric > strong {
+    font-size: 1.05rem;
+    white-space: nowrap;
+  }
+}

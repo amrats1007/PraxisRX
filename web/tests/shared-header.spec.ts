@@ -483,9 +483,7 @@ for (const lang of ["ar", "en"] as const)
     });
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} footer centers policies on the second row`, async ({
-    page,
-  }) => {
+  test(`${lang} footer centers policies on the last row`, async ({ page }) => {
     const { show } = await fixture(page, { lang });
     await show("public");
     const footer = page.locator("footer.attribution");
@@ -493,23 +491,34 @@ for (const lang of ["ar", "en"] as const) {
     const policies = footer.locator(".footer-policy-links");
     const copyright = footer.locator(".footer-copyright");
     await expect(policies.getByRole("button")).toHaveCount(3);
-    await expect(copyright).toHaveCSS("text-align", "end");
 
     for (const width of [1131, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      await expect(copyright).toHaveCSS(
+        "text-align",
+        width === 390 ? "start" : "end",
+      );
       const content = (await overview.boundingBox())!;
       const system = (await footer.locator(".footer-system").boundingBox())!;
       const row = (await policies.boundingBox())!;
       const rights = (await copyright.boundingBox())!;
 
-      expect(
-        lang === "ar"
-          ? rights.x + rights.width <= system.x
-          : system.x + system.width <= rights.x,
-      ).toBe(true);
-      expect(
-        Math.min(system.y + system.height, rights.y + rights.height),
-      ).toBeGreaterThan(Math.max(system.y, rights.y));
+      if (width === 390) {
+        // Phones stack the rows as the team footer does.
+        expect(rights.y).toBeGreaterThanOrEqual(system.y + system.height - 1);
+        expect(rights.width).toBeCloseTo(content.width, 0);
+        const edge = (await footer.boundingBox())!;
+        expect(row.y + row.height).toBeCloseTo(edge.y + edge.height, 0);
+      } else {
+        expect(
+          lang === "ar"
+            ? rights.x + rights.width <= system.x
+            : system.x + system.width <= rights.x,
+        ).toBe(true);
+        expect(
+          Math.min(system.y + system.height, rights.y + rights.height),
+        ).toBeGreaterThan(Math.max(system.y, rights.y));
+      }
       expect(row.y).toBeGreaterThanOrEqual(
         Math.max(system.y + system.height, rights.y + rights.height),
       );

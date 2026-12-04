@@ -67,10 +67,7 @@ for (const lang of ["ar", "en"] as const)
         await expect(footer.locator(".footer-overview")).toBeVisible();
         if (width === 390) {
           const rights = footer.locator(".footer-copyright");
-          await expect(rights).toHaveCSS(
-            "text-align",
-            workspace.portal === "guardian" ? "end" : "start",
-          );
+          await expect(rights).toHaveCSS("text-align", "start");
           await expect(rights).toHaveCSS(
             "direction",
             lang === "ar" ? "rtl" : "ltr",

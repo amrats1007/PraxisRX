@@ -263,7 +263,7 @@
 .guardian-children-panel {
   container-type: inline-size;
 }
-.guardian-child-grid {
+.guardian-home .guardian-child-grid {
   display: grid;
   /* Two content-sized cards per row, centred; one per row when narrow. */
   grid-template-columns: repeat(2, minmax(0, max-content));
@@ -271,17 +271,19 @@
   gap: 14px;
 }
 /* A lone card on the last row sits in the middle instead of one column. */
-.guardian-child-grid > .guardian-child-card:last-child:nth-child(odd) {
+.guardian-home
+  .guardian-child-grid
+  > .guardian-child-card:last-child:nth-child(odd) {
   grid-column: 1 / -1;
   justify-self: center;
   max-width: 100%;
 }
 @container (max-width: 560px) {
-  .guardian-child-grid {
+  .guardian-home .guardian-child-grid {
     grid-template-columns: minmax(0, max-content);
   }
 }
-.guardian-child-card {
+.guardian-home .guardian-child-card {
   position: relative;
   display: grid;
   gap: 14px;
@@ -298,7 +300,7 @@
     border-color 0.15s ease,
     box-shadow 0.15s ease;
 }
-.guardian-child-card::before {
+.guardian-home .guardian-child-card::before {
   content: "";
   position: absolute;
   inset-block: 16px;
@@ -307,27 +309,27 @@
   border-radius: 3px;
   background: var(--guardian-accent-line);
 }
-.guardian-child-card:hover {
+.guardian-home .guardian-child-card:hover {
   border-color: color-mix(in srgb, var(--teal) 55%, var(--border));
   box-shadow: var(--shadow);
 }
-.guardian-child-identity {
+.guardian-home .guardian-child-identity {
   display: flex;
   align-items: center;
   gap: 13px;
   min-width: 0;
 }
-.guardian-child-identity > div {
+.guardian-home .guardian-child-identity > div {
   display: grid;
   justify-items: start;
   gap: 4px;
   min-width: 0;
 }
-.guardian-child-identity > .patient-name-icon {
+.guardian-home .guardian-child-identity > .patient-name-icon {
   width: 48px;
   height: 48px;
 }
-.guardian-child-card h3 {
+.guardian-home .guardian-child-card h3 {
   margin: 0;
   font-size: var(--font-size-section);
   line-height: var(--line-heading);
@@ -686,10 +688,15 @@
   margin: 0;
   max-width: 550px;
 }
+/* The address and its map link share the first row; each phone or email is a
+   tile below, with its description above the number. */
 .guardian-help .clinic-contact-details {
-  flex: 0 1 auto;
+  flex: 1 1 100%;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  padding: 12px 16px;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--guardian-tile-radius);
   background: var(--surface);
@@ -698,48 +705,85 @@
 .guardian-help .clinic-contact-details:empty {
   display: none;
 }
+/* Ends the address row. */
+.guardian-help .clinic-contact-details:has(> .clinic-phones)::after {
+  content: "";
+  order: 1;
+  flex: 0 0 100%;
+  margin-block-start: -8px;
+}
 .guardian-help .clinic-address {
-  margin: 0 0 6px;
+  flex: 1 1 40%;
+  min-width: 0;
+  padding-inline: 4px;
 }
-.guardian-help .clinic-phones {
-  margin: 0;
+.guardian-help .clinic-map-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-inline-start: auto;
+  padding-inline: 4px;
+  font-weight: 600;
 }
-/* The box stacks its parts 12px apart; emails continue the phone list. */
-.guardian-help .clinic-phones + .clinic-email {
-  margin-top: -5px;
-}
-/* Contact links read as plain teal text; underline only on hover. */
 .guardian-help .clinic-contact-details a {
   text-decoration: none;
 }
-.guardian-help .clinic-contact-details a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-/* Contact lines underline only the number or address, not the label and dot. */
-.guardian-help .clinic-phones a:hover {
-  text-decoration: none;
-}
+.guardian-help .clinic-map-link:hover,
 .guardian-help .clinic-phones a:hover bdi {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.guardian-help .clinic-address:has(+ .clinic-map-link) {
-  margin-bottom: 0;
+.guardian-help .clinic-phones {
+  display: contents;
 }
-.guardian-help .clinic-address + .clinic-map-link {
-  align-self: flex-start;
-  margin-top: -9px;
+/* Up to four tiles per row; the last row always fills the box. */
+.guardian-help .clinic-phones > li {
+  order: 2;
+  flex: 1 1 max(240px, 25% - 6px);
+  align-self: stretch;
+  align-items: stretch;
+  min-width: 0;
+  white-space: normal;
 }
-/* On touch screens the link keeps its 44px tap height (touch-portal.css), so
-   it rises further to stay visually under the address. */
-html:is([data-device="phone"], [data-device="tablet"])
-  .guardian-help
-  .clinic-address
-  + .clinic-map-link {
-  margin-top: -20px;
+.guardian-help .clinic-phones > li > :is(a, span) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
 }
-.guardian-help .clinic-email bdi {
+.guardian-help .clinic-phones > li > a:hover {
+  background: var(--teal-soft);
+}
+.guardian-help .clinic-phone-label {
+  display: contents;
+}
+.guardian-help .clinic-phone-icon {
+  grid-row: span 2;
+  width: 20px;
+  height: 20px;
+}
+.guardian-help .clinic-phone-text {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  line-height: var(--line-label);
+}
+.guardian-help .clinic-phone-divider {
+  display: none;
+}
+.guardian-help .clinic-phones bdi[dir="ltr"] {
+  grid-column: 2;
+  justify-self: start;
+  color: var(--teal);
+  font-size: var(--font-size-body);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -749,7 +793,7 @@ html:is([data-device="phone"], [data-device="tablet"])
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .guardian-child-card,
+  .guardian-home .guardian-child-card,
   .guardian-glance button,
   .guardian-home .guardian-text-action > svg {
     transition: none;
@@ -829,14 +873,11 @@ html:is([data-device="phone"], [data-device="tablet"])
     font-size: 0.75rem;
     line-height: 1.4;
   }
-  .guardian-child-card {
+  .guardian-home .guardian-child-card {
     padding: 16px;
   }
   .guardian-help {
     padding: 18px;
     gap: 16px;
-  }
-  .guardian-help .clinic-contact-details {
-    flex-basis: 100%;
   }
 }

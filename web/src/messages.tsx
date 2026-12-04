@@ -10,6 +10,13 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import {
+  useVoiceRecording,
+  voiceMessageSeconds,
+  voiceMessageType,
+  voiceTime,
+  type VoiceRecordingIssue,
+} from "./message-audio";
 import { acquireMessageFile } from "./message-file-cache";
 import { prepareMessagePhoto } from "./message-photo";
 import {
@@ -19,14 +26,18 @@ import {
   CheckCheck,
   ChevronDown,
   Clock3,
+  Download,
   FileText,
   Inbox,
   MessageSquarePlus,
   MessagesSquare,
+  Mic,
   Paperclip,
   Phone,
+  Play,
   Search,
   SendHorizontal,
+  Square,
   Stethoscope,
   X,
 } from "lucide-react";
@@ -95,6 +106,7 @@ type InboxItem = {
     authorName: string;
     authorNameEn: string;
     fileName?: string;
+    fileMediaType?: string;
   } | null;
   unread: number;
   awaitingReply: boolean;
@@ -103,6 +115,7 @@ type Pending = {
   key: string;
   body: string;
   fileName?: string;
+  voice?: boolean;
   patientName?: string;
   createdAt: string;
 };
@@ -179,7 +192,11 @@ function errorText(error: unknown, lang: Lang) {
 }
 
 /** Fetches a protected file once and exposes it as an object URL. */
-function useFileURL(path: string | null, scope: string | null | undefined) {
+function useFileURL(
+  path: string | null,
+  scope: string | null | undefined,
+  attempt = 0,
+) {
   const { actor } = useApp();
   const [url, setURL] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -210,7 +227,7 @@ function useFileURL(path: string | null, scope: string | null | undefined) {
       file.release();
       setURL(null);
     };
-  }, [path, scope, actor?.id]);
+  }, [path, scope, actor?.id, attempt]);
   return { url, failed };
 }
 
@@ -321,6 +338,142 @@ function Attachment({
     </button>
   );
 }
+
+function VoiceAttachment({
+  file,
+  path,
+  scope,
+  ar,
+  open,
+  onOpen,
+  onLoad,
+}: {
+  file: MessageFile;
+  path: string;
+  scope?: string | null;
+  ar: boolean;
+  open: boolean;
+  onOpen: () => void;
+  onLoad: () => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [unplayableURL, setUnplayableURL] = useState<string | null>(null);
+  const { url, failed } = useFileURL(open ? path : null, scope, attempt);
+  const label = ar ? "رسالة صوتية" : "Voice Message";
+  if (open && url && url === unplayableURL) {
+    const download = ar ? "تنزيل الرسالة الصوتية" : "Download Voice Message";
+    return (
+      <a
+        className="message-file message-voice-load"
+        href={url}
+        download={file.name}
+        aria-label={download}
+      >
+        <span className="message-file-icon" aria-hidden="true">
+          <Download size={19} />
+        </span>
+        <span>
+          <strong>{download}</strong>
+          <small>
+            {ar ? "تعذر تشغيل الصوت في المتصفح" : "Audio playback unavailable"}
+          </small>
+        </span>
+      </a>
+    );
+  }
+  if (open && url) {
+    return (
+      <audio
+        className="message-voice-player"
+        aria-label={label}
+        src={url}
+        controls
+        autoPlay
+        onLoadedMetadata={onLoad}
+        onError={() => setUnplayableURL(url)}
+      />
+    );
+  }
+  const loading = open && !failed;
+  const retry = open && failed;
+  return (
+    <button
+      type="button"
+      className="message-file message-voice-load"
+      disabled={loading}
+      onClick={retry ? () => setAttempt((value) => value + 1) : onOpen}
+      aria-label={
+        retry
+          ? ar
+            ? "إعادة تحميل الرسالة الصوتية"
+            : "Retry Loading Voice Message"
+          : ar
+            ? "تشغيل الرسالة الصوتية"
+            : "Play Voice Message"
+      }
+    >
+      <span className="message-file-icon" aria-hidden="true">
+        <Play size={19} />
+      </span>
+      <span>
+        <strong>{label}</strong>
+        <small dir={open ? undefined : "ltr"}>
+          {retry
+            ? ar
+              ? "تعذر تحميل الرسالة الصوتية"
+              : "Voice message unavailable"
+            : loading
+              ? ar
+                ? "جارٍ التحميل…"
+                : "Loading…"
+              : voiceTime(voiceMessageSeconds(file.size))}
+        </small>
+      </span>
+    </button>
+  );
+}
+
+function VoiceDraft({ file, ar }: { file: File; ar: boolean }) {
+  const [url, setURL] = useState<string>();
+  useEffect(() => {
+    const created = URL.createObjectURL(file);
+    setURL(created);
+    return () => URL.revokeObjectURL(created);
+  }, [file]);
+  return (
+    <audio
+      className="message-voice-player"
+      aria-label={ar ? "معاينة الرسالة الصوتية" : "Voice message preview"}
+      src={url}
+      controls
+      preload="metadata"
+    />
+  );
+}
+
+const recordingIssues: Record<VoiceRecordingIssue, { ar: string; en: string }> =
+  {
+    unsupported: {
+      ar: "التسجيل الصوتي غير متاح في هذا المتصفح.",
+      en: "Voice recording is unavailable in this browser.",
+    },
+    permission: {
+      ar: "اسمح باستخدام الميكروفون في إعدادات الموقع ثم حاول مرة أخرى.",
+      en: "Allow microphone access in the site settings, then try again.",
+    },
+    unavailable: {
+      ar: "تعذر الوصول إلى الميكروفون. تأكد من توصيله وإتاحته ثم حاول مرة أخرى.",
+      en: "The microphone is unavailable. Check that it is connected and try again.",
+    },
+    empty: {
+      ar: "لم يُلتقط أي صوت. أعد التسجيل ثم حاول مرة أخرى.",
+      en: "No audio was captured. Please record again.",
+    },
+    failed: {
+      ar: "تعذر تسجيل الرسالة الصوتية. حاول مرة أخرى.",
+      en: "The voice message could not be recorded. Try again.",
+    },
+  };
 
 /** A stable palette slot per name so each family is easy to spot in the inbox. */
 function avatarHue(name: string) {
@@ -532,6 +685,7 @@ function ConversationThread({
   );
   const [body, setBody] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [openVoice, setOpenVoice] = useState<string | null>(null);
   const [patientId, setPatientId] = useState("");
   const [sending, setSending] = useState(false);
   // True while a chosen photo is being resized; sending waits for it.
@@ -542,6 +696,21 @@ function ConversationThread({
   const stick = useRef(true);
   const lastTyping = useRef(0);
   const readSent = useRef(0);
+  const lastAttempt = useRef<{
+    key: string;
+    body: string;
+    file: File | null;
+    patientId: string;
+  } | null>(null);
+  const voiceDraft = file?.type === voiceMessageType ? file : null;
+  const { phase, seconds, start, stop, cancel } = useVoiceRecording(
+    setFile,
+    (issue) => notify(recordingIssues[issue][lang], true),
+  );
+
+  useEffect(() => {
+    if (!canSend) cancel();
+  }, [canSend, cancel]);
 
   useEffect(() => {
     setOlder([]);
@@ -550,7 +719,9 @@ function ConversationThread({
     setTyping(null);
     setBody("");
     setFile(null);
+    setOpenVoice(null);
     setPatientId("");
+    lastAttempt.current = null;
     stick.current = true;
     readSent.current = 0;
   }, [basePath]);
@@ -679,8 +850,23 @@ function ConversationThread({
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
     const text = body.trim();
-    if ((!text && !file) || sending || preparingFile || !canSend) return;
-    const key = crypto.randomUUID();
+    if (
+      (!text && !file) ||
+      sending ||
+      preparingFile ||
+      phase ||
+      !canSend ||
+      !online
+    )
+      return;
+    const attempt = lastAttempt.current;
+    const key =
+      attempt?.body === text &&
+      attempt.file === file &&
+      attempt.patientId === patientId
+        ? attempt.key
+        : crypto.randomUUID();
+    lastAttempt.current = { key, body: text, file, patientId };
     const data = new FormData();
     data.append("body", text);
     if (patientId) data.append("patientId", patientId);
@@ -689,29 +875,27 @@ function ConversationThread({
       key,
       body: text,
       fileName: file?.name,
+      voice: !!voiceDraft,
       patientName: children.find((child) => child.id === patientId)?.name,
       createdAt: new Date().toISOString(),
     };
-    const previous = { body, file, patientId };
     setPending((current) => [...current, entry]);
-    setBody("");
-    setFile(null);
     stick.current = true;
     setSending(true);
     try {
       await api(basePath, "POST", data, { "Idempotency-Key": key }, undefined, {
         applicationScope: scope,
       });
+      lastAttempt.current = null;
+      setBody("");
+      setFile(null);
       resource.reload();
     } catch (error) {
-      setBody(previous.body);
-      setFile(previous.file);
-      setPatientId(previous.patientId);
       notify(errorText(error, lang), true);
     } finally {
       setPending((current) => current.filter((item) => item.key !== key));
       setSending(false);
-      textarea.current?.focus();
+      if (!voiceDraft) requestAnimationFrame(() => textarea.current?.focus());
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -732,6 +916,10 @@ function ConversationThread({
   }, [body]);
 
   const outgoing = (message: Message) => message.authorPortal === viewer;
+  const removeFile = () => {
+    setFile(null);
+    lastAttempt.current = null;
+  };
   const counterpartRead = detail?.counterpartReadSeq || 0;
   type MessageDay = { key: string; createdAt: string; rows: ReactNode[] };
   const days: MessageDay[] = [];
@@ -780,15 +968,26 @@ function ConversationThread({
               {message.patientName}
             </span>
           )}
-          {message.file && (
-            <Attachment
-              file={message.file}
-              path={`${basePath}/files/${message.file.id}`}
-              scope={scope}
-              lang={lang}
-              onLoad={keepLatestInView}
-            />
-          )}
+          {message.file &&
+            (message.file.mediaType === voiceMessageType ? (
+              <VoiceAttachment
+                file={message.file}
+                path={`${basePath}/files/${message.file.id}`}
+                scope={scope}
+                ar={ar}
+                open={openVoice === message.id}
+                onOpen={() => setOpenVoice(message.id)}
+                onLoad={keepLatestInView}
+              />
+            ) : (
+              <Attachment
+                file={message.file}
+                path={`${basePath}/files/${message.file.id}`}
+                scope={scope}
+                lang={lang}
+                onLoad={keepLatestInView}
+              />
+            ))}
           {message.body && (
             <p dir="auto" className="message-text">
               {message.body}
@@ -839,10 +1038,16 @@ function ConversationThread({
           {item.fileName && (
             <span className="message-file" data-pending>
               <span className="message-file-icon" aria-hidden="true">
-                <Paperclip size={18} />
+                {item.voice ? <Mic size={18} /> : <Paperclip size={18} />}
               </span>
               <span>
-                <strong dir="auto">{item.fileName}</strong>
+                <strong dir="auto">
+                  {item.voice
+                    ? ar
+                      ? "رسالة صوتية"
+                      : "Voice Message"
+                    : item.fileName}
+                </strong>
               </span>
             </span>
           )}
@@ -859,7 +1064,19 @@ function ConversationThread({
       </div>,
     );
 
-  const disabled = !canSend || !online;
+  const disabled = !canSend || !online || sending;
+  const recordAction =
+    phase === "recording"
+      ? ar
+        ? "إيقاف التسجيل"
+        : "Stop Recording"
+      : ar
+        ? "تسجيل رسالة صوتية"
+        : "Record Voice Message";
+  const cancelAction = ar ? "إلغاء التسجيل" : "Cancel Recording";
+  const removeVoiceAction = ar
+    ? "إزالة الرسالة الصوتية"
+    : "Remove Voice Message";
   return (
     <section
       className="message-thread"
@@ -922,7 +1139,56 @@ function ConversationThread({
       </div>
       {canSend ? (
         <form className="message-composer" onSubmit={send}>
-          {(children.length > 0 || file) && (
+          {phase && (
+            <div className="message-voice-bar">
+              <span className="message-recording-status">
+                {phase === "recording" && <i aria-hidden="true" />}
+                <span role="status">
+                  {phase === "opening"
+                    ? ar
+                      ? "جارٍ فتح الميكروفون…"
+                      : "Opening microphone…"
+                    : phase === "finishing"
+                      ? ar
+                        ? "جارٍ تجهيز التسجيل…"
+                        : "Preparing recording…"
+                      : ar
+                        ? "جارٍ التسجيل"
+                        : "Recording"}
+                </span>
+                {phase !== "opening" && (
+                  <span role="timer" dir="ltr">
+                    {voiceTime(seconds)}
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                className="message-icon-button"
+                onClick={cancel}
+                aria-label={cancelAction}
+                data-tooltip={cancelAction}
+              >
+                <X size={19} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {voiceDraft && (
+            <div className="message-voice-bar">
+              <VoiceDraft file={voiceDraft} ar={ar} />
+              <button
+                type="button"
+                className="message-icon-button"
+                onClick={removeFile}
+                disabled={sending}
+                aria-label={removeVoiceAction}
+                data-tooltip={removeVoiceAction}
+              >
+                <X size={19} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {(children.length > 0 || (file && !voiceDraft)) && (
             <div className="message-composer-context">
               {children.length > 0 && (
                 <MessageSubjectPicker
@@ -933,7 +1199,7 @@ function ConversationThread({
                   lang={lang}
                 />
               )}
-              {file && (
+              {file && !voiceDraft && (
                 <span className="message-attachment-chip">
                   <Paperclip size={15} aria-hidden="true" />
                   <span dir="auto" title={file.name}>
@@ -942,7 +1208,8 @@ function ConversationThread({
                   <button
                     type="button"
                     data-action="delete"
-                    onClick={() => setFile(null)}
+                    onClick={removeFile}
+                    disabled={sending}
                     aria-label={ar ? "إزالة المرفق" : "Remove Attachment"}
                   >
                     <X size={15} aria-hidden="true" />
@@ -974,6 +1241,7 @@ function ConversationThread({
                   );
                   return;
                 }
+                lastAttempt.current = null;
                 setFile(chosen);
               }}
             />
@@ -985,7 +1253,7 @@ function ConversationThread({
                 type="button"
                 className="message-icon-button"
                 onClick={() => fileInput.current?.click()}
-                disabled={disabled}
+                disabled={disabled || !!phase || !!voiceDraft}
                 aria-label={
                   ar ? "إرفاق صورة أو ملف PDF" : "Attach a Photo or PDF"
                 }
@@ -1018,12 +1286,31 @@ function ConversationThread({
                 }}
                 onKeyDown={onKeyDown}
               />
+              <button
+                type="button"
+                className="message-icon-button"
+                data-recording={phase === "recording" || undefined}
+                onClick={phase === "recording" ? stop : start}
+                disabled={
+                  phase
+                    ? phase !== "recording"
+                    : disabled || !!file || preparingFile
+                }
+                aria-label={recordAction}
+                data-tooltip={recordAction}
+              >
+                {phase === "recording" ? (
+                  <Square size={18} fill="currentColor" aria-hidden="true" />
+                ) : (
+                  <Mic size={20} aria-hidden="true" />
+                )}
+              </button>
             </div>
             <button
               type="submit"
               className="message-send"
               disabled={
-                disabled || sending || preparingFile || (!body.trim() && !file)
+                disabled || !!phase || preparingFile || (!body.trim() && !file)
               }
               aria-label={ar ? "إرسال" : "Send"}
             >
@@ -1081,6 +1368,7 @@ function GuardianMessages() {
   return (
     <div className="messages-app" data-portal="guardian" ref={fill}>
       <ConversationThread
+        key={actor?.id}
         basePath="/guardian/messages"
         viewer="guardian"
         guardianId={actor?.id || ""}
@@ -1337,10 +1625,14 @@ function StaffMessages() {
                       <span className="message-inbox-preview" dir="auto">
                         {author}
                         {preview?.body ||
-                          (preview?.fileName
-                            ? (ar ? "📎 مرفق: " : "📎 Attachment: ") +
-                              preview.fileName
-                            : "")}
+                          (preview?.fileMediaType === voiceMessageType
+                            ? ar
+                              ? "رسالة صوتية"
+                              : "Voice Message"
+                            : preview?.fileName
+                              ? (ar ? "📎 مرفق: " : "📎 Attachment: ") +
+                                preview.fileName
+                              : "")}
                       </span>
                       {item.unread > 0 ? (
                         <span

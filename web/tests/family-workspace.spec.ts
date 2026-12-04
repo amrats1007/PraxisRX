@@ -6,6 +6,99 @@ import {
 
 test.use({ serviceWorkers: "block" });
 
+test("guardian records reveal one complete timeline at a time", async ({
+  page,
+}) => {
+  await guardianWorkspaceFixture(page, { path: "/guardian/children" });
+  const visit = {
+    id: "timeline-visit",
+    patientId: child.id,
+    visitDate: "2026-10-10",
+  };
+  await page.route("**/api/v1/guardian/visits?**", (route) =>
+    route.fulfill({ json: { data: [visit] } }),
+  );
+
+  let releasePrescription!: () => void;
+  let releasePlan!: () => void;
+  const prescription = new Promise<void>((resolve) => {
+    releasePrescription = resolve;
+  });
+  const plan = new Promise<void>((resolve) => {
+    releasePlan = resolve;
+  });
+  const requestRecords = "**/api/v1/guardian/records?**";
+  await page.route(requestRecords, async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const isPrescription = query.get("kind") === "prescription";
+    if (query.has("visitId")) await (isPrescription ? prescription : plan);
+    await route.fulfill({
+      json: {
+        data: [
+          {
+            id: isPrescription ? "timeline-rx" : "timeline-plan",
+            patientId: child.id,
+            visitId: visit.id,
+            kind: isPrescription ? "prescription" : "treatment_plan",
+            status: "saved",
+            createdAt: "2026-10-10T09:30:00Z",
+            body: isPrescription
+              ? { medicines: [{ name: "Timeline Syrup", dose: "5 ml" }] }
+              : { instructions: "Timeline follow-up instructions" },
+          },
+        ],
+      },
+    });
+  });
+  const detailRequest = (kind: string) =>
+    page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return (
+        url.pathname === "/api/v1/guardian/records" &&
+        url.searchParams.get("visitId") === visit.id &&
+        url.searchParams.get("kind") === kind
+      );
+    });
+  const timeline = page.getByRole("list", { name: "Visit Timeline" });
+  const rxTab = page.getByRole("button", { name: "Prescription", exact: true });
+  const planTab = page.getByRole("button", {
+    name: "Treatment Plan",
+    exact: true,
+  });
+  try {
+    const rxRequested = detailRequest("prescription");
+    await page
+      .getByRole("button", {
+        name: `Medical Records for ${child.name}`,
+        exact: true,
+      })
+      .click();
+    await rxRequested;
+    await expect(rxTab).toBeVisible();
+    await expect(
+      page.getByRole("status", { name: "Loading data..." }),
+    ).toBeVisible();
+    await expect.soft(timeline).toHaveCount(0);
+    releasePrescription();
+    await expect(timeline.getByText("Timeline Syrup")).toBeVisible();
+
+    const planRequested = detailRequest("treatment_plan");
+    await planTab.click();
+    await planRequested;
+    await expect.soft(rxTab).toHaveAttribute("aria-pressed", "true");
+    await expect.soft(timeline.getByText("Timeline Syrup")).toBeVisible();
+    releasePlan();
+    await expect(
+      timeline.getByText("Timeline follow-up instructions"),
+    ).toBeVisible();
+    await expect(planTab).toHaveAttribute("aria-pressed", "true");
+    await expect(timeline).toHaveCount(1);
+  } finally {
+    releasePrescription();
+    releasePlan();
+  }
+});
+
 test("records open only from a patient's button and Change Patient returns to the patients page", async ({
   page,
 }) => {

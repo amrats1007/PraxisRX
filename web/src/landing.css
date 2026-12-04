@@ -317,22 +317,29 @@ html[data-theme="dark"] .landing {
 .landing .clinic-contact-details {
   gap: 18px;
 }
+.landing-contact-panel {
+  container-type: inline-size;
+}
 .landing .clinic-address-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px 18px;
+  gap: 18px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
 }
 .landing .clinic-address {
-  flex: 1 1 200px;
+  flex: 1 1 0;
   min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--font-size-body);
   line-height: var(--line-body);
 }
 .landing .clinic-phones {
   gap: 9px;
+}
+/* Emails continue the phone list at its own spacing. */
+.landing .clinic-phones + .clinic-email {
+  margin-top: -9px;
 }
 .landing .clinic-phones li {
   display: block;
@@ -397,6 +404,31 @@ html[data-theme="dark"] .landing {
 }
 .landing .clinic-map-link:hover {
   border-color: var(--teal);
+}
+/* In a narrow panel (phones, and tablets with two columns) the map link
+   narrows to leave the address room beside it. */
+@container (max-width: 420px) {
+  .landing .clinic-address-row {
+    gap: 12px;
+  }
+  .landing .clinic-map-link {
+    flex-direction: column;
+    gap: 4px;
+    max-width: 96px;
+    padding-inline: 8px;
+    text-align: center;
+    line-height: var(--line-label);
+  }
+}
+/* Beside a taller contact panel, the days share the extra height. */
+.landing-hours-panel,
+.landing .clinic-weekly-hours {
+  display: flex;
+  flex-direction: column;
+}
+.landing .clinic-weekly-hours,
+.landing .clinic-weekly-hours dl {
+  flex: 1 0 auto;
 }
 .landing .clinic-weekly-hours h2 {
   margin: 0;
@@ -632,6 +664,25 @@ html[data-theme="dark"] .landing {
   .landing .clinic-weekly-hours .clinic-period {
     padding-inline: 8px;
     font-size: var(--font-size-small);
+  }
+  /* Services line up in two even columns; an odd last one keeps its
+     column width and grows only when its name needs more. */
+  .landing-services ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .landing-services li {
+    gap: 8px;
+    min-height: 52px;
+    padding: 8px 11px;
+    font-size: var(--font-size-label);
+    line-height: var(--line-label);
+  }
+  .landing-services li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-width: calc((100% - 9px) / 2);
   }
   .landing-section-heading h2 {
     font-size: var(--font-size-section);

@@ -99,6 +99,18 @@ export function composePhone(iso: string, national: string) {
   return digits ? `+${dial} ${digits}` : "";
 }
 
+/**
+ * A stored number as readers see it: an older local number gains its country
+ * code. Hotlines and 0800/0900 numbers only work inside Egypt and stay as typed.
+ */
+export function displayPhone(value: string) {
+  const text = westernDigits(value).trim();
+  const digits = text.replace(/[\s().-]/g, "");
+  return /^0(?![89]00)[1-9]\d{7,9}$/.test(digits)
+    ? composePhone(DEFAULT_PHONE_COUNTRY, digits)
+    : text;
+}
+
 /** Countries sorted for a picker: Egypt and Arab states first, then by name. */
 export function phoneCountryOptions(lang: Lang) {
   const locale = lang === "ar" ? "ar" : "en";

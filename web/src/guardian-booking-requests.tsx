@@ -3,6 +3,7 @@ import { useOperationFeedback, useOperationNotice } from "./operation-feedback";
 import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
+import { PageModuleLoading } from "./page-module-boundary";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarCheck,
@@ -319,6 +320,8 @@ export function GuardianBookingRequests({
     mounted = useRef(false),
     live = useRef(actor),
     form = useRef<HTMLFormElement>(null),
+    bookingLayout = useRef<HTMLDivElement>(null),
+    bookingLists = useRef<HTMLDivElement>(null),
     // Each attached file is uploaded once, even when sending is retried.
     stagedFiles = useRef(
       new Map<File, { patientId: string; key: string; id?: string }>(),
@@ -370,6 +373,33 @@ export function GuardianBookingRequests({
     );
   const types = list(clinic.visitTypes);
   const bookingRules = useResource<Row>("/guardian/booking-rules");
+  const [layoutShown, setLayoutShown] = useState(false);
+  // Request history is closed on entry, so it can finish loading independently.
+  const initialLoading =
+    !layoutShown &&
+    [linked, requests, appointments, bookingRules].some(
+      (resource) => resource.loading,
+    );
+  useEffect(() => {
+    if (initialLoading) return;
+    setLayoutShown(true);
+    const layout = bookingLayout.current;
+    const lists = bookingLists.current;
+    if (!layout || !lists) return;
+
+    const update = () => {
+      const listsHeight = lists.offsetHeight;
+      lists.toggleAttribute(
+        "data-follow-scroll",
+        layout.offsetHeight - listsHeight >= 160,
+      );
+      lists.style.setProperty("--booking-lists-height", `${listsHeight}px`);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(layout);
+    observer.observe(lists);
+    return () => observer.disconnect();
+  }, [initialLoading]);
   const formResource =
     bookingRules.loading || bookingRules.error ? bookingRules : linked;
   const formWaiting = formResource.loading || !!formResource.error;
@@ -814,6 +844,8 @@ export function GuardianBookingRequests({
       })}
     </div>
   );
+  if (initialLoading) return <PageModuleLoading />;
+
   return (
     <div className="guardian-booking-requests">
       {inlineError && <p role="alert">{inlineError}</p>}
@@ -830,7 +862,7 @@ export function GuardianBookingRequests({
           </button>
         </div>
       )}
-      <div className="guardian-booking-layout">
+      <div className="guardian-booking-layout" ref={bookingLayout}>
         <Card
           className="guardian-booking-form-card"
           icon={<CalendarPlus size={22} />}
@@ -1129,7 +1161,7 @@ export function GuardianBookingRequests({
             </fieldset>
           </form>
         </Card>
-        <div className="guardian-booking-side">
+        <div className="guardian-booking-side" ref={bookingLists}>
           <section className="guardian-confirmed-bookings">
             <Card
               icon={<CalendarCheck size={22} />}
@@ -1262,7 +1294,7 @@ export function GuardianBookingRequests({
           <Card
             className="guardian-booking-requests-card"
             icon={<ClipboardList size={22} />}
-            title={ar ? "طلبات حجز الزيارة" : "Visit Booking Requests"}
+            title={ar ? "طلبات حجز زيارة" : "Visit Booking Requests"}
             subtitle={
               ar
                 ? "تابع الطلبات التي أرسلتها ولم تراجعها العيادة بعد."

@@ -21,7 +21,7 @@ import { guardianPageAccess } from "./guardian-permissions";
 import { PatientName } from "./patient-name";
 import { patientNationalId } from "./patient-national-id-badge";
 import { receptionAge, receptionPatientReference } from "./reception-model";
-import { Card, State, day, useApp, useResource } from "./ui";
+import { Card, State, day, useApp, type useResource } from "./ui";
 import "./guardian-children.css";
 import { guardianRelationship } from "./guardian-relationship";
 
@@ -36,11 +36,15 @@ const factIcons: Record<string, LucideIcon> = {
   address: MapPin,
 };
 
-export function GuardianChildren(): ReactElement {
+export function GuardianChildren({
+  patients,
+}: {
+  patients: ReturnType<typeof useResource<Row>>;
+}): ReactElement {
   const { t, lang, actor, navigate } = useApp(),
     ar = lang === "ar";
   const phone = useDeviceClass() === "phone";
-  const patients = useResource<Row>("/guardian/children?limit=25");
+  if (patients.loading) return <State resource={patients}>{null}</State>;
   const linked = children(patients.data);
   const actions = [
     { page: "records", label: t("records"), Icon: FileHeart },

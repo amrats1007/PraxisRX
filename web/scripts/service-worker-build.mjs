@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { constants, gzipSync } from "node:zlib";
 
 export const PUBLIC_SHELL = [
   "/index.html",
@@ -15,6 +16,8 @@ export const PUBLIC_SHELL = [
 ];
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const marker = "/* PRAXISRX_BUILD */ null";
+const bundleAsset = /^\/assets\/[A-Za-z0-9_.-]+\.(?:js|css|woff2|ttf)$/;
+const compressible = /\.(?:html|js|css|json|txt)$/;
 
 export function createServiceWorkerBuild(source, files) {
   if (source.split(marker).length !== 2)
@@ -26,9 +29,7 @@ export function createServiceWorkerBuild(source, files) {
     !Array.isArray(catalogue) ||
     catalogue.length > 2048 ||
     catalogue.some(
-      (file) =>
-        typeof file !== "string" ||
-        !/^\/assets\/[^/?#]+\.(?:js|css|woff2|ttf)$/.test(file),
+      (file) => typeof file !== "string" || !bundleAsset.test(file),
     ) ||
     new Set(catalogue).size !== catalogue.length
   )
@@ -53,6 +54,18 @@ export function createServiceWorkerBuild(source, files) {
   );
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest))
     throw new Error("Invalid public manifest");
+  const initialAssets = new Set(["/index.html", "/pwa-install.js"]);
+  for (const [, path] of Buffer.from(files.get("/index.html"))
+    .toString()
+    .matchAll(/\b(?:src|href)=["'](\/assets\/[^"']+)["']/g))
+    initialAssets.add(path);
+  // Start with the canonical document and its entry assets, then give larger
+  // files a head start so they do not stall completion at the end of the queue.
+  descriptors.sort(
+    (a, b) =>
+      Number(initialAssets.has(b.path)) - Number(initialAssets.has(a.path)) ||
+      b.bytes - a.bytes,
+  );
   const id = hash(
     JSON.stringify({ schema: 1, source: hash(source), assets: descriptors }),
   );
@@ -71,14 +84,22 @@ export async function writeServiceWorkerBuild(directory) {
   const catalogue = await readFile(resolve(directory, "shell-assets.json"));
   const files = new Map([["/shell-assets.json", catalogue]]);
   for (const path of [...PUBLIC_SHELL, ...JSON.parse(catalogue.toString())]) {
-    if (
-      !PUBLIC_SHELL.includes(path) &&
-      !/^\/assets\/[^/?#]+\.(?:js|css|woff2|ttf)$/.test(path)
-    )
+    if (!PUBLIC_SHELL.includes(path) && !bundleAsset.test(path))
       throw new Error("Invalid public offline path");
     files.set(path, await readFile(resolve(directory, path.slice(1))));
   }
   const result = createServiceWorkerBuild(source, files);
-  await writeFile(resolve(directory, "sw.js"), result.source);
+  const worker = Buffer.from(result.source);
+  await writeFile(resolve(directory, "sw.js"), worker);
+  files.set("/sw.js", worker);
+  await Promise.all(
+    [...files]
+      .filter(([path]) => compressible.test(path))
+      .map(async ([path, bytes]) => {
+        const gzip = gzipSync(bytes, { level: constants.Z_BEST_COMPRESSION });
+        if (gzip.length < bytes.length)
+          await writeFile(resolve(directory, path.slice(1) + ".gz"), gzip);
+      }),
+  );
   return result.build;
 }

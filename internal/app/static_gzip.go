@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"compress/gzip"
+	"io"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -10,20 +11,35 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
-// staticGzip serves the embedded, content-hashed build assets gzip-compressed.
-// Only immutable static text is compressed; API responses are never compressed
-// here, so secrets such as CSRF tokens are not exposed to compression oracles.
+// staticGzip serves precompressed public build files. The cache is for older
+// builds, whose immutable assets may need to be compressed on their first use.
 type staticGzip struct {
-	mu    sync.Mutex
-	cache map[string][]byte
+	cache sync.Map
+}
+
+type compressedStaticAsset struct {
+	once sync.Once
+	body []byte
 }
 
 var gzipExtensions = map[string]bool{".js": true, ".mjs": true, ".css": true, ".svg": true, ".json": true, ".txt": true, ".map": true}
 
+func gzipAsset(name string) bool {
+	if strings.HasPrefix(name, "assets/") {
+		return gzipExtensions[path.Ext(name)]
+	}
+	switch name {
+	case "index.html", "sw.js", "startup.js", "pwa-install.js", "shell-assets.json", "THIRD-PARTY-NOTICES.txt":
+		return true
+	}
+	return false
+}
+
 func acceptsGzip(r *http.Request) bool {
-	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+	for _, part := range strings.Split(strings.Join(r.Header.Values("Accept-Encoding"), ","), ",") {
 		fields := strings.Split(strings.TrimSpace(part), ";")
 		if !strings.EqualFold(strings.TrimSpace(fields[0]), "gzip") {
 			continue
@@ -40,50 +56,77 @@ func acceptsGzip(r *http.Request) bool {
 	return false
 }
 
-// serve writes the compressed asset and reports whether it did. Callers fall
-// back to the uncompressed file server whenever it returns false.
-func (g *staticGzip) serve(w http.ResponseWriter, r *http.Request, assets fs.FS, name string) bool {
-	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || r.Header.Get("Range") != "" || !gzipExtensions[path.Ext(name)] || !acceptsGzip(r) {
+// serve selects a gzip representation for a public file that exists. Range
+// requests use the original file and its uncompressed byte offsets.
+func (g *staticGzip) serve(w http.ResponseWriter, r *http.Request, assets fs.FS, name string, info fs.FileInfo) bool {
+	if !gzipAsset(name) {
 		return false
 	}
-	body, ok := g.compressed(assets, name)
-	if !ok {
+	w.Header().Add("Vary", "Accept-Encoding")
+	if r.Header.Get("Range") != "" || !acceptsGzip(r) {
 		return false
 	}
-	header := w.Header()
-	if contentType := mime.TypeByExtension(path.Ext(name)); contentType != "" {
-		header.Set("Content-Type", contentType)
+	modified := info.ModTime()
+	if name == "index.html" {
+		modified = time.Time{} // The canonical document has no Last-Modified validator.
 	}
-	header.Set("Content-Encoding", "gzip")
-	header.Add("Vary", "Accept-Encoding")
-	header.Set("Content-Length", strconv.Itoa(len(body)))
-	w.WriteHeader(http.StatusOK)
-	if r.Method == http.MethodGet {
-		w.Write(body)
+	if file, err := assets.Open(name + ".gz"); err == nil {
+		defer file.Close()
+		sidecar, ok := file.(io.ReadSeeker)
+		if stat, err := file.Stat(); ok && err == nil && stat.Mode().IsRegular() && stat.Size() < info.Size() {
+			serveGzipAsset(w, r, name, modified, sidecar)
+			return true
+		}
 	}
-	return true
+	if !strings.HasPrefix(name, "assets/") {
+		return false
+	}
+	if body := g.compressed(assets, name); body != nil {
+		serveGzipAsset(w, r, name, modified, bytes.NewReader(body))
+		return true
+	}
+	return false
 }
 
-func (g *staticGzip) compressed(assets fs.FS, name string) ([]byte, bool) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if body, ok := g.cache[name]; ok {
-		return body, body != nil
+func serveGzipAsset(w http.ResponseWriter, r *http.Request, name string, modified time.Time, body io.ReadSeeker) {
+	contentType := mime.TypeByExtension(path.Ext(name))
+	if contentType == "" {
+		contentType = "text/plain; charset=utf-8"
 	}
-	if g.cache == nil {
-		g.cache = map[string][]byte{}
+	w.Header().Set("Content-Type", contentType)
+	http.ServeContent(gzipAssetResponse{w}, r, name, modified, body)
+}
+
+type gzipAssetResponse struct{ http.ResponseWriter }
+
+func (w gzipAssetResponse) WriteHeader(status int) {
+	// ServeContent can set the length from the encoded file and apply
+	// preconditions before marking a successful response as gzip encoded.
+	if status == http.StatusOK {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Del("Accept-Ranges")
 	}
-	raw, err := fs.ReadFile(assets, name)
-	if err != nil {
-		return nil, false
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (g *staticGzip) compressed(assets fs.FS, name string) []byte {
+	value, ok := g.cache.Load(name)
+	if !ok {
+		value, _ = g.cache.LoadOrStore(name, &compressedStaticAsset{})
 	}
-	var out bytes.Buffer
-	writer, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
-	writer.Write(raw)
-	if writer.Close() != nil || out.Len() >= len(raw) {
-		g.cache[name] = nil // Not worth compressing; remember to serve as is.
-		return nil, false
-	}
-	g.cache[name] = out.Bytes()
-	return g.cache[name], true
+	entry := value.(*compressedStaticAsset)
+	entry.once.Do(func() {
+		raw, err := fs.ReadFile(assets, name)
+		if err != nil {
+			g.cache.Delete(name)
+			return
+		}
+		var out bytes.Buffer
+		writer, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
+		writer.Write(raw)
+		if writer.Close() == nil && out.Len() < len(raw) {
+			entry.body = out.Bytes()
+		}
+	})
+	return entry.body
 }

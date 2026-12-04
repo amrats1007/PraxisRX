@@ -426,6 +426,103 @@ for (const lang of ["ar", "en"] as const) {
   });
 }
 
+test("phone homepage lines services up in two even columns", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const names = ["الكشف", "متابعة النمو والتطور", "التطعيمات"];
+  await landing(page, {
+    lang: "ar",
+    clinic: { services: names.map((nameAr) => ({ nameAr, enabled: true })) },
+  });
+  const list = page.locator(".landing-services ul");
+  const [first, second, last] = await Promise.all(
+    names.map(async (_, i) => (await list.locator("li").nth(i).boundingBox())!),
+  );
+  expect(second.y).toBeCloseTo(first.y, 0);
+  expect(second.width).toBeCloseTo(first.width, 0);
+  expect(second.height).toBeCloseTo(first.height, 0);
+  expect(last.width).toBeCloseTo(first.width, 0);
+  expect(last.x).toBeCloseTo(first.x, 0);
+  // A lone name too long for half the row takes the room it needs.
+  await list
+    .locator("li")
+    .last()
+    .evaluate((item) => {
+      item.lastChild!.textContent = "استشارات حديثي الولادة والرضاعة الطبيعية";
+    });
+  const long = (await list.locator("li").last().boundingBox())!;
+  const row = (await list.boundingBox())!;
+  expect(long.width).toBeGreaterThan(first.width + 20);
+  expect(long.width).toBeLessThanOrEqual(row.width + 1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});
+
+test("homepage shows the country code of locally stored clinic numbers", async ({
+  page,
+}) => {
+  const numbers = [
+    ["01000000003", "+20 1000000003"],
+    ["0502000004", "+20 502000004"],
+    ["02 3333 4444", "+20 233334444"],
+    ["+20 1000000005", "+20 1000000005"],
+    ["+966 500000006", "+966 500000006"],
+    ["19000", "19000"],
+    ["08001234567", "08001234567"],
+  ];
+  await landing(page, {
+    clinic: { phones: numbers.map(([number]) => ({ number, kind: "other" })) },
+  });
+  await expect(page.locator(".clinic-phones bdi")).toHaveText(
+    numbers.map(([, shown]) => shown),
+  );
+});
+
+for (const width of [320, 600, 768, 820, 1024, 1280])
+  test(`homepage contact section lists clinic emails and marks the map link at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const emails = ["clinic@example.test", "appointments.desk@example.test"];
+    await landing(page, { lang: "ar", clinic: { email: emails[0], emails } });
+    const contact = page.locator(".landing-contact-panel");
+    await expect(contact.locator(".clinic-map-link svg")).toBeVisible();
+    const address = (await contact.locator(".clinic-address").boundingBox())!;
+    const map = (await contact.locator(".clinic-map-link").boundingBox())!;
+    expect(map.x + map.width).toBeLessThanOrEqual(address.x);
+    expect(
+      Math.abs(address.y + address.height / 2 - map.y - map.height / 2),
+    ).toBeLessThan(2);
+    for (const email of emails)
+      await expect(contact.locator(`a[href="mailto:${email}"]`)).toBeVisible();
+    const rows = await contact
+      .locator(".clinic-phones li")
+      .evaluateAll((items) =>
+        items.map((item) => {
+          const { top, bottom } = item.getBoundingClientRect();
+          return { top, bottom };
+        }),
+      );
+    const gaps = rows.slice(1).map((row, i) => row.top - rows[i].bottom);
+    for (const gap of gaps) expect(gap).toBeCloseTo(gaps[0], 0);
+    // The days fill their panel, however tall the contact panel beside it is.
+    expect(
+      await page.locator(".landing-hours-panel").evaluate((panel) => {
+        const style = getComputedStyle(panel);
+        return (
+          panel.getBoundingClientRect().bottom -
+          parseFloat(style.paddingBottom) -
+          panel.querySelector("dl")!.getBoundingClientRect().bottom
+        );
+      }),
+    ).toBeLessThan(2);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  });
+
 test("Arabic mobile homepage keeps contacts and hours readable without horizontal overflow", async ({
   page,
 }, testInfo) => {

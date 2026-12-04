@@ -3,7 +3,11 @@ package store
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 )
+
+//go:embed messages_read_index.sql
+var messageReadIndexSQL string
 
 // applyGuardianMessagesGrant gives the built-in doctor and reception roles the
 // guardian messages application once, matching the defaults of a new clinic.
@@ -54,4 +58,44 @@ func retireConversationStatus(ctx context.Context, tx *sql.Tx) error {
 		}
 	}
 	return nil
+}
+
+func applyMessageReadIndexes(ctx context.Context, tx *sql.Tx) error {
+	var hasGuardianSeq bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pragma_table_info('family_conversations') WHERE name='last_guardian_seq')`).Scan(&hasGuardianSeq); err != nil {
+		return err
+	}
+	if !hasGuardianSeq {
+		if _, err := tx.ExecContext(ctx, `ALTER TABLE family_conversations ADD COLUMN last_guardian_seq INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
+	var hasSearchIndex bool
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*)=2 FROM sqlite_master WHERE type='table' AND name IN ('family_message_search_sources','family_message_search_fts')`).Scan(&hasSearchIndex); err != nil {
+		return err
+	}
+	if !hasSearchIndex {
+		if _, err := tx.ExecContext(ctx, `DROP TABLE IF EXISTS family_message_search_fts; DROP TABLE IF EXISTS family_message_search_sources;`); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, messageReadIndexSQL); err != nil {
+		return err
+	}
+	if !hasGuardianSeq {
+		if _, err := tx.ExecContext(ctx, `UPDATE family_conversations SET last_guardian_seq=COALESCE((SELECT seq FROM family_conversation_messages
+ WHERE conversation_id=family_conversations.id AND author_portal='guardian' ORDER BY seq DESC LIMIT 1),0)`); err != nil {
+			return err
+		}
+	}
+	if hasSearchIndex {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO family_message_search_sources(source,source_id)
+ SELECT 'user',id FROM users UNION ALL SELECT 'patient',id FROM patients;
+ INSERT INTO family_message_search_fts(rowid,name,name_en,phone)
+ SELECT s.id,u.name,u.name_en,u.phone FROM family_message_search_sources s JOIN users u ON u.id=s.source_id WHERE s.source='user'
+ UNION ALL
+ SELECT s.id,p.name,'','' FROM family_message_search_sources s JOIN patients p ON p.id=s.source_id WHERE s.source='patient'`)
+	return err
 }

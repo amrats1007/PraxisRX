@@ -52,10 +52,12 @@ export function PatientFileClinical({
   patientId,
   patient,
   tab,
+  visitResource,
 }: {
   patientId: string;
   patient?: Row;
   tab: string;
+  visitResource?: ReturnType<typeof useResource<Row[]>>;
 }) {
   const { actor, receptionAccessPending } = useApp();
   // Guardians reuse this history through their bound-patient endpoints.
@@ -63,11 +65,12 @@ export function PatientFileClinical({
   const clinical =
     guardian ||
     (hasPermission(actor, "clinical.read") && !receptionAccessPending);
-  const visits = useResource<Row[]>(
-    clinical
+  const loadedVisits = useResource<Row[]>(
+    clinical && !visitResource
       ? `${guardian ? "/guardian" : "/staff"}/visits?patientId=${encodeURIComponent(patientId)}&limit=25`
       : null,
   );
+  const visits = visitResource ?? loadedVisits;
   const orders = useResource<Row[]>(null);
   const demographicVisit = visits.data?.find(
     (visit) =>

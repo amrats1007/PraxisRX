@@ -1741,9 +1741,16 @@ html[data-device="tablet"] .footer-policy-links button {
   }
 }
 @media (max-width: 700px) {
-  .footer-overview:not(:has(> .footer-policy-links)) > .footer-copyright {
+  .footer-overview > .footer-copyright {
     flex-basis: 100%;
     text-align: start;
+  }
+  .footer-overview:has(> .footer-policy-links) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The policy row reaches the footer's edge, so its links sit mid-row. */
+  .attribution:has(.footer-policy-links) {
+    padding-bottom: 0;
   }
 }
 .live-indicator,

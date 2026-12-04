@@ -26,9 +26,9 @@ func reportDetailTable(ctx context.Context, tx *sql.Tx, kind, from, to, start, e
 		filter := ""
 		if kind != "appointments" {
 			table.Title = "التغيب / No-Shows"
-			filter = " AND a.status IN ('no_show','noshow')"
+			filter = " WHERE a.status IN ('no_show','noshow')"
 		}
-		query = "SELECT p.name,CASE WHEN bp.appointment_id IS NOT NULL THEN bp.booking_day ELSE a.start_at END,a.visit_type,a.status,printf('%.2f',a.price_minor/100.0),COALESCE(CAST(bp.booking_order AS TEXT),'') FROM appointments a JOIN patients p ON p.id=a.patient_id LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE " + periodAppointments + filter + " ORDER BY COALESCE(bp.booking_day,a.start_at),bp.booking_order,a.id"
+		query = reportAppointmentPeriod + "SELECT p.name,COALESCE(b.booking_day,a.start_at),a.visit_type,a.status,printf('%.2f',a.price_minor/100.0),COALESCE(CAST(b.booking_order AS TEXT),'') FROM period_appointments b JOIN appointments a ON a.id=b.id JOIN patients p ON p.id=a.patient_id" + filter + " ORDER BY COALESCE(b.booking_day,a.start_at),b.booking_order,a.id"
 		args = []any{from, to, start, end}
 	case "visits":
 		table.Title = "الزيارات / Visits"

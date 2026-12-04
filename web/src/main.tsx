@@ -1,6 +1,4 @@
-// First import: all stylesheets load at startup in one fixed order, so styling
-// is identical in development and after installation, whatever pages a user
-// opened before. Components still import their own stylesheet for clarity.
+// Install shared stylesheets in cascade order before the page modules load.
 import "virtual:praxisrx-stylesheets";
 import { lazyPage } from "./page-module-retry";
 import { useStartupHandoff } from "./startup-handoff";
@@ -57,6 +55,7 @@ import {
   api,
   ApiError,
   backgroundRead,
+  children as linkedChildren,
   setCSRF,
   setLanguage,
   setApplicationScope,
@@ -150,6 +149,8 @@ import {
 } from "./touch-shell";
 import { installTouchTables } from "./touch-tables";
 import { MessagesNavBadge } from "./messages-badge";
+import { guardianFeatureAccess, guardianPageAccess } from "./guardian-permissions";
+import { GuardianSelectionEmpty } from "./guardian-patient-context";
 
 // Declare at module scope so navigation preserves component identities and drafts.
 // First-run setup is shown once per installation, so it stays out of the
@@ -169,6 +170,14 @@ const AccountProfile = lazyPage("account-profile", "AccountProfile", () =>
 const Appointments = lazyPage("operations", "Appointments", () =>
   import("./operations").then((m) => ({ default: m.Appointments })),
 );
+const GuardianBookingRequests = lazyPage(
+  "guardian-booking-requests",
+  "GuardianBookingRequests",
+  () =>
+    import("./guardian-booking-requests").then((m) => ({
+      default: m.GuardianBookingRequests,
+    })),
+);
 const Patients = lazyPage("operations", "Patients", () =>
   import("./operations").then((m) => ({ default: m.Patients })),
 );
@@ -184,7 +193,7 @@ const PatientMerge = lazyPage("patient-merge", "PatientMerge", () =>
 const Clinical = lazyPage("clinical", "Clinical", () =>
   import("./clinical").then((m) => ({ default: m.Clinical })),
 );
-const CombinedClinical = lazyPage("clinical", "CombinedClinical", () =>
+const CombinedClinical = lazyPage("combined-clinical", "CombinedClinical", () =>
   import("./combined-clinical").then((m) => ({ default: m.CombinedClinical })),
 );
 const Results = lazyPage("clinical", "Results", () =>
@@ -832,6 +841,12 @@ function App() {
     const main = document.querySelector<HTMLElement>("main.workspace-main");
     if (!main) return;
     main.removeAttribute("data-touch-enter");
+    if (
+      location.surface === "guardian" &&
+      ["home", "appointments", "records"].includes(location.page) &&
+      !profileOpen
+    )
+      return;
     void main.offsetWidth;
     main.setAttribute("data-touch-enter", "");
     const done = () => main.removeAttribute("data-touch-enter");
@@ -1689,8 +1704,11 @@ function App() {
                       inert={pagePending || undefined}
                       className={`workspace-main${actor.portal === "guardian" ? " family-workspace" : ""}`}
                     >
-                      <PageModuleBoundary
+                      <WorkspacePageBoundary
+                        key={actor.id}
                         resetKey={`${actor.id}|${active}|${profileOpen}`}
+                        guardianHome={active === "home" && !profileOpen}
+                        guardianPoliciesAccepted={policiesAcknowledged}
                       >
                         <PageHeadingScope
                           title={displayedPageTitle}
@@ -1877,7 +1895,7 @@ function App() {
                             />
                           )}
                         </PageHeadingScope>
-                      </PageModuleBoundary>
+                      </WorkspacePageBoundary>
                     </main>
                     <Attribution dark={dark} policies={clinic.policies} />
                   </div>
@@ -1933,6 +1951,120 @@ function App() {
     </AppContext.Provider>
   );
 }
+const GuardianHomePatientsContext = React.createContext<ReturnType<
+  typeof useResource<Row>
+> | null>(null);
+
+function WorkspacePageBoundary({
+  resetKey,
+  guardianHome,
+  guardianPoliciesAccepted,
+  children,
+}: {
+  resetKey: string;
+  guardianHome: boolean;
+  guardianPoliciesAccepted: boolean;
+  children: React.ReactNode;
+}) {
+  const { sessionActor } = useApp();
+  const canRead =
+    guardianPoliciesAccepted &&
+    !sessionActor?.mustChangePassword &&
+    guardianFeatureAccess(sessionActor ?? null, "guardian-children");
+  const [openedHome, setOpenedHome] = useState(false);
+  const wasHome = useRef(guardianHome);
+  const patients = useResource<Row>(
+    canRead && (guardianHome || openedHome)
+      ? "/guardian/children?limit=25"
+      : null,
+  );
+  useEffect(() => {
+    if (guardianHome && canRead) {
+      if (!openedHome) setOpenedHome(true);
+      else if (!wasHome.current) patients.reload();
+    }
+    wasHome.current = guardianHome;
+  }, [guardianHome, canRead, openedHome, patients.reload]);
+  return (
+    <GuardianHomePatientsContext.Provider value={patients}>
+      <PageModuleBoundary resetKey={resetKey}>{children}</PageModuleBoundary>
+    </GuardianHomePatientsContext.Provider>
+  );
+}
+
+function GuardianPatientsPage() {
+  const patients = useResource<Row>("/guardian/children?limit=25");
+  return (
+    <React.Suspense fallback={<PageModuleLoading />}>
+      <GuardianChildren patients={patients} />
+    </React.Suspense>
+  );
+}
+
+function GuardianVisitsPage({ clinic }: { clinic: Row }) {
+  const { workflowContext } = useApp();
+  const homePatients = React.useContext(GuardianHomePatientsContext);
+  const patients = useResource<Row>("/guardian/children?limit=25");
+  // A known link lets the list start while the page and fresh links load.
+  // GuardianVisits still verifies the fresh links before displaying the list.
+  const firstPatient = linkedChildren(patients.data ?? homePatients?.data)[0];
+  const listPatientId =
+    workflowContext?.visitId || patients.error
+      ? ""
+      : workflowContext?.patientId || firstPatient?.id || "";
+  const visits = useResource<Row[]>(
+    listPatientId
+      ? `/guardian/visits?limit=10&patientId=${encodeURIComponent(listPatientId)}`
+      : null,
+    "page",
+  );
+  const previousListPatient = useRef(listPatientId);
+  useLayoutEffect(() => {
+    if (previousListPatient.current === listPatientId) return;
+    previousListPatient.current = listPatientId;
+    if (visits.page !== 1) visits.resetPage();
+  }, [listPatientId, visits.page, visits.resetPage]);
+
+  return (
+    <React.Suspense fallback={<PageModuleLoading />}>
+      <GuardianVisits clinic={clinic} patients={patients} visits={visits} />
+    </React.Suspense>
+  );
+}
+
+function GuardianRecordsPage({ clinic }: { clinic: Row }) {
+  const { actor, navigate, workflowContext } = useApp();
+  const patientId = workflowContext?.patientId;
+  const showSelection =
+    !patientId && !!navigate && guardianPageAccess(actor, "children");
+  const patients = useResource<Row>(
+    showSelection ? null : "/guardian/children",
+  );
+  const visits = useResource<Row[]>(
+    patientId
+      ? `/guardian/visits?patientId=${encodeURIComponent(patientId)}&limit=25`
+      : null,
+  );
+
+  if (showSelection)
+    return (
+      <div className="clinical-workspace guardian-records">
+        <GuardianSelectionEmpty fromPatientsPage />
+      </div>
+    );
+
+  return (
+    <React.Suspense fallback={<PageModuleLoading />}>
+      <Clinical
+        guardian
+        clinic={clinic}
+        guardianPatients={patients}
+        guardianVisitHistory={patientId ? { patientId, visits } : undefined}
+      />
+    </React.Suspense>
+  );
+}
+
 function Content({
   page,
   patientFileReset = 0,
@@ -1954,6 +2086,7 @@ function Content({
 }) {
   const { actor, lang } = useApp();
   const role = useActiveWorkspaceRole();
+  const guardianHomePatients = React.useContext(GuardianHomePatientsContext);
   if (administrative && page !== "administration")
     return (
       <AdministrationApplication id={page} section={section} clinic={clinic} />
@@ -1983,7 +2116,9 @@ function Content({
     case "administration":
       return <AdministrationHome />;
     case "home":
-      return <GuardianHome clinic={clinic} />;
+      return guardianHomePatients ? (
+        <GuardianHome clinic={clinic} childResource={guardianHomePatients} />
+      ) : null;
     case "patients":
       return (
         <ApplicationBoundary id="patients">
@@ -1993,7 +2128,11 @@ function Content({
     case "appointments":
       return (
         <ApplicationBoundary id="appointments">
-          <Appointments guardian={guardian} clinic={clinic} />
+          {guardian ? (
+            <GuardianBookingRequests clinic={clinic} />
+          ) : (
+            <Appointments clinic={clinic} />
+          )}
         </ApplicationBoundary>
       );
     case "booking-requests":
@@ -2019,7 +2158,7 @@ function Content({
     case "clinical":
     case "records":
       return guardian ? (
-        <Clinical guardian clinic={clinic} />
+        <GuardianRecordsPage clinic={clinic} />
       ) : (
         <ApplicationScope id="clinical">
           <Clinical clinic={clinic} />
@@ -2046,13 +2185,13 @@ function Content({
     case "visits":
       return guardian ? (
         <ApplicationBoundary id="visits">
-          <GuardianVisits clinic={clinic} />
+          <GuardianVisitsPage clinic={clinic} />
         </ApplicationBoundary>
       ) : null;
     case "children":
       return (
         <ApplicationBoundary id="guardians">
-          <GuardianChildren />
+          <GuardianPatientsPage />
         </ApplicationBoundary>
       );
     case "profile":

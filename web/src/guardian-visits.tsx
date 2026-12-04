@@ -1,4 +1,5 @@
 import { PlanDocumentView } from "./plan-document-editor";
+import { useDeviceClass } from "./device-class";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -59,7 +60,17 @@ function guardianVisitStatus(visit: Row) {
           : "waiting";
 }
 
-export function GuardianVisits({ clinic }: { clinic: Row }) {
+type VisitListResource = ReturnType<typeof useResource<Row[]>>;
+
+export function GuardianVisits({
+  clinic,
+  patients,
+  visits,
+}: {
+  clinic: Row;
+  patients: ReturnType<typeof useResource<Row>>;
+  visits: VisitListResource;
+}) {
   const { lang, workflowContext, updateWorkflowContext } = useApp(),
     ar = lang === "ar";
   const patientId = workflowContext?.patientId || "";
@@ -70,7 +81,6 @@ export function GuardianVisits({ clinic }: { clinic: Row }) {
     () => setVisitId(workflowContext?.visitId || ""),
     [workflowContext?.visitId],
   );
-  const patients = useResource<Row>("/guardian/children?limit=25");
   const linked = children(patients.data);
   const patient = linked.find((item) => item.id === patientId);
   // Verify the current link even when a context patient is on a later page.
@@ -162,8 +172,7 @@ export function GuardianVisits({ clinic }: { clinic: Row }) {
               <GuardianPatientSummary patient={patient} />
             )}
             <GuardianVisitList
-              key={activeId}
-              patientId={activeId}
+              visits={visits}
               clinic={clinic}
               onOpen={openVisit}
             />
@@ -175,22 +184,17 @@ export function GuardianVisits({ clinic }: { clinic: Row }) {
 }
 
 function GuardianVisitList({
-  patientId,
+  visits,
   clinic,
   onOpen,
 }: {
-  patientId: string;
+  visits: VisitListResource;
   clinic: Row;
   onOpen: (visit: Row) => void;
 }) {
   const { lang, online } = useApp(),
     ar = lang === "ar";
-  const visits = useResource<Row[]>(
-    patientId
-      ? "/guardian/visits?limit=10&patientId=" + encodeURIComponent(patientId)
-      : null,
-    "page",
-  );
+  const device = useDeviceClass();
   const items = visits.data || [];
   return (
     <State resource={{ ...visits, paginationMode: undefined, hasMore: false }}>
@@ -221,6 +225,7 @@ function GuardianVisitList({
                       clinic={clinic}
                       guardian
                       showMeasurements={false}
+                      singleColumnBelow={device === "desktop" ? 480 : 2000}
                     />
                     <button
                       type="button"

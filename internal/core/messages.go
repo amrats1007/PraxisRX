@@ -159,6 +159,8 @@ func init() {
 		{[]string{"conversation_unavailable"}, "لا يمكن مراسلة ولي الأمر هذا؛ يجب أن يكون الحساب مفعّلاً ومرتبطاً بطفل موثّق", "This guardian can't be messaged; the account must be active and linked to a verified child"},
 		{[]string{"attachment_size"}, "اختر ملفاً غير فارغ لا يزيد عن 25 ميجابايت", "Select a nonempty file up to 25 MB"},
 		{[]string{"attachment_type", "invalid_document", "invalid_image"}, "ارفع ملف PDF أو صورة JPEG أو PNG أو WebP صالحة", "Upload a valid PDF, JPEG, PNG or WebP file"},
+		{[]string{"invalid_message_audio"}, "تعذر قراءة الرسالة الصوتية. أعد تسجيلها ثم حاول الإرسال مرة أخرى.", "The voice message could not be read. Record it again and retry."},
+		{[]string{"message_audio_too_long"}, "الحد الأقصى لمدة الرسالة الصوتية خمس دقائق.", "A voice message can be up to five minutes long."},
 		{[]string{"template_purpose_mismatch"}, "قالب خطة العلاج يطبع خطط العلاج فقط؛ اختر قالب روشتة لهذا السجل", "A treatment plan template prints treatment plans only; choose a prescription template for this record"},
 		{[]string{"physical_test_required", "physical_test_confirmation_required", "published_template_required"}, "راجع المعاينة واطبع اختباراً بالحجم الفعلي ثم أكّد المحاذاة قبل نشر القالب", "Preview and test-print at actual size, then confirm alignment before publishing the template"},
 		{[]string{"invalid_layout", "layout_overflow_or_invalid", "clinical_field_missing_in_template"}, "راجع أبعاد الورق ومواضع الحقول؛ تأكد من احتواء النصوص السريرية دون قص", "Check paper geometry and field positions so clinical text fits without clipping"},

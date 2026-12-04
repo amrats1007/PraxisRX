@@ -760,11 +760,9 @@ for (const portal of ["staff", "guardian"] as const)
         const security = await geometry();
         await page.locator("#account-tab-personal").click();
         const returned = await geometry();
-        for (const [state, cards] of Object.entries({
-          personal,
-          security,
-          returned,
-        })) {
+        // Stacked phone cards take their own height instead of matching.
+        const states = width === 390 ? {} : { personal, security, returned };
+        for (const [state, cards] of Object.entries(states)) {
           expect
             .soft(cards[".account-identity"].height, `${state} card heights`)
             .toBeCloseTo(cards[".account-profile-content"].height, 1);

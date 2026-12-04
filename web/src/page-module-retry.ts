@@ -1,4 +1,5 @@
 import { lazy, type ComponentType } from "react";
+import { loadPageStyles } from "./page-styles";
 
 type Entry = {
   file: string;
@@ -79,10 +80,10 @@ async function recoverModule(name: string) {
   return import(/* @vite-ignore */ assetURL(found[1].file).href);
 }
 
-async function retryModule(name: string) {
+async function retry<T>(load: () => Promise<T>) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await recoverModule(name);
+      return await load();
     } catch (error) {
       if (attempt === 2) throw error;
       await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
@@ -96,21 +97,24 @@ export function lazyPage<T extends ComponentType<any>>(
   load: () => Promise<{ default: T }>,
 ) {
   return lazy(async () => {
-    try {
-      return await load();
-    } catch {
+    const styles = loadPageStyles(name).catch(() =>
+      retry(() => loadPageStyles(name, true)),
+    );
+    const component = load().catch(async () => {
       let page = recovered.get(name);
       if (!page) {
-        page = retryModule(name).catch((error) => {
+        page = retry(() => recoverModule(name)).catch((error) => {
           recovered.delete(name);
           throw error;
         });
         recovered.set(name, page);
       }
       const module = await page;
-      const component = module[exportName];
-      if (!component) throw new Error("Page export unavailable");
-      return { default: component as T };
-    }
+      const recoveredComponent = module[exportName];
+      if (!recoveredComponent) throw new Error("Page export unavailable");
+      return { default: recoveredComponent as T };
+    });
+    const [loaded] = await Promise.all([component, styles]);
+    return loaded;
   });
 }

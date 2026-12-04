@@ -15,7 +15,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "check:performance": "node scripts/check-performance.mjs",
     "build:performance": "npm run build && npm run check:performance",
-    "test:performance": "playwright test tests/performance-dashboard.spec.ts tests/performance-workspaces.spec.ts --project=chromium",
+    "test:performance": "playwright test tests/performance-dashboard.spec.ts tests/performance-workspaces.spec.ts tests/performance-guardian.spec.ts --project=chromium",
     "test": "playwright test",
     "format": "prettier --write src tests *.ts *.json index.html public/sw.js public/manifest.webmanifest"
   },

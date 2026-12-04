@@ -54,7 +54,9 @@ export function Reports({ view }: { view?: ReportView }) {
   );
   const show = (item: ReportView) => views.includes(item);
   const r = useResource<Row & ReportContract>(
-    views.length ? `/staff/reports?${new URLSearchParams(period)}` : null,
+    views.length
+      ? `/staff/reports?${new URLSearchParams({ ...period, view: view ?? "summary" })}`
+      : null,
   );
   const data = r.data;
   const error = reportPeriodError(draft);

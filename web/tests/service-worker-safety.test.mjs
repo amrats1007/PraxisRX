@@ -60,6 +60,7 @@ async function workerFixture({
   sourceOverride,
   scope = origin + "/",
   clients = [],
+  httpCache = new Map(),
 } = {}) {
   const source =
     sourceOverride ??
@@ -67,16 +68,20 @@ async function workerFixture({
   const generated = createServiceWorkerBuild(source, files);
   const build = generated.build;
   const listeners = new Map(),
-    requests = [];
+    requests = [],
+    requestModes = [];
   let claimed = 0,
     skipped = 0;
   const key = (request) =>
     new URL(typeof request === "string" ? request : request.url, origin).href;
-  const fetch = async (request) => {
+  const fetch = async (request, options) => {
     const url = key(request);
     requests.push(url);
     const path = new URL(url).pathname;
-    const body = files.get(path);
+    requestModes.push([path, options?.cache]);
+    const body =
+      (options?.cache === "force-cache" && httpCache.get(path)) ||
+      files.get(path);
     if (!body) return new Response("not found", { status: 404 });
     return new Response(body, {
       headers: {
@@ -105,8 +110,12 @@ async function workerFixture({
         },
       };
     },
-    match: async (request) => {
-      for (const entries of storage.values()) {
+    match: async (request, options) => {
+      const owned = options?.cacheName
+        ? [storage.get(options.cacheName)]
+        : storage.values();
+      for (const entries of owned) {
+        if (!entries) continue;
         if (entries.has(key(request))) return entries.get(key(request)).clone();
       }
     },
@@ -173,6 +182,7 @@ async function workerFixture({
   return {
     storage,
     requests,
+    requestModes,
     lifecycle,
     request,
     claimed: () => claimed,
@@ -258,6 +268,47 @@ test("mixed deployment rejects installation without deleting the active generati
     await (await old.request("/", "navigate")).text(),
     /Public shell one/,
   );
+});
+
+test("an update can prepare a shared immutable chunk entirely from its previous pinned generation", async () => {
+  const storage = new Map();
+  const old = await workerFixture({ storage });
+  await old.lifecycle("install");
+  const files = fixtureFiles();
+  files.set("/index.html", Buffer.from("<html>Revised document</html>"));
+  const next = await workerFixture({ storage, files });
+  next.files.delete("/assets/entry-one.js");
+
+  await next.lifecycle("install");
+  assert.ok(!next.requests.includes(origin + "/assets/entry-one.js"));
+  const cached = await next.request("/assets/entry-one.js");
+  assert.equal(await cached.text(), 'export const version="one"');
+});
+
+test("the first install can reuse HTTP cache bytes and refreshes a stale chunk before storing it", async () => {
+  const path = "/assets/entry-one.js";
+  const files = fixtureFiles();
+  const bytes = files.get(path);
+  const cached = await workerFixture({
+    files,
+    httpCache: new Map([[path, bytes]]),
+  });
+  cached.files.delete(path);
+  await cached.lifecycle("install");
+  assert.equal(await (await cached.request(path)).text(), bytes.toString());
+
+  const stale = await workerFixture({
+    httpCache: new Map([[path, Buffer.alloc(bytes.length, 88)]]),
+  });
+  await stale.lifecycle("install");
+  assert.deepEqual(
+    stale.requestModes.filter(([candidate]) => candidate === path),
+    [
+      [path, "force-cache"],
+      [path, "reload"],
+    ],
+  );
+  assert.equal(await (await stale.request(path)).text(), bytes.toString());
 });
 
 test("missing cached canonical document never adopts a newer network document", async () => {

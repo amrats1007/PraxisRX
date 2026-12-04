@@ -35,27 +35,51 @@ async function boundedBytes(response, limit) {
   return bytes;
 }
 
-async function fetchPublicAsset(asset) {
+async function verifiedAsset(response, asset) {
+  const bytes = await boundedBytes(response, asset.bytes);
+  const digest = [
+    ...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+  ]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  if (bytes.length !== asset.bytes || digest !== asset.sha256)
+    throw new Error("Public asset does not match this application build");
+  const headers = new Headers(response.headers);
+  headers.delete("Content-Encoding");
+  headers.delete("Content-Length");
+  return new Response(bytes, { headers });
+}
+
+async function fetchPublicAsset(asset, previousCache) {
+  const immutable = asset.path.startsWith("/assets/");
+  if (immutable && previousCache) {
+    try {
+      const previous = await caches.match(asset.path, {
+        cacheName: previousCache,
+      });
+      if (previous) return await verifiedAsset(previous, asset);
+    } catch {
+      // Cache eviction or a different asset version requires a fresh copy.
+    }
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
+  const fetchVerified = async (cache) =>
+    verifiedAsset(
+      await fetch(asset.path, {
+        cache,
+        redirect: "error",
+        signal: controller.signal,
+      }),
+      asset,
+    );
   try {
-    const response = await fetch(asset.path, {
-      cache: "no-store",
-      redirect: "error",
-      signal: controller.signal,
-    });
-    const bytes = await boundedBytes(response, asset.bytes);
-    const digest = [
-      ...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
-    ]
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
-    if (bytes.length !== asset.bytes || digest !== asset.sha256)
-      throw new Error("Public asset does not match this application build");
-    const headers = new Headers(response.headers);
-    headers.delete("Content-Encoding");
-    headers.delete("Content-Length");
-    return new Response(bytes, { headers });
+    return await fetchVerified(immutable ? "force-cache" : "no-store");
+  } catch (error) {
+    // The browser's HTTP cache may already have the file from this page's
+    // startup. If that response cannot be verified, fetch fresh bytes.
+    if (!immutable || controller.signal.aborted) throw error;
+    return await fetchVerified("reload");
   } finally {
     clearTimeout(timer);
   }
@@ -119,13 +143,33 @@ async function installShell() {
     throw new Error("A generated application build is required");
   const cache = await caches.open(CACHE);
   try {
-    const assets = [...ASSETS.values()];
-    for (let start = 0; start < assets.length; start += 4)
-      await Promise.all(
-        assets.slice(start, start + 4).map(async (asset) => {
-          await cache.put(asset.path, await fetchPublicAsset(asset));
-        }),
+    const previousCache = (await caches.keys())
+      .reverse()
+      .find(
+        (name) =>
+          name !== CACHE &&
+          name.startsWith(PREFIX) &&
+          /^[a-f0-9]{64}$/.test(name.slice(PREFIX.length)),
       );
+    const assets = ASSETS.values();
+    let failure;
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        try {
+          while (!failure) {
+            const { value: asset, done } = assets.next();
+            if (done) return;
+            await cache.put(
+              asset.path,
+              await fetchPublicAsset(asset, previousCache),
+            );
+          }
+        } catch (error) {
+          failure ??= error;
+        }
+      }),
+    );
+    if (failure) throw failure;
     await cache.put("/manifest.webmanifest", manifestResponse());
   } catch (error) {
     await caches.delete(CACHE);

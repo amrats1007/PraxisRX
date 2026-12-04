@@ -1,0 +1,83 @@
+name: Measure synthetic performance on Windows
+
+on:
+  schedule:
+    - cron: '23 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  performance:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GOTOOLCHAIN: local
+      PRAXISRX_E2E_BUILD_DIR: ${{ github.workspace }}/web/dist
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/playwright
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Prepare evidence directory
+        run: New-Item -ItemType Directory -Force .local/performance-evidence | Out-Null
+      - name: Install locked frontend dependencies
+        working-directory: web
+        run: npm ci
+      - name: Build the frontend
+        id: build
+        working-directory: web
+        run: npm run build
+      - name: Check bundle budgets
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: web
+        run: |
+          npm run check:performance 2>&1 | Tee-Object ../.local/performance-evidence/bundles.log
+          exit $LASTEXITCODE
+      - name: Check authenticated reports, SQLite load and backup
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          PRAXISRX_PERF_VISITS: '100000'
+          PRAXISRX_PERF_CLIENTS: '10'
+          PRAXISRX_PERF_ROUNDS: '10'
+        run: |
+          ./scripts/test-go.ps1 ./internal/app -run '^TestClinic(Performance|ReportPerformance)$' -count=1 -v -timeout=25m 2>&1 | Tee-Object .local/performance-evidence/backend.log
+          exit $LASTEXITCODE
+      - name: Install Chromium
+        id: chromium
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: web
+        run: node node_modules/@playwright/test/cli.js install chromium
+      - name: Measure dashboard, reception and guardian mobile readiness
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
+        working-directory: web
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ../.local/performance-evidence/browser.json
+        run: |
+          npm run test:performance -- --reporter=line,json 2>&1 | Tee-Object ../.local/performance-evidence/browser.log
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: windows-synthetic-performance-${{ github.sha }}
+          if-no-files-found: warn
+          path: |
+            .local/performance-evidence/
+            web/dist/performance-report.json
+            web/test-results/

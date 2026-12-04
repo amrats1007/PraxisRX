@@ -9,18 +9,15 @@ test("all preserved document preview families load their WOFF2 faces for Arabic 
   page,
 }) => {
   const directory = process.env.PRAXISRX_E2E_BUILD_DIR || resolve("dist");
-  const manifest = JSON.parse(
-    await readFile(resolve(directory, ".vite/manifest.json"), "utf8"),
+  const catalogue: string[] = JSON.parse(
+    await readFile(resolve(directory, "shell-assets.json"), "utf8"),
   );
-  // The preview module is lazy; load its actual emitted CSS rather than only
-  // the login page's entry CSS, which deliberately excludes these faces.
-  const cssFiles = [
-    ...new Set(Object.values(manifest).flatMap((item: any) => item.css || [])),
-  ] as string[];
+  // The preview stylesheet is emitted as a lazy CSS URL in production.
+  const cssFiles = catalogue.filter((file) => file.endsWith(".css"));
   const css: string[] = [];
   for (const file of cssFiles) {
     if (
-      (await readFile(resolve(directory, file), "utf8")).includes(
+      (await readFile(resolve(directory, file.slice(1)), "utf8")).includes(
         "Prescription Amiri",
       )
     )
@@ -34,7 +31,7 @@ test("all preserved document preview families load their WOFF2 faces for Arabic 
   await page.route("https://document-fonts.praxisrx.invalid/", (route) =>
     route.fulfill({
       contentType: "text/html",
-      body: `<html lang="ar" dir="rtl"><head>${css.map((file) => `<link rel="stylesheet" href="/${file}">`).join("")}</head><body></body></html>`,
+      body: `<html lang="ar" dir="rtl"><head>${css.map((file) => `<link rel="stylesheet" href="${file}">`).join("")}</head><body></body></html>`,
     }),
   );
   await page.goto("https://document-fonts.praxisrx.invalid/");

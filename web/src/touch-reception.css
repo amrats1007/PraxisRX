@@ -153,14 +153,21 @@ html[data-device="phone"] .portal-directory-results {
   padding-inline-end: 0;
 }
 
-/* Account search takes the whole width so its hint is readable; the create
-   button sits on its own line below it. */
+/* Account search takes the whole width so its hint is readable; the status
+   filter sits on its own line below it. */
 html[data-device="phone"] .portal-guardian-search-row {
-  flex-wrap: wrap;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
-html[data-device="phone"] .portal-guardian-search-row > .field {
-  flex: 1 1 100%;
+html[data-device="phone"] .reception-guardian-portal-tabs button {
+  flex-basis: 0;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+html[data-device="phone"] .reception-request-filters > .field {
+  grid-column: 1 / -1;
 }
 
 html[data-device="phone"]
@@ -196,4 +203,223 @@ html[data-device="phone"]
   flex: 0 1 auto;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Patient directory: one frame around the list, and cards only as tall as
+   what they say. */
+html[data-device="phone"] .reception-app-page:has(> .reception-patients),
+html:is([data-device="phone"], [data-device="tablet"])
+  .app-shell
+  .reception-patients
+  .patient-directory {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-device="phone"]
+  .doctor-patients
+  .patient-directory
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+
+html[data-device="phone"]
+  .doctor-patients
+  .patient-directory
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable
+  > td {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 !important;
+  white-space: normal;
+}
+
+html[data-device="phone"]
+  .doctor-patients
+  .patient-directory
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable
+  > td:is(:first-child, :nth-child(5)) {
+  flex: 1 1 100%;
+}
+
+html[data-device="phone"]
+  .doctor-patients
+  .patient-directory
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable
+  > td:nth-child(5) {
+  color: var(--muted);
+}
+
+/* Gender, age and address read by themselves; numbers keep their label. */
+html[data-device="phone"]
+  .doctor-patients
+  .patient-directory
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable
+  > td:is(:first-child, :nth-child(n + 3):nth-child(-n + 5))::before {
+  content: none !important;
+}
+
+html[data-device="phone"]
+  .reception-patients
+  .patient-directory
+  tr.selectable
+  > td:first-child {
+  box-shadow: none;
+}
+
+html[data-device="phone"] .patient-directory .row-select {
+  min-height: 32px;
+}
+
+html[data-device="phone"]
+  .reception-patients
+  .patient-directory
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable
+  > td:nth-child(6):not(:has(button)) {
+  display: none;
+}
+
+/* Home: each list takes the full width on a tablet, with every column shown. */
+html[data-device="tablet"] .reception-home-panels {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 1000px) {
+  html[data-device="tablet"] .home-app-cards:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+html[data-device="phone"]
+  .reception-home-summary-facts
+  .reception-home-summary-badge {
+  padding-inline: 4px;
+  border-color: transparent;
+  font-size: var(--font-size-small);
+}
+
+html[data-device="phone"] .reception-home-summary-facts {
+  flex-wrap: wrap;
+}
+
+/* Queue and booking rows: position and name lead, details use the full width,
+   and the actions close the card. */
+html[data-device="phone"]
+  .reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-record:has(> .reception-rank) {
+  grid-template-areas:
+    "rank primary"
+    "strip strip"
+    "notes notes"
+    "actions actions";
+  gap: 6px 8px;
+}
+
+html[data-device="phone"] .reception-desk .reception-booking-statuses > button {
+  min-height: 44px;
+}
+
+html[data-device="phone"]
+  .reception-desk
+  .reception-list-table
+  .reception-row-actions {
+  gap: 8px;
+}
+
+/* The room action is named, not only drawn. */
+html[data-device="phone"]
+  .reception-desk
+  .reception-list-table[data-presentation="compact"]
+  .reception-row-actions
+  .reception-room-action {
+  flex: 1 1 auto;
+  width: auto;
+  gap: 8px;
+  font-size: var(--font-size-action);
+}
+
+html[data-device="phone"]
+  .reception-list-table[data-presentation="compact"]
+  .reception-room-action::after {
+  content: attr(aria-label);
+}
+
+/* A linked patient's details use the whole card, with the relationship and
+   unlink action in a row below them. */
+html[data-device="phone"] .portal-linked-patient {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+html[data-device="phone"] .portal-linked-patient-side {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 1000px) {
+  html[data-device="tablet"]
+    :is(.reception-patients .patient-directory, .reception-home-panel)
+    :is(th, td) {
+    padding-inline: 6px;
+  }
+
+  html[data-device="tablet"] .reception-patients .patient-directory table {
+    min-width: 0;
+  }
+
+  html[data-device="tablet"]
+    .reception-patients
+    .patient-directory
+    :is(.row-select, .row-select *) {
+    white-space: normal;
+  }
+
+  /* The display options are on their own row: nothing to separate. */
+  html[data-device="tablet"]
+    .reception-patient-search
+    > .reception-heading-actions {
+    padding-inline-end: 0 !important;
+    border-inline-end: 0 !important;
+  }
+}
+
+/* Clinic workspace: the reception desk is a tab of the examination page, so it
+   uses the full width instead of a second frame. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .combined-clinical
+  .reception-app-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .combined-clinical-tabs
+  > button {
+  flex-basis: 0;
+  min-height: 44px;
+  padding-inline: 8px;
 }

@@ -3,8 +3,15 @@ import { RequiredMark } from "./required-mark";
 import { api, withSessionRotation, type Row } from "./api";
 import { Card, CommandForm, Field, useApp, useResource, State } from "./ui";
 import { PortalEntry } from "./portal-entry";
-import { GuardianSignUp } from "./guardian-signup";
+import "./guardian-signup.css";
 import { policySelection } from "./guardian-policy-selection";
+import { PageModuleBoundary } from "./page-module-boundary";
+import { lazyPage } from "./page-module-retry";
+
+const GuardianSignUp = lazyPage("guardian-signup", "GuardianSignUp", () =>
+  import("./guardian-signup").then((module) => ({ default: module.GuardianSignUp })),
+);
+
 export function Login({
   portal,
   onLogin,
@@ -23,12 +30,14 @@ export function Login({
       onRegister={() => setRegister(true)}
       signUp={
         portal === "guardian" && register ? (
-          <GuardianSignUp
-            onDone={(result) => {
-              if (result) onLogin(result);
-              else setRegister(false);
-            }}
-          />
+          <PageModuleBoundary resetKey="guardian-signup">
+            <GuardianSignUp
+              onDone={(result) => {
+                if (result) onLogin(result);
+                else setRegister(false);
+              }}
+            />
+          </PageModuleBoundary>
         ) : undefined
       }
     />

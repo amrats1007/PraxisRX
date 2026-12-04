@@ -10897,6 +10897,15 @@
         ],
         "parameters": [
           {
+            "name": "view",
+            "in": "query",
+            "description": "Summary omits allocation rows. Other named views return one permitted section. Omit for the complete report.",
+            "schema": {
+              "type": "string",
+              "enum": ["summary", "visits", "queue", "finance", "clinical"]
+            }
+          },
+          {
             "name": "Accept-Language",
             "in": "header",
             "required": false,

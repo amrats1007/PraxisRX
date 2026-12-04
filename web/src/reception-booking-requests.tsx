@@ -173,6 +173,14 @@ export function ReceptionBookingRequests({
     row.bookingStatus === "expired" ||
     row.bookingStatus === "cancelled" ||
     bookingEnded(row);
+  const cancellationHint = (reason?: string) => {
+    const text = reason?.trim();
+    if (!text) return;
+    return {
+      "data-tooltip": `${ar ? "سبب الإلغاء" : "Cancellation Reason"}: ${text}`,
+      tabIndex: 0,
+    };
+  };
   return (
     <section
       className="reception-booking-requests"
@@ -317,12 +325,9 @@ export function ReceptionBookingRequests({
                     {row.bookingStatus === "cancelled" && (
                       <small
                         className="reception-request-cancelled"
-                        data-tooltip={
-                          row.source === "guardian_portal" &&
-                          row.guardianRequest.reason?.trim()
-                            ? `${ar ? "سبب الإلغاء" : "Cancellation Reason"}: ${row.guardianRequest.reason.trim()}`
-                            : undefined
-                        }
+                        {...(row.source === "guardian_portal"
+                          ? cancellationHint(row.guardianRequest.reason)
+                          : undefined)}
                       >
                         <CalendarX2 size={13} aria-hidden="true" />
                         {receptionLabel("cancelled", lang)}
@@ -353,7 +358,11 @@ export function ReceptionBookingRequests({
                           "—"
                         )}
                         {bookingEnded(row) && (
-                          <small>
+                          <small
+                            {...(row.appointmentStatus === "cancelled"
+                              ? cancellationHint(row.appointmentCancellationReason)
+                              : undefined)}
+                          >
                             {row.appointmentStatus === "no_show" ? (
                               <UserX size={13} aria-hidden="true" />
                             ) : (

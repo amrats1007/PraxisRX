@@ -183,14 +183,17 @@ function GuardianClinicServices({ clinic, lang }: { clinic: Row; lang: Lang }) {
   );
 }
 
-export function GuardianHome({ clinic }: { clinic: Row }) {
+export function GuardianHome({
+  clinic,
+  childResource,
+}: {
+  clinic: Row;
+  childResource: ReturnType<typeof useResource<Row>>;
+}) {
   const { actor, lang, t, navigate } = useApp();
   const arabic = lang === "ar";
   const canManageChildren = guardianFeatureAccess(actor, "guardian-children");
   const canBook = guardianFeatureAccess(actor, "guardian-appointments");
-  const childResource = useResource<Row>(
-    canManageChildren ? "/guardian/children?limit=25" : null,
-  );
   const appointments = useResource<Row[]>(
     canBook
       ? "/guardian/appointments?day=" + day() + "&bookingsOnly=true&limit=25"

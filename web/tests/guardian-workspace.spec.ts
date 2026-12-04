@@ -653,7 +653,9 @@ for (const lang of ["ar", "en"] as const) {
       const geometry = await list.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         const cards = [...element.querySelectorAll("article")];
-        const [first, second] = cards.map((card) => card.getBoundingClientRect());
+        const [first, second] = cards.map((card) =>
+          card.getBoundingClientRect(),
+        );
         return {
           sideBySide: cards.every((card) => {
             const name = card.querySelector("h3")!.getBoundingClientRect();
@@ -698,6 +700,16 @@ for (const lang of ["ar", "en"] as const) {
       }
       expect(geometry.gap).toBeGreaterThan(0);
       expect(geometry.overflow).toBe(0);
+      if (width === 390) {
+        // Badges that do not fit beside the name follow below it on a phone.
+        const last = cards.last();
+        const name = (await last.locator("h3").boundingBox())!;
+        const badges = (await last
+          .locator(".guardian-booking-tags")
+          .boundingBox())!;
+        expect(badges.y).toBeGreaterThanOrEqual(name.y + name.height);
+        continue;
+      }
       expect(geometry.sideBySide).toBe(true);
       expect(geometry.badgesAtOppositeEdge).toBe(true);
     }
@@ -920,7 +932,9 @@ test("guardian medical records show only clinic vaccinations for the selected ch
   const entries = timeline.getByRole("listitem");
   await expect(entries).toHaveCount(2);
   await expect(
-    entries.first().locator('.clinical-history-date time[datetime="2026-10-10"]'),
+    entries
+      .first()
+      .locator('.clinical-history-date time[datetime="2026-10-10"]'),
   ).toBeVisible();
   await expect(entries.first().locator("time")).toHaveCount(1);
   await expect(
@@ -929,7 +943,10 @@ test("guardian medical records show only clinic vaccinations for the selected ch
   const administration = timeline.locator(
     ".clinical-summary-vaccination-details",
   );
-  await expect(administration.first().locator("dl")).toHaveCSS("display", "grid");
+  await expect(administration.first().locator("dl")).toHaveCSS(
+    "display",
+    "grid",
+  );
   await expect(administration.first().locator("dd").first()).toHaveCSS(
     "border-top-style",
     "solid",

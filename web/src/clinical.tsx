@@ -32,6 +32,7 @@ import {
   useCallback,
 } from "react";
 import { ResourceLoadingBoundary } from "./resource-loading-boundary";
+import { PageModuleLoading } from "./page-module-boundary";
 import {
   ResourceTransitionBoundary,
   useResourceTransition,
@@ -173,15 +174,25 @@ export function Results() {
     </>
   );
 }
+type GuardianRecordsResources = {
+  guardianPatients?: ReturnType<typeof useResource<Row>>;
+  guardianVisitHistory?: {
+    patientId: string;
+    visits: ReturnType<typeof useResource<Row[]>>;
+  };
+};
+
 export function Clinical({
   guardian = false,
   clinic,
   hidden = false,
+  guardianPatients,
+  guardianVisitHistory,
 }: {
   guardian?: boolean;
   clinic: Row;
   hidden?: boolean;
-}) {
+} & GuardianRecordsResources) {
   const doctor = useActiveWorkspaceRole() === "doctor" && !guardian;
   return doctor ? (
     // Show the workspace frame immediately; later patient/tab changes still
@@ -190,18 +201,26 @@ export function Clinical({
       <ClinicalWorkspace guardian={guardian} clinic={clinic} hidden={hidden} />
     </ResourceTransitionBoundary>
   ) : (
-    <ClinicalWorkspace guardian={guardian} clinic={clinic} hidden={hidden} />
+    <ClinicalWorkspace
+      guardian={guardian}
+      clinic={clinic}
+      hidden={hidden}
+      guardianPatients={guardianPatients}
+      guardianVisitHistory={guardianVisitHistory}
+    />
   );
 }
 function ClinicalWorkspace({
   guardian,
   clinic,
   hidden,
+  guardianPatients,
+  guardianVisitHistory,
 }: {
   guardian: boolean;
   clinic: Row;
   hidden: boolean;
-}) {
+} & GuardianRecordsResources) {
   const {
     t,
     lang,
@@ -310,6 +329,22 @@ function ClinicalWorkspace({
     ? initialClinicalTab(tabLayout?.value, resolvedTabs)
     : availableTabs[0];
   const [tab, setTab] = useState(preferredTab || "records");
+  const [guardianVisiblePanel, setGuardianVisiblePanel] = useState<{
+    patientId: string;
+    tab: string;
+  }>();
+  const guardianVisibleTab =
+    guardianVisiblePanel?.patientId === patientId
+      ? guardianVisiblePanel?.tab
+      : undefined;
+  const guardianTabsToRender =
+    guardianVisibleTab && guardianVisibleTab !== tab
+      ? [guardianVisibleTab, tab]
+      : [tab];
+  const guardianVisits =
+    guardianVisitHistory?.patientId === patientId
+      ? guardianVisitHistory?.visits
+      : undefined;
   const customTab = resolvedTabs.find((item) => item.custom && item.id === tab);
   const tabNavigation = useRef<HTMLElement>(null);
   const tabPanel = useRef<HTMLDivElement>(null);
@@ -339,6 +374,10 @@ function ClinicalWorkspace({
   );
   const selectTab = (key: string) => {
     if (key === tab && !resourceTransition.pending) return;
+    if (guardian) {
+      setTab(key);
+      return;
+    }
     // Prevent the page collapsing to a loading message between tab contents.
     // Paginated reads may finish after the Suspense transition commits; let
     // ResourceLoadingBoundary release the height once those reads settle too.
@@ -394,6 +433,8 @@ function ClinicalWorkspace({
       const nextVisit = guardian ? "" : context?.visitId || "";
       if (nextPatient !== patientId || nextVisit !== visitId)
         resourceTransition.run(() => {
+          if (guardian && nextPatient !== patientId)
+            setGuardianVisiblePanel(undefined);
           setPatient(nextPatient);
           setVisit(nextVisit);
         });
@@ -445,11 +486,13 @@ function ClinicalWorkspace({
   const roomSettings = useResource<Row>(
     doctor && mayReadClinical ? "/staff/clinic-settings" : null,
   );
-  const patients = useResource<any>(
-    guardian || (!doctor && can("patients.read"))
+  const loadedPatients = useResource<Row>(
+    (guardian && !guardianPatients) ||
+      (!guardian && !doctor && can("patients.read"))
       ? prefix + (guardian ? "/children" : "/patients?search=")
       : null,
   );
+  const patients = guardianPatients ?? loadedPatients;
   const selectedPatient = useResource<Row>(
     !guardian &&
       patientId &&
@@ -460,6 +503,8 @@ function ClinicalWorkspace({
   );
   const patientOptions = [...children(patients.data)];
   const selectPatient = (nextPatientId: string) => {
+    if (guardian && nextPatientId !== patientId)
+      setGuardianVisiblePanel(undefined);
     setPatient(nextPatientId);
     setVisit("");
     updateWorkflowContext?.({
@@ -746,12 +791,13 @@ function ClinicalWorkspace({
               builtinClinicalTabs.some((builtin) => builtin.id === key)),
         );
     const Icon = configured?.icon || tabIcons[key as keyof typeof tabIcons];
+    const active = (guardian ? guardianVisibleTab ?? tab : tab) === key;
     return (
       <button
         type="button"
-        className={tab === key ? "active" : ""}
+        className={active ? "active" : ""}
         key={key}
-        aria-pressed={tab === key}
+        aria-pressed={active}
         aria-controls={!guardian ? "clinical-tab-panel" : undefined}
         onClick={() => {
           if (sectionsOpen) setSectionsOpen(false);
@@ -1112,14 +1158,16 @@ function ClinicalWorkspace({
             <ResourceLoadingBoundary
               transitionKey={`${patientId}|${visitId}|${tab}`}
               onReady={releaseTransitionHeight}
-              showLoadingText={false}
+              showLoadingText={guardian}
             >
               <div
                 ref={tabPanel}
                 id={!guardian ? "clinical-tab-panel" : undefined}
                 className={guardian ? undefined : "clinical-tab-content"}
                 aria-busy={
-                  resourceTransition.pending || transitionHeight !== undefined
+                  guardian
+                    ? guardianVisibleTab !== tab
+                    : resourceTransition.pending || transitionHeight !== undefined
                 }
                 inert={resourceTransition.pending || undefined}
                 style={
@@ -1135,6 +1183,42 @@ function ClinicalWorkspace({
                       icon={false}
                     />
                   </div>
+                ) : guardian ? (
+                  <>
+                    {!guardianVisibleTab && <PageModuleLoading />}
+                    {guardianTabsToRender.map((panelTab) => {
+                      const key = `${patientId}|${panelTab}`;
+                      return (
+                        // Mount the next section without replacing the current timeline.
+                        <div key={key} hidden={panelTab !== guardianVisibleTab}>
+                          <ResourceLoadingBoundary
+                            transitionKey={key}
+                            loading={panelTab !== "vaccine" && guardianVisits?.loading}
+                            showLoadingText={false}
+                            onReady={() => {
+                              if (panelTab === tab && panelTab !== guardianVisibleTab)
+                                setGuardianVisiblePanel({
+                                  patientId,
+                                  tab: panelTab,
+                                });
+                            }}
+                          >
+                            {panelTab === "vaccine" ? (
+                              <GuardianVaccinationHistory patientId={patientId} />
+                            ) : (
+                              <div className="guardian-visit-history">
+                                <PatientFileClinical
+                                  patientId={patientId}
+                                  tab={panelTab}
+                                  visitResource={guardianVisits}
+                                />
+                              </div>
+                            )}
+                          </ResourceLoadingBoundary>
+                        </div>
+                      );
+                    })}
+                  </>
                 ) : (
                   <>
                     {doctor && mayReadClinical && tab === "visitIntake" && (
@@ -1292,28 +1376,6 @@ function ClinicalWorkspace({
                             : "Select a visit to document this tab"}
                         </p>
                       ))}
-                    {guardian &&
-                      [
-                        "test",
-                        "prescription",
-                        "treatmentPlan",
-                        "followup",
-                      ].includes(tab) && (
-                        // Same all-visits history as the team's patient file.
-                        <div className="guardian-visit-history">
-                          <PatientFileClinical
-                            key={patientId + "|" + tab}
-                            patientId={patientId}
-                            tab={tab}
-                          />
-                        </div>
-                      )}
-                    {guardian && tab === "vaccine" && (
-                      <GuardianVaccinationHistory
-                        key={patientId}
-                        patientId={patientId}
-                      />
-                    )}
                     {!guardian && mayReadTests && tab === "test" && (
                       <Tests
                         guardian={guardian}

@@ -18,7 +18,6 @@ import {
   formattedMeasurementResult,
   measurementLinkedDetails,
 } from "./intake-measurements";
-import { GuardianBookingRequests } from "./guardian-booking-requests";
 import { PatientNationalIdBadge } from "./patient-national-id-badge";
 import {
   registrationPolicyBlock,
@@ -906,18 +905,8 @@ function PatientDirectory({ clinic }: { clinic: Row }) {
     </div>
   );
 }
-export function Appointments({
-  guardian = false,
-  clinic,
-}: {
-  guardian?: boolean;
-  clinic: Row;
-}) {
-  return guardian ? (
-    <GuardianBookingRequests clinic={clinic} />
-  ) : (
-    <LegacyAppointments clinic={clinic} />
-  );
+export function Appointments({ clinic }: { clinic: Row }) {
+  return <LegacyAppointments clinic={clinic} />;
 }
 function LegacyAppointments({
   guardian = false,

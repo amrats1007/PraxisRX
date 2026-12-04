@@ -71,6 +71,13 @@
   gap: 0.75rem 2rem;
   margin-block: 0.75rem 0;
 }
+/* Overrides the global two-column, ruled dl > div layout. */
+.guardian-financial-list dl > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  border: 0;
+}
 .guardian-financial-list dt {
   font-size: 0.8rem;
   color: var(--muted);

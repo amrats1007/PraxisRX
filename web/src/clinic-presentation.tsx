@@ -1,6 +1,7 @@
 import {
   Clock3,
   Mail,
+  MapPinned,
   MessageCircle,
   Phone,
   PhoneCall,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 import { field, type Row } from "./api";
 import { westernDigits, type Lang } from "./i18n";
+import { displayPhone } from "./phone-number";
 
 type ClinicProps = { clinic: Row; lang: Lang };
 
@@ -157,7 +159,7 @@ export function ClinicPhones({ clinic, lang }: ClinicProps) {
               {" "}
               ·{" "}
             </span>
-            <bdi dir="ltr">{westernDigits(phone.number)}</bdi>
+            <bdi dir="ltr">{displayPhone(phone.number)}</bdi>
           </>
         );
         return (
@@ -209,6 +211,9 @@ export function ClinicContactDetails({
       target="_blank"
       rel="noopener noreferrer"
     >
+      {(mapsBesideAddress || mapsBelowAddress) && (
+        <MapPinned size={18} aria-hidden="true" />
+      )}
       {lang === "ar" ? "عرض موقع العيادة" : "View Clinic Location"}
     </a>
   );

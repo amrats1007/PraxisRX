@@ -9,6 +9,27 @@ import (
 	"github.com/misktech/praxisrx/internal/core"
 )
 
+func TestAppointmentExportDoesNotCalculateUnrelatedVisitActivity(t *testing.T) {
+	h := fixture(t)
+	if _, err := h.s.e.DB.Exec(`
+INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,status,requirements,created_at) VALUES
+ ('unrelated-visit','patient','consult','normal','','2026-10-06T08:xx:00Z',1,'waiting','[]','2026-10-06T08:00:00Z');
+INSERT INTO appointments(id,patient_id,start_at,end_at,visit_type,priority,source,price_minor,status,actor_id,created_at) VALUES
+ ('booking','patient','2026-10-06T09:00:00Z','2026-10-06T09:10:00Z','consult','normal','staff',0,'arrived','staff','2026-10-06T08:00:00Z');
+`); err != nil {
+		t.Fatal(err)
+	}
+	zone, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Date(2026, 10, 6, 0, 0, 0, 0, zone)
+	title, _, rows, err := h.s.exportReport(t.Context(), "appointments", start, start.AddDate(0, 0, 1), "2026-10-06", "2026-10-06")
+	if err != nil || len(rows) != 1 || rows[0][1] != "2026-10-06T09:00:00Z" || !strings.Contains(title, "denominator=1") {
+		t.Fatalf("appointment rows and their provenance should come from the bookings snapshot: %q %v %v", title, rows, err)
+	}
+}
+
 func TestDailyVisitReportExportHasCairoDatesAndOwnAccess(t *testing.T) {
 	h := fixture(t)
 	if _, err := h.s.e.DB.Exec(`INSERT INTO visits(id,patient_id,visit_type,priority,slot_at,arrived_at,queue_order,status,requirements,created_at) VALUES('visit','patient','consult','normal','','2026-10-05T21:00:00Z',1,'waiting','[]','2026-10-05T21:00:00Z')`); err != nil {

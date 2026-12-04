@@ -197,6 +197,9 @@ func TestReceptionRequestSourcesShareFiltersAndPaginationWithoutBooking(t *testi
 	if len(cancelled) != 1 || cancelled[0].(map[string]any)["appointmentActionable"] != false || cancelled[0].(map[string]any)["appointmentStatus"] != "cancelled" {
 		t.Fatal("cancelled guardian request should remain visible without actions", cancelled)
 	}
+	if reason := cancelled[0].(map[string]any)["appointmentCancellationReason"]; reason != "Guardian requested cancellation" {
+		t.Fatal("cancelled guardian booking lost its cancellation reason", reason)
+	}
 }
 
 func TestReceptionGuardianSourcesRequireCurrentGuardianRequestReadAuthority(t *testing.T) {
@@ -328,7 +331,7 @@ func TestReceptionFollowupStaysBookedAfterItsBookingIsCancelled(t *testing.T) {
 	input := `{"patientId":"p","day":"2026-10-07","visitType":"consult","priority":"normal","source":"doctor-followup","followupRecordId":"f","followupRecordVersion":1}`
 	id := h.post("appointments", input, "book", 200)["data"].(map[string]any)["id"].(string)
 	h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"Family requested cancellation"}`, "cancel", 200)
-	check := func(requestID, status string, actionable bool) {
+	check := func(requestID, status string, actionable bool, cancellationReason string) {
 		t.Helper()
 		for _, query := range []string{"", "&source=doctor_followup&includeGuardian=true"} {
 			if code, out := h.call("staff", "GET", "reception/followups?status=pending"+query, "", ""); code != 200 || len(out["data"].([]any)) != 0 {
@@ -343,16 +346,19 @@ func TestReceptionFollowupStaysBookedAfterItsBookingIsCancelled(t *testing.T) {
 				if row["id"] != requestID || row["bookingStatus"] != "booked" || row["appointmentId"] != id || row["appointmentStatus"] != status || row["appointmentActionable"] != actionable || row["followupChanged"] != false {
 					t.Fatal(filter, row)
 				}
+				if row["appointmentCancellationReason"] != cancellationReason {
+					t.Fatal("unexpected appointment cancellation reason", filter, row)
+				}
 			}
 		}
 	}
-	check("f", "cancelled", false)
+	check("f", "cancelled", false, "Family requested cancellation")
 	h.post("appointments", input, "rebook", 409)
 	// Saving the same date and visit type again is not a new booking request.
 	seedReceptionFollowup(t, h, "same", "p", "f", "saved", "2026-10-07")
-	check("same", "cancelled", false)
+	check("same", "cancelled", false, "Family requested cancellation")
 	h.post("appointments/"+id+"/restore", `{"version":2}`, "restore", 200)
-	check("same", "scheduled", true)
+	check("same", "scheduled", true, "")
 }
 
 func TestReceptionFollowupConcurrentBookingKeepsOneReservation(t *testing.T) {

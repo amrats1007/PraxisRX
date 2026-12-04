@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS reception_refunds(id TEXT PRIMARY KEY,scope_id TEXT N
 CREATE INDEX IF NOT EXISTS reception_refunds_scope ON reception_refunds(scope_id,created_at,id);
 CREATE TABLE IF NOT EXISTS appointment_booking_positions(appointment_id TEXT PRIMARY KEY REFERENCES appointments(id) ON DELETE CASCADE,booking_day TEXT NOT NULL,booking_order INTEGER NOT NULL CHECK(booking_order>0 AND booking_order<=100000),active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)));
 CREATE UNIQUE INDEX IF NOT EXISTS appointment_booking_position_active ON appointment_booking_positions(booking_day,booking_order) WHERE active=1;
+CREATE INDEX IF NOT EXISTS appointment_booking_position_report_day ON appointment_booking_positions(booking_day,appointment_id);
 CREATE INDEX IF NOT EXISTS appointment_booking_day ON appointment_booking_positions(booking_day,appointment_id);
 CREATE TABLE IF NOT EXISTS appointment_advances(id TEXT PRIMARY KEY,appointment_id TEXT NOT NULL REFERENCES appointments(id),payment_id TEXT NOT NULL REFERENCES payments(id),amount_minor INTEGER NOT NULL CHECK(amount_minor>=0),state TEXT NOT NULL CHECK(state IN ('held','allocated','released')),version INTEGER NOT NULL DEFAULT 1 CHECK(version>0),actor_id TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS appointment_advances_payment ON appointment_advances(payment_id,state);

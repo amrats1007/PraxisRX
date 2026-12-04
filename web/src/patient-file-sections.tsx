@@ -350,7 +350,9 @@ export function PatientResultHistory({
     );
   };
   return (
-    <div className="file-section-stack file-clinical-section">
+    <div
+      className={`file-section-stack file-clinical-section${guardian ? " guardian-timeline-panel" : ""}`}
+    >
       <State resource={missingVisits}>{null}</State>
       <ClinicalHistoryTimeline>
         {orderedEntries.map((entry) => (

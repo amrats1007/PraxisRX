@@ -337,6 +337,10 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if strings.HasSuffix(name, ".gz") && gzipAsset(strings.TrimSuffix(name, ".gz")) {
+		http.NotFound(w, r)
+		return
+	}
 	if name == "manifest.webmanifest" {
 		a.pwaManifest(w, r)
 		return
@@ -346,11 +350,11 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 	if info, err := fs.Stat(a.assets, name); err == nil && !info.IsDir() && name != "index.html" {
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-			if a.staticGzip.serve(w, r, a.assets, name) {
-				return
-			}
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
+		}
+		if a.staticGzip.serve(w, r, a.assets, name, info) {
+			return
 		}
 		http.FileServer(http.FS(a.assets)).ServeHTTP(w, r)
 		return
@@ -363,6 +367,9 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
+	if info, err := file.Stat(); err == nil && a.staticGzip.serve(w, r, a.assets, "index.html", info) {
+		return
+	}
 	http.ServeContent(w, r, "index.html", time.Time{}, readSeeker(file))
 }
 

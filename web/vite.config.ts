@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -9,25 +9,69 @@ import { writeServiceWorkerBuild } from "./scripts/service-worker-build.mjs";
 import {
   importSignature,
   stylesheetOrder,
+  stylesheetPlan,
 } from "./scripts/stylesheet-order.mjs";
+import { packGrowthData } from "./src/growth-data-codec.mjs";
 
 const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 const stylesheetModule = "virtual:praxisrx-stylesheets";
 const resolvedStylesheetModule = "\0" + stylesheetModule;
-const stylesheetImports = () =>
-  stylesheetOrder(sourceDirectory)
+const pageStylesModule = "virtual:praxisrx-page-styles";
+const deferredStyleImport = "\0praxisrx-deferred-style-import";
+const sourcePath = sourceDirectory.replaceAll("\\", "/");
+const pageStylePrefix = `${sourcePath}praxisrx-page-style-`;
+const stylesheetImports = (files = stylesheetOrder(sourceDirectory)) =>
+  files
     .map((file) => `import ${JSON.stringify("/src/" + file)};`)
     .join("\n");
 
-// One startup stylesheet set in one order (scripts/stylesheet-order.mjs), in
-// development and in the build, so the cascade never depends on load history.
+let styles: ReturnType<typeof stylesheetPlan> | undefined;
+let deferredStyles = new Set<string>();
+
 const stylesheetOrderPlugin: Plugin = {
   name: "praxisrx-stylesheet-order",
-  resolveId(id) {
+  enforce: "pre",
+  configResolved({ command }) {
+    if (command === "build") {
+      styles = stylesheetPlan(sourceDirectory);
+      deferredStyles = new Set(styles.deferred.flat());
+    }
+  },
+  resolveId(id, importer) {
     if (id === stylesheetModule) return resolvedStylesheetModule;
+    if (id === pageStylesModule) return "\0" + pageStylesModule;
+    if (!styles) return;
+    const pageStyle = /^virtual:praxisrx-page-style-(\d+)\.css\?url$/.exec(id);
+    if (pageStyle) return `${pageStylePrefix}${pageStyle[1]}.css?url`;
+    // Vite's CSS URL module imports the same synthetic path for transformation.
+    if (id.startsWith(pageStylePrefix) && /\.css\?transform-only$/.test(id)) return id;
+    if (importer && /\.(?:tsx?|mjs|js)$/.test(importer) && id.endsWith(".css")) {
+      const file = resolve(dirname(importer), id).replaceAll("\\", "/");
+      if (file.startsWith(sourcePath) && deferredStyles.has(file.slice(sourcePath.length)))
+        return deferredStyleImport;
+    }
   },
   load(id) {
-    if (id === resolvedStylesheetModule) return stylesheetImports();
+    if (id === resolvedStylesheetModule) return stylesheetImports(styles?.initial);
+    if (id === deferredStyleImport) return "";
+    if (id === "\0" + pageStylesModule) {
+      if (!styles) return "export default {};";
+      const imports = styles.deferred.map(
+        (_, index) => `import group${index} from "virtual:praxisrx-page-style-${index}.css?url";`,
+      );
+      const pages = Object.entries(styles.pages).map(
+        ([page, groups]) => `${JSON.stringify(page)}: [${groups.map((index) => `[${index}, group${index}]`).join(", ")}]`,
+      );
+      return `${imports.join("\n")}\nexport default {${pages.join(",\n")}};`;
+    }
+    // Import each contiguous group as a CSS URL so Vite still resolves fonts,
+    // minifies the stylesheet and fingerprints the emitted file.
+    if (styles && id.startsWith(pageStylePrefix) && !id.endsWith("?url")) {
+      const index = Number(id.slice(pageStylePrefix.length).split(".")[0]);
+      return styles.deferred[index]
+        .map((file) => `@import ${JSON.stringify("./" + file)};`)
+        .join("\n");
+    }
   },
   configureServer(server) {
     let current = stylesheetImports();
@@ -65,6 +109,25 @@ const stylesheetOrderPlugin: Plugin = {
         );
     for (const event of ["add", "unlink", "change"])
       server.watcher.on(event, (file: string) => refresh(event, resolve(file)));
+  },
+};
+
+const growthDataNames = ["growth-reference-data", "growth-score-data"];
+const growthDataPrefix = "\0praxisrx-growth-data:";
+const packedGrowthData: Plugin = {
+  name: "praxisrx-packed-growth-data",
+  apply: "build",
+  enforce: "pre",
+  resolveId(id) {
+    const name = growthDataNames.find((name) => id === `./${name}.json`);
+    if (name) return growthDataPrefix + name;
+  },
+  load(id) {
+    if (!id.startsWith(growthDataPrefix)) return;
+    const file = resolve(sourceDirectory, `${id.slice(growthDataPrefix.length)}.json`);
+    this.addWatchFile(file);
+    const data = packGrowthData(JSON.parse(readFileSync(file, "utf8")));
+    return `import { unpackGrowthData } from "/src/growth-data-codec.mjs";\nexport default unpackGrowthData(${JSON.stringify(data)});`;
   },
 };
 
@@ -160,6 +223,7 @@ export default defineConfig({
   plugins: [
     developmentNoStore,
     stylesheetOrderPlugin,
+    packedGrowthData,
     react(),
     {
       name: "praxisrx-first-paint",
@@ -192,7 +256,7 @@ export default defineConfig({
               /(<meta charset="UTF-8" \/>)/,
               (charset) => `${charset}\n    ${developmentPolicyMeta(html)}`,
             );
-          // Let the document's loading screen paint while the full CSS arrives.
+          // Let the document's loading screen paint while the shared CSS arrives.
           // startup.js fetches code in parallel and executes its canonical URL
           // once CSS is ready, preserving one shared application/context graph.
           return html

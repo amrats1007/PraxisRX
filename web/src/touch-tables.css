@@ -223,3 +223,65 @@ html[data-device="phone"] table[data-touch-cards] .patient-name-text {
   overflow: visible;
   overflow-wrap: anywhere;
 }
+
+/* Catalog lists: one compact row per record, with its arrows and status beside
+   the name. */
+html[data-device="phone"]
+  .admin-table
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable:not(:has(> td:nth-child(4))) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 12px;
+}
+
+html[data-device="phone"]
+  .admin-table
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable:not(:has(> td:nth-child(4)))
+  > td {
+  flex: none;
+  padding: 0;
+  background: none;
+}
+
+html[data-device="phone"]
+  .admin-table
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable:not(:has(> td:nth-child(4)))
+  > td:first-child {
+  flex: 1 1 45%;
+}
+
+html[data-device="phone"]
+  .admin-table
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable:not(:has(> td:nth-child(4)))
+  > td::before {
+  content: none !important;
+}
+
+html[data-device="phone"] .admin-table table[data-touch-cards] .row-select {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* The chosen record is marked as one card, not cell by cell. */
+html[data-device="phone"]
+  table[data-touch-cards]
+  > tbody
+  > tr.selectable:is(
+    .selected,
+    [aria-selected="true"],
+    :has([aria-pressed="true"], [aria-current="true"])
+  ) {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}

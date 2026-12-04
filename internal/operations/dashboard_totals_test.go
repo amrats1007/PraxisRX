@@ -3,11 +3,13 @@ package operations
 import (
 	"strings"
 	"testing"
+
+	"github.com/misktech/praxisrx/internal/core"
 )
 
 func TestDashboardTotalsDoNotRunCorrelatedLedgerQueries(t *testing.T) {
 	h := setup(t)
-	for _, q := range []string{dashboardOutstandingSQL, dashboardChargeOutstandingSQL, dashboardUnallocatedCreditSQL} {
+	for _, q := range []string{dashboardOutstandingSQL, core.ChargeOutstandingSQL, core.UnallocatedCreditSQL} {
 		rows, err := h.db.Query("EXPLAIN QUERY PLAN " + q)
 		if err != nil {
 			t.Fatal(err)
@@ -44,7 +46,7 @@ func TestDashboardTotalsKeepMergedBalancesAdjustmentsAndRefundSemantics(t *testi
 	for _, item := range []struct {
 		q    string
 		want int64
-	}{{dashboardOutstandingSQL, 5500}, {dashboardChargeOutstandingSQL, 6000}, {dashboardUnallocatedCreditSQL, 2500}} {
+	}{{dashboardOutstandingSQL, 5500}, {core.ChargeOutstandingSQL, 6000}, {core.UnallocatedCreditSQL, 2500}} {
 		var got int64
 		if err := h.db.QueryRow(item.q).Scan(&got); err != nil || got != item.want {
 			t.Errorf("total=%d want=%d err=%v", got, item.want, err)

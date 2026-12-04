@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"sync"
+
+	"github.com/misktech/praxisrx/internal/core"
 )
 
 // dashboardLedger holds the clinic-wide balances shown on the dashboard. They
@@ -44,7 +46,7 @@ func (s *Service) dashboardLedger(ctx context.Context) (dashboardLedger, error) 
 	for _, item := range []struct {
 		sql string
 		out *int64
-	}{{dashboardOutstandingSQL, &value.Outstanding}, {dashboardChargeOutstandingSQL, &value.ChargeOutstanding}, {dashboardUnallocatedCreditSQL, &value.UnallocatedCredit}} {
+	}{{dashboardOutstandingSQL, &value.Outstanding}, {core.ChargeOutstandingSQL, &value.ChargeOutstanding}, {core.UnallocatedCreditSQL, &value.UnallocatedCredit}} {
 		if err = tx.QueryRowContext(ctx, item.sql).Scan(item.out); err != nil {
 			return dashboardLedger{}, err
 		}

@@ -76,7 +76,15 @@ function GuardianFinancialRows({
             {kind === "payments" ? (
               <div>
                 <dt>{lang === "ar" ? "الطريقة" : "Method"}</dt>
-                <dd>{row.method || "—"}</dd>
+                <dd>
+                  {{
+                    cash: lang === "ar" ? "نقدي" : "Cash",
+                    transfer: lang === "ar" ? "تحويل" : "Transfer",
+                    card: lang === "ar" ? "بطاقة" : "Card",
+                  }[row.method as string] ||
+                    row.method ||
+                    "—"}
+                </dd>
               </div>
             ) : (
               <div>

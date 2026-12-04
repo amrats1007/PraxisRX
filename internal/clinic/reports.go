@@ -3,27 +3,55 @@ package clinic
 import (
 	"context"
 	"database/sql"
-	"github.com/misktech/praxisrx/internal/core"
-	"math"
-	"sort"
 	"time"
+
+	"github.com/misktech/praxisrx/internal/core"
 )
 
 const ReportMaxDays = 366
 
-// ReportData supplies one coherent read snapshot to HTTP and document exporters.
-// Callers enforce reports.read at their own authenticated boundary.
+type reportGroups uint8
+
+const (
+	reportVisits reportGroups = 1 << iota
+	reportBookings
+	reportQueue
+	reportFinance
+	reportClinical
+	reportAll = reportVisits | reportBookings | reportQueue | reportFinance | reportClinical
+)
+
+type reportOptions struct {
+	groups                reportGroups
+	includeAllocationRows bool
+	export                string
+}
+
+// ReportData supplies the complete legacy report in one read snapshot.
 func ReportData(ctx context.Context, e *core.Engine, from, to string) (map[string]any, error) {
-	return reportSnapshot(ctx, e, from, to, "")
+	return reportSnapshot(ctx, e, from, to, reportOptions{groups: reportAll, includeAllocationRows: true})
 }
 
-// ReportExportData uses the same period and transaction as the screen summary.
-// Matching detail rows are bounded with an explicit error, never truncated.
+// ReportExportData reads only the selected dataset and provenance in one
+// transaction. Detail exports fail explicitly when their row limit is exceeded.
 func ReportExportData(ctx context.Context, e *core.Engine, from, to, kind string) (map[string]any, error) {
-	return reportSnapshot(ctx, e, from, to, kind)
+	var groups reportGroups
+	switch kind {
+	case "appointments", "no-shows", "noShows":
+		groups = reportBookings
+	case "patient-volume", "patientVolume", "daily-visits":
+		groups = reportVisits
+	case "queue":
+		groups = reportQueue
+	case "financial":
+		groups = reportFinance
+	case "diagnoses", "vaccinations", "workload", "doctorWorkload":
+		groups = reportClinical
+	}
+	return reportSnapshot(ctx, e, from, to, reportOptions{groups: groups, export: kind})
 }
 
-func reportSnapshot(ctx context.Context, e *core.Engine, from, to, kind string) (map[string]any, error) {
+func reportSnapshot(ctx context.Context, e *core.Engine, from, to string, options reportOptions) (map[string]any, error) {
 	loc, err := time.LoadLocation("Africa/Cairo")
 	if err != nil {
 		return nil, err
@@ -47,7 +75,9 @@ func reportSnapshot(ctx context.Context, e *core.Engine, from, to, kind string) 
 	if calendarEnd.Sub(calendarStart) > (ReportMaxDays-1)*24*time.Hour {
 		return nil, core.E("invalid_dates", 400)
 	}
-	tx, err := e.DB.BeginTx(ctx, nil)
+	// Reconstruct civil midnight independently on Cairo's spring-forward day.
+	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, loc)
+	tx, err := e.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
@@ -56,17 +86,15 @@ func reportSnapshot(ctx context.Context, e *core.Engine, from, to, kind string) 
 	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM outbox").Scan(&sequence); err != nil {
 		return nil, err
 	}
-	// Construct the next civil midnight independently: Cairo's spring-forward
-	// midnight is normalized to 01:00, which AddDate would carry into tomorrow.
-	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, loc)
-	out, err := New(e).reportData(ctx, tx, start, end, from, to)
-	if err != nil {
+
+	snapshotAt := e.Now()
+	out := map[string]any{"from": from, "to": to, "asOf": coreTime(snapshotAt), "sourceEventSequence": sequence}
+	if err = buildReportData(ctx, tx, out, start, end, snapshotAt, from, to, options); err != nil {
 		return nil, err
 	}
-	out["sourceEventSequence"] = sequence
 	out["metadata"].(map[string]any)["sourceEventSequence"] = sequence
-	if kind != "" {
-		table, err := reportDetailTable(ctx, tx, kind, from, to, coreTime(start), coreTime(end))
+	if options.export != "" {
+		table, err := reportDetailTable(ctx, tx, options.export, from, to, coreTime(start), coreTime(end))
 		if err != nil {
 			return nil, err
 		}
@@ -79,245 +107,70 @@ func reportSnapshot(ctx context.Context, e *core.Engine, from, to, kind string) 
 
 const reportFamilies = "WITH RECURSIVE family(root_id,id) AS (SELECT id,id FROM patients WHERE canonical_id IS NULL UNION SELECT f.root_id,p.id FROM patients p JOIN family f ON p.canonical_id=f.id) "
 const periodCreated = "substr(created_at,1,19)>=substr(?,1,19) AND substr(created_at,1,19)<substr(?,1,19)"
+const reportVisitPeriod = "substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)"
 
-const reportAppointments = " FROM appointments a LEFT JOIN appointment_booking_positions bp ON bp.appointment_id=a.id WHERE "
-const periodAppointments = "((bp.booking_day>=? AND bp.booking_day<=?) OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))"
+// Saved booking days take precedence even for inactive positions. Only legacy
+// appointments use the start-time range.
+const reportAppointmentPeriod = `WITH period_appointments(id,booking_day,booking_order) AS (
+ SELECT appointment_id,booking_day,booking_order FROM appointment_booking_positions WHERE booking_day>=? AND booking_day<=?
+ UNION ALL
+ SELECT a.id,NULL,NULL FROM appointments a WHERE substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)
+   AND NOT EXISTS(SELECT 1 FROM appointment_booking_positions bp WHERE bp.appointment_id=a.id)
+) `
 
-func (s *Service) reportData(ctx context.Context, tx *sql.Tx, start, end time.Time, from, to string) (map[string]any, error) {
+func buildReportData(ctx context.Context, tx *sql.Tx, out map[string]any, start, end, snapshotAt time.Time, from, to string, options reportOptions) error {
 	a, b := coreTime(start), coreTime(end)
-	snapshotAt := s.E.Now()
-	out := map[string]any{"from": from, "to": to, "asOf": coreTime(snapshotAt)}
-	counts := map[string]int64{}
-	queries := []struct {
-		Key, SQL string
-		Args     []any
-	}{
-		{"visits", "SELECT COUNT(*) FROM visits WHERE substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
-		{"patientVolume", reportFamilies + "SELECT COUNT(DISTINCT f.root_id) FROM visits v JOIN family f ON f.id=v.patient_id WHERE substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
-		{"patientsRegistered", "SELECT COUNT(*) FROM patients WHERE " + periodCreated, []any{a, b}},
-		{"appointmentCount", "SELECT COUNT(*)" + reportAppointments + periodAppointments, []any{from, to, a, b}},
-		{"cancelledAppointments", "SELECT COUNT(*)" + reportAppointments + "a.status='cancelled' AND " + periodAppointments, []any{from, to, a, b}},
-		{"noShows", "SELECT COUNT(*)" + reportAppointments + "a.status IN ('no_show','noshow') AND " + periodAppointments, []any{from, to, a, b}},
-		{"lateArrivals", "SELECT COUNT(*)" + reportAppointments + "a.status IN ('no_show','noshow') AND a.arrived_at IS NOT NULL AND " + periodAppointments, []any{from, to, a, b}},
-		{"receiptsMinor", "SELECT COALESCE(SUM(amount_minor),0) FROM payments WHERE " + periodCreated, []any{a, b}},
-		{"refundsMinor", "SELECT COALESCE(SUM(amount_minor),0) FROM refunds WHERE status='executed' AND substr(executed_at,1,19)>=substr(?,1,19) AND substr(executed_at,1,19)<substr(?,1,19)", []any{a, b}},
-		{"chargesMinor", "SELECT COALESCE(SUM(amount_minor),0) FROM charges WHERE " + periodCreated, []any{a, b}},
-		{"allocationsMinor", "SELECT COALESCE(SUM(amount_minor),0) FROM payment_allocations WHERE " + periodCreated, []any{a, b}},
-		{"netAllocatedMinor", "SELECT COALESCE(SUM(amount_minor),0) FROM payment_allocations", nil},
-		{"outstandingMinor", "SELECT COALESCE(SUM(c.amount_minor+COALESCE((SELECT SUM(x.amount_minor) FROM charges x WHERE x.original_id=c.id),0)-COALESCE((SELECT SUM(x.amount_minor) FROM payment_allocations x WHERE x.charge_id=c.id),0)),0) FROM charges c WHERE c.original_id IS NULL", nil},
-		{"accountBalanceMinor", "SELECT COALESCE((SELECT SUM(amount_minor) FROM charges),0)-COALESCE((SELECT SUM(amount_minor) FROM payments),0)+COALESCE((SELECT SUM(amount_minor) FROM refunds WHERE status='executed'),0)", nil},
-		{"unallocatedMinor", "SELECT COALESCE(SUM(p.amount_minor-COALESCE((SELECT SUM(r.amount_minor) FROM refunds r WHERE r.payment_id=p.id AND r.status='executed'),0)-COALESCE((SELECT SUM(a.amount_minor) FROM payment_allocations a WHERE a.payment_id=p.id),0)),0) FROM payments p", nil},
-		{"waitingCount", "SELECT COUNT(*) FROM visits WHERE status='waiting' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
-		{"cancelledVisits", "SELECT COUNT(*) FROM visits WHERE status='cancelled' AND substr(arrived_at,1,19)>=substr(?,1,19) AND substr(arrived_at,1,19)<substr(?,1,19)", []any{a, b}},
-	}
-	for _, q := range queries {
-		var n int64
-		if err := tx.QueryRowContext(ctx, q.SQL, q.Args...).Scan(&n); err != nil {
-			return nil, err
-		}
-		counts[q.Key] = n
-	}
-	for _, key := range []string{"visits", "patientVolume", "patientsRegistered", "appointmentCount", "cancelledAppointments", "cancelledVisits", "noShows", "lateArrivals", "receiptsMinor", "refundsMinor", "chargesMinor", "outstandingMinor"} {
-		out[key] = counts[key]
-	}
-	out["netMinor"] = counts["receiptsMinor"] - counts["refundsMinor"]
-	rate := float64(0)
-	eligible := counts["appointmentCount"] - counts["cancelledAppointments"]
-	if eligible > 0 {
-		rate = float64(counts["noShows"]) / float64(eligible)
-	}
-	out["noShowRate"] = rate
-	out["unarrivedNoShows"] = counts["noShows"] - counts["lateArrivals"]
-	activity, err := reportVisitActivity(ctx, tx, start, end, from, to)
-	if err != nil {
-		return nil, err
-	}
-	for key, value := range activity {
-		out[key] = value
-	}
-	sessions, err := rows(ctx, tx, "SELECT rs.entered_at,rs.exited_at,v.arrived_at,NOT EXISTS(SELECT 1 FROM room_sessions prior WHERE prior.visit_id=rs.visit_id AND (julianday(prior.entered_at)<julianday(rs.entered_at) OR (julianday(prior.entered_at)=julianday(rs.entered_at) AND prior.id<rs.id))) AS first_entry,EXISTS(SELECT 1 FROM room_session_closures automatic WHERE automatic.session_id=rs.id) AS automatic_release FROM room_sessions rs JOIN visits v ON v.id=rs.visit_id WHERE substr(rs.entered_at,1,19)<substr(?,1,19) AND (rs.exited_at IS NULL OR substr(rs.exited_at,1,19)>=substr(?,1,19))", b, a)
-	if err != nil {
-		return nil, err
-	}
-	var roomMinutes, waitTotal float64
-	var enteredCount, completedCount, invalidIntervals int
-	waits := []float64{}
-	for _, session := range sessions {
-		entered, err := parseTime(session["enteredAt"].(string))
+	var visits, waiting, arrived int64
+	if options.groups&reportVisits != 0 {
+		activity, err := reportVisitActivity(ctx, tx, start, end)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		exited := snapshotAt
-		if value, ok := session["exitedAt"].(string); ok {
-			exited, err = parseTime(value)
-			if err != nil {
-				return nil, err
-			}
-			if session["automaticRelease"] != int64(1) && !exited.Before(start) && exited.Before(end) {
-				completedCount++
-			}
+		for key, value := range activity {
+			out[key] = value
 		}
-		left, right := entered, exited
-		if left.Before(start) {
-			left = start
-		}
-		if right.After(end) {
-			right = end
-		}
-		if right.After(left) {
-			roomMinutes += right.Sub(left).Minutes()
-		}
-		if !entered.Before(start) && entered.Before(end) {
-			enteredCount++
-			if session["firstEntry"] != int64(1) {
-				continue
-			}
-			arrived, err := parseTime(session["arrivedAt"].(string))
-			if err != nil {
-				return nil, err
-			}
-			if entered.Before(arrived) {
-				invalidIntervals++
-				continue
-			}
-			wait := entered.Sub(arrived).Minutes()
-			waits = append(waits, wait)
-			waitTotal += wait
-		}
-	}
-	average, p95 := float64(0), float64(0)
-	if len(waits) > 0 {
-		average = waitTotal / float64(len(waits))
-		sort.Float64s(waits)
-		p95 = waits[int(math.Ceil(float64(len(waits))*0.95))-1]
-	}
-	out["queue"] = map[string]any{"enteredCount": enteredCount, "completedCount": completedCount, "waitingCount": counts["waitingCount"], "waitMinutes": waitTotal, "averageWaitMinutes": average, "p95WaitMinutes": p95, "waitSampleCount": len(waits), "roomMinutes": roomMinutes, "roomSessionSampleCount": len(sessions), "invalidIntervals": invalidIntervals}
-	out["roomMinutes"] = roomMinutes
-	out["queueWaitMinutes"] = waitTotal
-	byMethod, err := rows(ctx, tx, "SELECT method,COUNT(*) AS count,SUM(amount_minor) AS total_minor FROM payments WHERE "+periodCreated+" GROUP BY method ORDER BY method", a, b)
-	if err != nil {
-		return nil, err
-	}
-	allocations, err := rows(ctx, tx, "SELECT * FROM payment_allocations WHERE "+periodCreated+" ORDER BY rowid", a, b)
-	if err != nil {
-		return nil, err
-	}
-	out["financial"] = map[string]any{"chargesMinor": counts["chargesMinor"], "receiptsMinor": counts["receiptsMinor"], "refundsMinor": counts["refundsMinor"], "netMinor": counts["receiptsMinor"] - counts["refundsMinor"], "allocationsMinor": counts["allocationsMinor"], "netAllocatedMinor": counts["netAllocatedMinor"], "unallocatedMinor": counts["unallocatedMinor"], "outstandingMinor": counts["outstandingMinor"], "accountBalanceMinor": counts["accountBalanceMinor"], "receiptsByMethod": byMethod, "allocations": allocations}
-	clinical, err := rows(ctx, tx, "SELECT r.id,r.visit_id,r.body FROM records r LEFT JOIN visits v ON v.id=r.visit_id WHERE r.status='saved' AND NOT EXISTS(SELECT 1 FROM records child WHERE child.source_id=r.id AND child.status='saved' AND child.patient_id=r.patient_id AND child.kind=r.kind AND COALESCE(child.visit_id,'')=COALESCE(r.visit_id,'')) AND ((v.id IS NOT NULL AND substr(v.arrived_at,1,19)>=substr(?,1,19) AND substr(v.arrived_at,1,19)<substr(?,1,19)) OR (v.id IS NULL AND substr(r.created_at,1,19)>=substr(?,1,19) AND substr(r.created_at,1,19)<substr(?,1,19)))", a, b, a, b)
-	if err != nil {
-		return nil, err
-	}
-	diagnosisCounts := map[string]int{}
-	diagnosisMetadata := map[string]diagnosisEntry{}
-	seen := map[string]bool{}
-	for _, record := range clinical {
-		body, ok := record["body"].(map[string]any)
-		if !ok {
-			continue
-		}
-		identity := record["id"].(string)
-		if visit, ok := record["visitId"].(string); ok {
-			identity = visit
-		}
-		for _, entry := range diagnosisLabels(body) {
-			key := entry.Stage + "\x00" + entry.Label
-			diagnosisMetadata[key] = entry
-			dedup := identity + "\x00" + key
-			if !seen[dedup] {
-				seen[dedup] = true
-				diagnosisCounts[key]++
+		for _, row := range activity["visitsByStatus"].([]map[string]any) {
+			count := row["count"].(int64)
+			visits += count
+			switch row["status"] {
+			case "waiting":
+				waiting = count
+			case "cancelled":
+				out["cancelledVisits"] = count
 			}
 		}
-	}
-	keys := []string{}
-	for key := range diagnosisCounts {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	diagnoses := []map[string]any{}
-	for _, key := range keys {
-		for i := range key {
-			if key[i] == 0 {
-				metadata := diagnosisMetadata[key]
-				diagnoses = append(diagnoses, map[string]any{"stage": key[:i], "label": key[i+1:], "labelAr": metadata.LabelAr, "labelEn": metadata.LabelEn, "count": diagnosisCounts[key]})
-				break
-			}
+		out["visits"] = visits
+		if out["cancelledVisits"] == nil {
+			out["cancelledVisits"] = int64(0)
+		}
+	} else if options.groups&reportQueue != 0 {
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*),COUNT(*) FILTER (WHERE status='waiting') FROM visits WHERE "+reportVisitPeriod, a, b).Scan(&visits, &waiting); err != nil {
+			return err
 		}
 	}
-	out["diagnoses"] = diagnoses
-	workload, err := rows(ctx, tx, "SELECT u.id AS actor_id,u.name AS actor_name,(SELECT COUNT(DISTINCT a.resource) FROM audit a WHERE a.actor_id=u.id AND a.action='visit.finish' AND substr(a.created_at,1,19)>=substr(?,1,19) AND substr(a.created_at,1,19)<substr(?,1,19)) AS finished_visits,(SELECT COUNT(*) FROM records r WHERE r.created_by=u.id AND substr(r.created_at,1,19)>=substr(?,1,19) AND substr(r.created_at,1,19)<substr(?,1,19)) AS saved_records FROM users u WHERE u.portal='staff' ORDER BY u.name,u.id", a, b, a, b)
-	if err != nil {
-		return nil, err
-	}
-	activeWorkload := []map[string]any{}
-	for _, item := range workload {
-		if item["finishedVisits"].(int64) > 0 || item["savedRecords"].(int64) > 0 {
-			activeWorkload = append(activeWorkload, item)
+	if options.groups&reportBookings != 0 {
+		var err error
+		arrived, err = reportBookingActivity(ctx, tx, out, from, to, a, b)
+		if err != nil {
+			return err
 		}
 	}
-	out["doctorWorkload"] = activeWorkload
-	vaccinations, err := reportVaccinationRegistrations(ctx, tx, a, b)
-	if err != nil {
-		return nil, err
+	if options.groups&reportQueue != 0 {
+		if err := reportQueueActivity(ctx, tx, out, start, end, snapshotAt, waiting); err != nil {
+			return err
+		}
 	}
-	out["vaccinations"] = vaccinations
-	if err := addReportMetricContract(ctx, tx, out, from, to, a, b); err != nil {
-		return nil, err
+	if options.groups&reportFinance != 0 {
+		if err := reportFinanceActivity(ctx, tx, out, a, b, options.includeAllocationRows); err != nil {
+			return err
+		}
 	}
-	return out, nil
+	if options.groups&reportClinical != 0 {
+		if err := reportClinicalActivity(ctx, tx, out, a, b); err != nil {
+			return err
+		}
+	}
+	return addReportMetricContract(ctx, tx, out, options.groups, from, to, a, b, visits, arrived)
 }
+
 func coreTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
-
-type diagnosisEntry struct{ Label, Stage, LabelAr, LabelEn string }
-
-func diagnosisLabels(body map[string]any) []diagnosisEntry {
-	out := []diagnosisEntry{}
-	if required(textField(body, "diagnosisId")) {
-		ar, en := textField(body, "diagnosisNameAr"), textField(body, "diagnosisNameEn")
-		label := ar
-		if label == "" {
-			label = en
-		} else if en != "" && en != ar {
-			label += " / " + en
-		}
-		if required(label) {
-			stage := textField(body, "diagnosisType")
-			if stage == "" {
-				stage = "assessment"
-			}
-			out = append(out, diagnosisEntry{Label: label, Stage: stage, LabelAr: ar, LabelEn: en})
-		}
-	}
-	var extract func(any, string)
-	extract = func(value any, stage string) {
-		switch v := value.(type) {
-		case string:
-			if required(v) {
-				out = append(out, diagnosisEntry{Label: v, Stage: stage})
-			}
-		case []any:
-			for _, entry := range v {
-				extract(entry, stage)
-			}
-		case map[string]any:
-			if s, ok := v["stage"].(string); ok && required(s) {
-				stage = s
-			}
-			label, _ := v["name"].(string)
-			if label == "" {
-				label, _ = v["label"].(string)
-			}
-			if label == "" {
-				label, _ = v["text"].(string)
-			}
-			if required(label) {
-				out = append(out, diagnosisEntry{Label: label, Stage: stage})
-			}
-		}
-	}
-	extract(body["diagnosis"], "assessment")
-	extract(body["diagnoses"], "assessment")
-	extract(body["provisionalDiagnosis"], "provisional")
-	extract(body["finalDiagnosis"], "final")
-	return out
-}

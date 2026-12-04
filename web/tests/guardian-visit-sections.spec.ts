@@ -28,6 +28,41 @@ const record = (id: string, kind: string, body: object) => ({
   body: JSON.stringify(body),
 });
 
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 375, height: 760 },
+    screen: { width: 375, height: 760 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test("a long patient name keeps whole words, with the visit tags below it", async ({
+    page,
+  }) => {
+    const name = "يوسف أحمد محمد عبد الرحمن";
+    await guardianWorkspaceFixture(page, { lang: "ar" });
+    await page.route("**/api/v1/guardian/visits?**", (route) =>
+      route.fulfill({ json: { data: [{ ...visit, patientName: name }] } }),
+    );
+    await page.goto("/guardian/visits");
+    await expect(page.locator("html")).toHaveAttribute("data-device", "phone");
+    // Each detail is its own tile on a phone.
+    await expect(
+      page.locator(".patient-visit-details tr").first().locator("td"),
+    ).toHaveCount(1);
+    await page.getByRole("button", { name: /^تفاصيل زيارة / }).click();
+    const summary = page.getByRole("region", { name: "ملخص الزيارة" });
+    const box = async (selector: string) =>
+      (await summary.locator(selector).first().boundingBox())!;
+    const heading = await box("h2");
+    const tags = await box(".guardian-booking-tags");
+    expect(heading.height).toBeLessThan(40);
+    expect(tags.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+    const back = (await page.locator(".guardian-visit-back").boundingBox())!;
+    expect(back.height).toBeGreaterThanOrEqual(44);
+    expect(back.y + back.height).toBeLessThan((await summary.boundingBox())!.y);
+  });
+});
+
 for (const lang of ["ar", "en"] as const) {
   test(`${lang} guardian visit summary aligns its back button, patient name and badges`, async ({
     page,
@@ -84,6 +119,16 @@ for (const lang of ["ar", "en"] as const) {
         };
       });
       const { name, badges, tags, summaryCard, backButton } = layout;
+      if (width === 390) {
+        // A phone stacks the back button, the name and the badges.
+        expect(backButton.bottom).toBeLessThan(summaryCard.top);
+        expect(name.bottom).toBeLessThanOrEqual(badges.top);
+        expect(ar ? tags[0].rect.right : tags[0].rect.left).toBeCloseTo(
+          ar ? name.right : name.left,
+          0,
+        );
+        continue;
+      }
       const date = tags[0].rect;
       expect(tags[0].date).toBe(true);
       const last = tags[tags.length - 1].rect;
@@ -421,7 +466,9 @@ for (const lang of ["ar", "en"] as const) {
     ).toBeVisible();
     const followup = section(ar ? "المتابعة" : "Follow-up");
     await expect(followup.getByText("Sentinel follow-up")).toBeVisible();
-    await expect(followup.locator('[data-record-field="notes"]')).toHaveCount(0);
+    await expect(followup.locator('[data-record-field="notes"]')).toHaveCount(
+      0,
+    );
     await expect(followup.locator(".record-body")).toHaveCSS(
       "margin-block-start",
       "0px",

@@ -628,7 +628,13 @@ html:is([data-device="phone"], [data-device="tablet"]) .guardian-confirmed-date 
 }
 
 /* -------------------------------------------------------------- Responsive */
-/* Wide screens keep the request form in view while the lists scroll. */
+@media (min-width: 1101px) {
+  .guardian-booking-side[data-follow-scroll] {
+    position: sticky;
+    /* Let tall lists scroll through the viewport before they stick. */
+    top: min(20px, calc(100dvh - var(--booking-lists-height) - 20px));
+  }
+}
 @media (min-width: 1101px) and (min-height: 760px) {
   .guardian-booking-form-card {
     position: sticky;

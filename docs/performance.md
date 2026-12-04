@@ -178,3 +178,80 @@ Browser checks load every named family for Arabic and Latin in Chromium and
 WebKit. They verify successful FontFace loading, not physical print appearance.
 The final clinic load run and exact current build evidence are recorded in
 `selected-upgrades-status.md` and `.local/selected-upgrades-20261114/`.
+
+## Report, startup, and messaging acceptance — 2026-12-04
+
+The web reports request one authorized section. `view=summary` returns the
+permitted aggregates and snapshot metadata, with allocation details available
+through the existing bounded export. Requests without `view` still return
+the complete report. Report-date range indexes preserve Cairo civil boundaries.
+The same read transaction supplies each response's source-event sequence and
+metrics.
+
+The production build serves shared CSS on startup and loads ordered page
+styles with the corresponding modules. The growth reference tables use a
+lossless packed representation, covered by exact round-trip tests for both
+source datasets. Go serves compressed public build files directly when
+available. The service worker verifies each file's length and hash, can reuse
+matching immutable assets from its previous version or the HTTP cache, and
+activates after preparing the complete public build.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| All-section day summary, HTTP median | 4.40 s | 0.63 s |
+| All-section year summary, HTTP median | 7.47 s | 3.04 s |
+| All-section year summary response body | 15,911,555 bytes | 30,869 bytes |
+| 6,000-appointment CSV export, HTTP median | 5.63 s | 0.097 s |
+| Initial CSS, estimated gzip | 120,721 bytes | 35,731 bytes |
+| Initial JavaScript, estimated gzip | 200,371 bytes | 197,825 bytes |
+| All JavaScript, estimated gzip | 832,267 bytes | 762,618 bytes |
+| Guardian mobile sign-in ready, cold median of paired runs | 4.16 s | 3.71 s |
+| Guardian mobile home ready, cold median of paired runs | 4.69 s | 4.34 s |
+| Staff messages summary, p95 at 10,000 conversations | 271.03 ms | 3.22 ms |
+| Staff inbox search for a single match, p95 at 10,000 conversations | 82.07 ms | 3.83 ms |
+| Highest request p95 during backup, 10 concurrent clients | 210.41 ms | 145.69 ms |
+| Highest request p95 during backup, 20 concurrent clients | 388.77 ms | 269.51 ms |
+| PWA first-visit public response bytes through worker activation, Chromium | 4,939,501 bytes | 3,902,715 bytes |
+| PWA first-visit public response bytes through worker activation, WebKit | 5,160,646 bytes | 4,391,911 bytes |
+
+The report runs used the same synthetic 100,000-visit archive and measure a
+full response over loopback. The new report gate checks seven measured
+requests per case after a warm-up. It caps p95 at 2 s for the day, 5 s for the
+year, and 2.5 s for the 30-day CSV. Each summary is capped at 128 KiB. The
+messaging performance sample contains 20 messages in each conversation.
+Separate regressions cover ordering and unread counts for each reader.
+
+Both mixed-load runs used 100,000 archived visits and finished below the
+1-second p95 limit for each of seven operations, including during backup.
+The 20-client database was 817.07 MiB with the new indexes, up from 794.24 MiB.
+Both 20-client runs logged a workday reconciliation error during fixture
+seeding and went on to pass durability and SQLite integrity checks.
+
+The guardian readiness tests use a fresh browser context, Pixel 7 viewport
+and touch settings, 4× CPU slowdown, a 1.6 Mbit/s downlink, a 0.75 Mbit/s
+uplink and a 150 ms network delay. The current limits are 6 s for the
+sign-in form and 6.5 s for the authenticated home. Dedicated offline tests
+verify worker activation, the complete public catalogue, and navigation
+after a temporary synthetic server stops.
+
+The PWA comparisons use three fresh browser contexts per build and engine.
+Splitting CSS increased the full offline catalogue from 89 to 121 cached
+entries. Activation medians on the local host were 491 ms and 624 ms before
+and after in Chromium, and 675 ms and 564 ms in WebKit. Both engines restored
+the shell after disconnection. The compressed public response bodies above
+measure actual transfer from the local Go host.
+
+Run the existing bundle and browser gates from `web`. The following command
+runs the report and mixed clinic load tests from the repository root.
+
+```powershell
+$env:PRAXISRX_PERF_VISITS='100000'
+$env:PRAXISRX_PERF_CLIENTS='10'
+$env:PRAXISRX_PERF_ROUNDS='10'
+./scripts/test-go.ps1 ./internal/app -run '^TestClinic(Performance|ReportPerformance)$' -count=1 -v -timeout=25m
+```
+
+The performance workflow runs these checks weekly and on manual dispatch with
+synthetic data on Windows. The Windows pull-request workflow verifies bundle
+sizes, browser startup and offline transitions.
+[Scheduled performance workflow](../.github/workflows/performance.yml)

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"encoding/binary"
 	"errors"
 	"io"
 	"mime"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
 )
 
 // Guardian messages: each guardian account has one conversation with the
@@ -28,6 +30,7 @@ const (
 	maxMessageRunes    = 4000
 	messagePageDefault = 50
 	messagePageMax     = 100
+	messageAudioType   = "audio/wav"
 )
 
 type messageFile struct {
@@ -87,11 +90,12 @@ type conversationDetail struct {
 }
 
 type inboxPreview struct {
-	Body         string `json:"body"`
-	AuthorPortal string `json:"authorPortal"`
-	AuthorName   string `json:"authorName"`
-	AuthorNameEn string `json:"authorNameEn"`
-	FileName     string `json:"fileName,omitempty"`
+	Body          string `json:"body"`
+	AuthorPortal  string `json:"authorPortal"`
+	AuthorName    string `json:"authorName"`
+	AuthorNameEn  string `json:"authorNameEn"`
+	FileName      string `json:"fileName,omitempty"`
+	FileMediaType string `json:"fileMediaType,omitempty"`
 }
 
 type inboxConversation struct {
@@ -208,6 +212,41 @@ func messageChildren(ctx context.Context, q core.AccessQueryer, guardians []stri
 func likePattern(search string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
 }
+
+// messageSearchCandidates finds matching guardian IDs through account fields or
+// linked child names. FTS only narrows the search; LIKE preserves literal
+// substring matching and SQLite's existing case rules on the source fields.
+func messageSearchCandidates(search string, verifiedOnly bool) (string, []any) {
+	query := `WITH `
+	users, patients := `users u`, `patients p`
+	var args []any
+	if match, indexed := identity.SearchTrigramQuery(search); indexed {
+		query += `matches(source,source_id) AS MATERIALIZED (
+ SELECT s.source,s.source_id FROM family_message_search_fts f
+ CROSS JOIN family_message_search_sources s ON s.id=f.rowid WHERE family_message_search_fts MATCH ?
+ ), `
+		users = `matches m CROSS JOIN users u ON m.source='user' AND u.id=m.source_id`
+		patients = `matches m CROSS JOIN patients p ON m.source='patient' AND p.id=m.source_id`
+		args = append(args, match)
+	}
+	verified := ""
+	if verifiedOnly {
+		verified = ` AND b.verified_by<>'' AND b.verified_at<>''`
+	}
+	like := likePattern(search)
+	return query + `matching_guardians(id) AS (
+ SELECT u.id FROM ` + users + ` WHERE u.name LIKE ? ESCAPE '\' OR u.name_en LIKE ? ESCAPE '\' OR u.phone LIKE ? ESCAPE '\'
+ UNION
+ SELECT b.guardian_id FROM ` + patients + ` CROSS JOIN bindings b ON b.patient_id=p.id
+ WHERE p.name LIKE ? ESCAPE '\' AND b.revoked_at IS NULL` + verified + `
+ )`, append(args, like, like, like, like)
+}
+
+// The last guardian sequence usually determines whether staff owe a reply.
+// For historical rows with a lagging last_seq, inspect the exact stored latest
+// message, as the inbox preview does.
+const messageAwaitingReply = `CASE WHEN c.last_guardian_seq<=c.last_seq THEN c.last_guardian_seq=c.last_seq
+ ELSE EXISTS(SELECT 1 FROM family_conversation_messages m WHERE m.conversation_id=c.id AND m.author_portal='guardian' AND m.seq=c.last_seq) END`
 
 func messageLimit(r *http.Request) int {
 	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -350,34 +389,42 @@ func (a *App) staffInbox(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
-	where := []string{"last_seq>0"}
-	args := []any{user.ID}
+	where := []string{"c.last_seq>0"}
 	switch filter {
 	case "", "all":
 	case "awaiting":
-		where = append(where, "author_portal='guardian'")
+		where = append(where, messageAwaitingReply)
 	case "unread":
-		where = append(where, "unread>0")
+		where = append(where, `c.last_guardian_seq>MAX(COALESCE(r.seq,0),0)`)
 	default:
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
+	query := `WITH `
+	// The unsearched inbox can stop at the first 200 qualifying conversations
+	// in recency order. The summary's unread index would require an archive sort.
+	source := `family_conversations c INDEXED BY family_conversation_recent`
+	var args []any
 	if search != "" {
-		like := likePattern(search)
-		where = append(where, `(name LIKE ? ESCAPE '\' OR name_en LIKE ? ESCAPE '\' OR phone LIKE ? ESCAPE '\' OR EXISTS(SELECT 1 FROM bindings b JOIN patients p ON p.id=b.patient_id WHERE b.guardian_id=x.guardian_id AND b.revoked_at IS NULL AND p.name LIKE ? ESCAPE '\'))`)
-		args = append(args, like, like, like, like)
+		query, args = messageSearchCandidates(search, false)
+		query += ", "
+		source = `matching_guardians g CROSS JOIN family_conversations c ON c.guardian_id=g.id`
 	}
-	// The derived table lets filters use the computed unread count.
-	query := `SELECT id,guardian_id,name,name_en,phone,active,has_avatar,last_seq,last_message_at,unread,counterpart,body,author_portal,author_name,author_name_en,file_name FROM (
- SELECT c.id AS id,c.guardian_id AS guardian_id,u.name AS name,u.name_en AS name_en,u.phone AS phone,u.active AS active,EXISTS(SELECT 1 FROM account_photos WHERE user_id=u.id) AS has_avatar,c.last_seq AS last_seq,c.last_message_at AS last_message_at,
- (SELECT COUNT(*) FROM family_conversation_messages m WHERE m.conversation_id=c.id AND m.author_portal='guardian' AND m.seq>COALESCE(r.seq,0)) AS unread,
- COALESCE((SELECT g.seq FROM family_conversation_reads g WHERE g.conversation_id=c.id AND g.user_id=c.guardian_id),0) AS counterpart,
- COALESCE(lm.body,'') AS body,COALESCE(lm.author_portal,'') AS author_portal,COALESCE(au.name,'') AS author_name,COALESCE(au.name_en,'') AS author_name_en,COALESCE(lm.file_name,'') AS file_name
- FROM family_conversations c JOIN users u ON u.id=c.guardian_id
+	// Compute counts, receipts and previews only for the selected page.
+	query += `inbox_page AS MATERIALIZED (
+ SELECT c.id,c.guardian_id,u.name,u.name_en,u.phone,u.active,c.last_seq,c.last_message_at,COALESCE(r.seq,0) AS read_seq
+ FROM ` + source + ` CROSS JOIN users u ON u.id=c.guardian_id
  LEFT JOIN family_conversation_reads r ON r.conversation_id=c.id AND r.user_id=?
+ WHERE ` + strings.Join(where, " AND ") + ` ORDER BY c.last_message_at DESC,c.id LIMIT 200
+ ) SELECT c.id,c.guardian_id,c.name,c.name_en,c.phone,c.active,
+ EXISTS(SELECT 1 FROM account_photos WHERE user_id=c.guardian_id),c.last_seq,c.last_message_at,
+ (SELECT COUNT(*) FROM family_conversation_messages m WHERE m.conversation_id=c.id AND m.author_portal='guardian' AND m.seq>c.read_seq),
+ COALESCE((SELECT g.seq FROM family_conversation_reads g WHERE g.conversation_id=c.id AND g.user_id=c.guardian_id),0),
+ COALESCE(lm.body,''),COALESCE(lm.author_portal,''),COALESCE(au.name,''),COALESCE(au.name_en,''),COALESCE(lm.file_name,''),COALESCE(lm.file_media_type,'')
+ FROM inbox_page c
  LEFT JOIN family_conversation_messages lm ON lm.conversation_id=c.id AND lm.seq=c.last_seq
- LEFT JOIN users au ON au.id=lm.author_id) x WHERE ` + strings.Join(where, " AND ") + ` ORDER BY last_message_at DESC,id LIMIT 200`
-	rows, err := a.Engine.DB.QueryContext(r.Context(), query, args...)
+ LEFT JOIN users au ON au.id=lm.author_id ORDER BY c.last_message_at DESC,c.id`
+	rows, err := a.Engine.DB.QueryContext(r.Context(), query, append(args, user.ID)...)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -387,7 +434,7 @@ func (a *App) staffInbox(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var item inboxConversation
 		var preview inboxPreview
-		if err = rows.Scan(&item.ID, &item.Guardian.ID, &item.Guardian.Name, &item.Guardian.NameEn, &item.Guardian.Phone, &item.Guardian.Active, &item.Guardian.HasAvatar, &item.LastSeq, &item.LastMessageAt, &item.Unread, &item.CounterpartReadSeq, &preview.Body, &preview.AuthorPortal, &preview.AuthorName, &preview.AuthorNameEn, &preview.FileName); err != nil {
+		if err = rows.Scan(&item.ID, &item.Guardian.ID, &item.Guardian.Name, &item.Guardian.NameEn, &item.Guardian.Phone, &item.Guardian.Active, &item.Guardian.HasAvatar, &item.LastSeq, &item.LastMessageAt, &item.Unread, &item.CounterpartReadSeq, &preview.Body, &preview.AuthorPortal, &preview.AuthorName, &preview.AuthorNameEn, &preview.FileName, &preview.FileMediaType); err != nil {
 			rows.Close()
 			core.Fail(w, r, err)
 			return
@@ -427,10 +474,14 @@ func (a *App) staffMessageSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var unread, awaiting int
+	// Everyone starts unread on conversations with guardian messages; only
+	// this staff member's receipts can mark those conversations caught up.
 	err := a.Engine.DB.QueryRowContext(r.Context(), `SELECT
- COALESCE(SUM(EXISTS(SELECT 1 FROM family_conversation_messages m WHERE m.conversation_id=c.id AND m.author_portal='guardian' AND m.seq>COALESCE((SELECT seq FROM family_conversation_reads WHERE conversation_id=c.id AND user_id=?),0))),0),
- COALESCE(SUM(EXISTS(SELECT 1 FROM family_conversation_messages m WHERE m.conversation_id=c.id AND m.seq=c.last_seq AND m.author_portal='guardian')),0)
- FROM family_conversations c WHERE c.last_seq>0`, user.ID).Scan(&unread, &awaiting)
+ COUNT(*) - (SELECT COUNT(*) FROM family_conversation_reads r
+ CROSS JOIN family_conversations seen ON seen.id=r.conversation_id
+ WHERE r.user_id=? AND seen.last_seq>0 AND seen.last_guardian_seq>0 AND r.seq>=seen.last_guardian_seq),
+ COALESCE(SUM(`+messageAwaitingReply+`),0)
+ FROM family_conversations c WHERE c.last_seq>0 AND c.last_guardian_seq>0`, user.ID).Scan(&unread, &awaiting)
 	core.Handle(w, r, map[string]int{"unread": unread, "awaiting": awaiting}, err)
 }
 
@@ -446,11 +497,17 @@ func (a *App) staffMessageGuardians(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("invalid_input", 400))
 		return
 	}
-	like := likePattern(search)
-	rows, err := a.Engine.DB.QueryContext(r.Context(), `SELECT DISTINCT u.id,u.name,u.name_en,u.phone,u.active,EXISTS(SELECT 1 FROM account_photos WHERE user_id=u.id) FROM users u JOIN bindings b ON b.guardian_id=u.id JOIN patients p ON p.id=b.patient_id
- WHERE u.portal='guardian' AND u.active=1 AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>''
- AND (u.name LIKE ? ESCAPE '\' OR u.name_en LIKE ? ESCAPE '\' OR u.phone LIKE ? ESCAPE '\' OR p.name LIKE ? ESCAPE '\')
- ORDER BY u.name,u.id LIMIT 30`, like, like, like, like)
+	query, source := "", "users u"
+	var args []any
+	if search != "" {
+		query, args = messageSearchCandidates(search, true)
+		source = `matching_guardians g CROSS JOIN users u ON u.id=g.id`
+	}
+	query += ` SELECT u.id,u.name,u.name_en,u.phone,u.active,EXISTS(SELECT 1 FROM account_photos WHERE user_id=u.id) FROM ` + source + `
+ WHERE u.portal='guardian' AND u.active=1 AND EXISTS(SELECT 1 FROM bindings b JOIN patients p ON p.id=b.patient_id
+ WHERE b.guardian_id=u.id AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'')
+ ORDER BY u.name,u.id LIMIT 30`
+	rows, err := a.Engine.DB.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
@@ -522,9 +579,16 @@ func readMessageInput(r *http.Request, w http.ResponseWriter) (messageInput, err
 		if err != nil {
 			return in, core.E("attachment_size", 400)
 		}
-		in.media, in.content, err = validateUploadedFile(r.Context(), content)
-		if err != nil {
-			return in, err
+		if http.DetectContentType(content) == "audio/wave" {
+			if err := validateMessageAudio(content); err != nil {
+				return in, err
+			}
+			in.media, in.content = messageAudioType, content
+		} else {
+			in.media, in.content, err = validateUploadedFile(r.Context(), content)
+			if err != nil {
+				return in, err
+			}
 		}
 		in.fileName = strings.Map(func(ch rune) rune {
 			if unicode.IsControl(ch) {
@@ -540,6 +604,28 @@ func readMessageInput(r *http.Request, w http.ResponseWriter) (messageInput, err
 		return in, core.E("message_required", 400)
 	}
 	return in, nil
+}
+
+// Voice messages use one WAV header followed by 16-bit mono PCM. Restricting
+// the upload to the recorder's format lets us bound duration and reject extra chunks.
+func validateMessageAudio(content []byte) error {
+	const headerSize = 44
+	const sampleRate = 16000
+	const sampleBytes = 2
+	if len(content) > headerSize+5*60*sampleRate*sampleBytes {
+		return core.E("message_audio_too_long", 400)
+	}
+	le := binary.LittleEndian
+	if len(content) <= headerSize || (len(content)-headerSize)%sampleBytes != 0 ||
+		string(content[:4]) != "RIFF" || le.Uint32(content[4:]) != uint32(len(content)-8) ||
+		string(content[8:16]) != "WAVEfmt " || le.Uint32(content[16:]) != 16 ||
+		le.Uint16(content[20:]) != 1 || le.Uint16(content[22:]) != 1 ||
+		le.Uint32(content[24:]) != sampleRate || le.Uint32(content[28:]) != sampleRate*sampleBytes ||
+		le.Uint16(content[32:]) != sampleBytes || le.Uint16(content[34:]) != sampleBytes*8 ||
+		string(content[36:40]) != "data" || le.Uint32(content[40:]) != uint32(len(content)-headerSize) {
+		return core.E("invalid_message_audio", 400)
+	}
+	return nil
 }
 
 func (a *App) messageChildAllowed(ctx context.Context, q core.AccessQueryer, guardian, patient string) error {

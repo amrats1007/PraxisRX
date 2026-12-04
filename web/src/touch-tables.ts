@@ -23,6 +23,50 @@ function headerLabels(table: HTMLTableElement): string[] {
   return labels;
 }
 
+/**
+ * Treatment-plan documents have no header section, so a wide table becomes
+ * cards only when its first row is plainly a heading: every title is bold and
+ * the rows below are not. Any other wide table keeps its grid, because reading
+ * a first medicine as a column name would change the plan's meaning.
+ */
+function labelPlanTable(table: HTMLTableElement) {
+  const rows = Array.from(table.rows);
+  const text = (cell: Element) =>
+    (cell.textContent || "").replace(/\s+/g, " ").trim();
+  const bold = (cell: Element) =>
+    Array.from(cell.querySelectorAll<HTMLElement>("p > span"))
+      .filter(text)
+      .every((run) => run.style.fontWeight === "bold");
+  const columns = rows[0]?.cells.length || 0;
+  table.toggleAttribute("data-touch-blank", !text(table));
+  if (
+    columns < 3 ||
+    rows.length < 2 ||
+    rows.some(
+      (row) =>
+        row.cells.length !== columns ||
+        Array.from(row.cells).some((cell) => cell.colSpan > 1),
+    ) ||
+    !Array.from(rows[0].cells).every((cell) => text(cell) && bold(cell)) ||
+    rows
+      .slice(1)
+      .some((row) =>
+        Array.from(row.cells).every((cell) => !text(cell) || bold(cell)),
+      )
+  )
+    return;
+  table.dataset.touchCards = "";
+  const labels = Array.from(rows[0].cells, text);
+  rows.forEach((row, index) => {
+    if (!index) row.dataset.touchHead = "";
+    else
+      Array.from(row.cells).forEach((cell, column) => {
+        cell.dataset.touchLabel = labels[column];
+        cell.toggleAttribute("data-touch-blank", !text(cell));
+      });
+  });
+}
+
 function labelTable(table: HTMLTableElement) {
   // Reception lists, dialogs, and comparison grids have their own narrow layouts.
   if (
@@ -31,9 +75,20 @@ function labelTable(table: HTMLTableElement) {
     )
   )
     return;
+  if (table.closest(".plan-document")) {
+    if (!table.closest(".plan-document-editor")) labelPlanTable(table);
+    return;
+  }
   const labels = headerLabels(table);
   if (!labels.length) return;
   table.dataset.touchCards = "";
+  // A dose such as "5 ml" followed by Arabic wraps in the wrong order when it
+  // is laid out left to right, so Arabic text keeps its own direction.
+  table
+    .querySelectorAll<HTMLElement>(".record-body-prescription td > bdi")
+    .forEach((value) => {
+      if (/[ؠ-ي]/.test(value.textContent || "")) value.dir = "rtl";
+    });
   for (const row of Array.from(table.rows)) {
     if (row.parentElement === table.tHead) continue;
     let column = 0;
@@ -62,8 +117,9 @@ function labelAll() {
  * below the screen.
  */
 const detailSelector =
-  ".patient-profile, .portal-actions-stack, .admin-editor-content, [data-touch-detail]";
-const chooserSelector = "table tr.selectable, .portal-guardian-result";
+  ".patient-profile, .portal-actions-stack, .admin-editor-content, .print-template-editor, [data-touch-detail]";
+const chooserSelector =
+  "table tr.selectable, .portal-guardian-result, .admin-record-add, .portal-guardian-create";
 
 function revealDetails(event: MouseEvent) {
   const target = event.target as HTMLElement | null;
@@ -77,24 +133,22 @@ function revealDetails(event: MouseEvent) {
     !row ||
     (control &&
       control !== row &&
-      !control.matches(".row-select") &&
+      !control.matches(".row-select, .portal-guardian-select") &&
       !control.contains(row))
   )
     return;
-  let details: HTMLElement | undefined;
-  for (
-    let node: HTMLElement | null = row;
-    node && node !== document.body && !details;
-    node = node.parentElement
-  ) {
-    const parent = node.parentElement;
-    if (!parent) break;
-    details = Array.from(parent.children).find(
-      (child) => child !== node && child.matches(detailSelector),
-    ) as HTMLElement | undefined;
-  }
-  if (!details) return;
+  // The details may only appear once the choice has rendered.
   setTimeout(() => {
+    let details: HTMLElement | undefined;
+    for (
+      let node: HTMLElement | null = row;
+      node && node !== document.body && !details;
+      node = node.parentElement
+    )
+      details = Array.from(node.parentElement?.children || []).find(
+        (child) => child !== node && child.matches(detailSelector),
+      ) as HTMLElement | undefined;
+    if (!details?.getClientRects().length) return;
     const header =
       parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue(

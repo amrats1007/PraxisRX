@@ -250,6 +250,7 @@ export type FollowupBookingRequest = {
   bookingStatus: "pending" | "booked" | "expired" | "cancelled";
   appointmentId: string;
   appointmentStatus: string;
+  appointmentCancellationReason?: string;
   bookingDay: string;
   bookingOrder: number | null;
   appointmentStartAt: string;

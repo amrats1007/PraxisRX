@@ -32,6 +32,14 @@ an omitted value. A non-ratio result has `denominator: null`. Application
 projection may omit inaccessible metrics, and table column definitions need
 not have scalar entries in `metricResults`.
 
+`GET /api/v1/staff/reports` accepts an optional `view` query parameter.
+`summary` returns the permitted report totals and provenance without embedding
+individual `financial.allocations` rows. `visits`, `queue`, `finance`, and
+`clinical` compute the requested report section with its own application
+authorization. The request without `view` retains the existing full report.
+Use the existing bounded export with `report=allocations` for period details.
+Report data and export provenance use a single SQLite read snapshot per request.
+
 Health data now describes optional `buildIdentity`, `incidents`,
 `incidentStatus` and `operationalReadiness` fields. Build identity describes
 the running executable, Go runtime and schema definition; source or executable

@@ -1,8 +1,10 @@
 package clinic
 
 import (
-	"github.com/misktech/praxisrx/internal/core"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/misktech/praxisrx/internal/core"
 )
 
 func TestReportContractSeparatesUnresolvedBookingsAndMissingDenominators(t *testing.T) {
@@ -60,5 +62,21 @@ func TestReportContractProjectsMetricValuesByApplication(t *testing.T) {
 	}
 	if metrics["visits"] == nil || metrics["financial.chargesMinor"] != nil || metrics["queue.averageWaitMinutes"] != nil {
 		t.Fatal("metric projection leaked another application", metrics)
+	}
+}
+
+func TestReportViewRequiresItsManagedApplication(t *testing.T) {
+	h := setup(t)
+	actor := core.Actor{
+		ID: "s", Portal: "staff", Permissions: []string{"*"},
+		ApplicationLevels: map[string]int{"report-visits": 1},
+	}
+	for view, want := range map[string]int{"visits": 200, "summary": 200, "finance": 403, "clinical": 403} {
+		r := httptest.NewRequest("GET", "/api/v1/staff/reports?view="+view, nil)
+		w := httptest.NewRecorder()
+		h.mux.ServeHTTP(w, r.WithContext(core.WithActor(r.Context(), actor)))
+		if w.Code != want {
+			t.Errorf("view %s: wanted HTTP %d, got %d with %s", view, want, w.Code, w.Body)
+		}
 	}
 }

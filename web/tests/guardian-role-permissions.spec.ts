@@ -419,7 +419,7 @@ test("guardian medical records use the tests timeline layout for prescriptions, 
     "Follow-Up",
   ]);
 
-  const history = page.locator(".guardian-visit-history");
+  const history = page.locator(".guardian-visit-history:visible");
   const timeline = history.getByRole("list", { name: "Visit Timeline" });
   const timelineLayout = () =>
     timeline.evaluate((list) => {
@@ -435,6 +435,9 @@ test("guardian medical records use the tests timeline layout for prescriptions, 
     });
   await tabs.filter({ hasText: "Tests" }).click();
   await expect(history).toContainText("Synthetic Blood Count");
+  const testsPanel = history.locator(".guardian-timeline-panel");
+  await expect(testsPanel).toHaveCSS("border-top-width", "1px");
+  await expect(testsPanel).toHaveCSS("background-color", "rgb(255, 255, 255)");
   const testsTimelineLayout = await timelineLayout();
 
   await tabs.filter({ hasText: "Prescription" }).click();

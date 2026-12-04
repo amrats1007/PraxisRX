@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"image"
 	"image/png"
@@ -16,6 +17,18 @@ import (
 
 func messageSend(t *testing.T, a *App, c fileClient, path, key string, fields map[string]string, attach bool) *httptest.ResponseRecorder {
 	t.Helper()
+	if !attach {
+		return messageSendFile(t, a, c, path, key, fields, "", nil)
+	}
+	var content bytes.Buffer
+	if err := png.Encode(&content, image.NewNRGBA(image.Rect(0, 0, 3, 3))); err != nil {
+		t.Fatal(err)
+	}
+	return messageSendFile(t, a, c, path, key, fields, "rash.png", content.Bytes())
+}
+
+func messageSendFile(t *testing.T, a *App, c fileClient, path, key string, fields map[string]string, name string, content []byte) *httptest.ResponseRecorder {
+	t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for name, value := range fields {
@@ -23,16 +36,12 @@ func messageSend(t *testing.T, a *App, c fileClient, path, key string, fields ma
 			t.Fatal(err)
 		}
 	}
-	if attach {
-		var content bytes.Buffer
-		if err := png.Encode(&content, image.NewNRGBA(image.Rect(0, 0, 3, 3))); err != nil {
-			t.Fatal(err)
-		}
-		part, err := mw.CreateFormFile("file", "rash.png")
+	if name != "" {
+		part, err := mw.CreateFormFile("file", name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = part.Write(content.Bytes()); err != nil {
+		if _, err = part.Write(content); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -56,6 +65,97 @@ func messageList(t *testing.T, w *httptest.ResponseRecorder) []map[string]any {
 		t.Fatal(err)
 	}
 	return v.Data
+}
+
+func voiceMessageFixture(samples int) []byte {
+	data := make([]byte, 44+samples*2)
+	copy(data, "RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\x3e\x00\x00\x00\x7d\x00\x00\x02\x00\x10\x00data")
+	binary.LittleEndian.PutUint32(data[4:], uint32(len(data)-8))
+	binary.LittleEndian.PutUint32(data[40:], uint32(samples*2))
+	return data
+}
+
+func TestVoiceMessagesUseConversationAttachmentPermissions(t *testing.T) {
+	a, doctor, guardian := fileFixture(t)
+	other := fileActor(t, a, "other-voice-guardian", "guardian", nil)
+	for _, kind := range []string{"terms", "privacy", "refund"} {
+		execFixture(t, a, "INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) VALUES(?,?,?)", "other-voice-guardian", kind, core.Now())
+	}
+	reader := fileActor(t, a, "voice-reader", "staff", []string{"messages.read"})
+	outsider := fileActor(t, a, "voice-outsider", "staff", []string{"reports.read"})
+	const guardianPath = "/api/v1/guardian/messages"
+	const staffPath = "/api/v1/staff/messages/guardian"
+	const name = "voice-message.wav"
+	voice := voiceMessageFixture(1600)
+	voice[44] = 60
+
+	sent := messageSendFile(t, a, guardian, guardianPath, "voice-question", map[string]string{"patientId": "child"}, name, voice)
+	fileStatus(t, sent, 200)
+	guardianFile := fileData(t, sent)["id"].(string)
+	retry := messageSendFile(t, a, guardian, guardianPath, "voice-question", map[string]string{"patientId": "child"}, name, voice)
+	fileStatus(t, retry, 200)
+	if fileData(t, retry)["id"] != guardianFile {
+		t.Fatal("retry created a duplicate voice message")
+	}
+	view := fileJSON(t, a, reader, "GET", staffPath, "", "")
+	fileStatus(t, view, 200)
+	messages := fileData(t, view)["messages"].([]any)
+	if len(messages) != 1 {
+		t.Fatalf("expected one voice message, got %d", len(messages))
+	}
+	message := messages[0].(map[string]any)
+	file, _ := message["file"].(map[string]any)
+	if file["mediaType"] != "audio/wav" || file["size"] != float64(len(voice)) || message["body"] != "" || message["patientName"] != "Child" {
+		t.Fatalf("unexpected voice message: %v", message)
+	}
+	inbox := fileJSON(t, a, reader, "GET", "/api/v1/staff/messages", "", "")
+	fileStatus(t, inbox, 200)
+	items := messageList(t, inbox)
+	if len(items) != 1 || items[0]["lastMessage"].(map[string]any)["fileMediaType"] != "audio/wav" {
+		t.Fatalf("missing voice message preview: %v", items)
+	}
+	checkPlayback := func(client fileClient, path string) {
+		t.Helper()
+		response := fileJSON(t, a, client, "GET", path, "", "")
+		fileStatus(t, response, 200)
+		if response.Header().Get("Content-Type") != "audio/wav" || response.Header().Get("Cache-Control") != "private, no-store" || !bytes.Equal(response.Body.Bytes(), voice) {
+			t.Fatalf("unexpected voice media or headers: %v", response.Header())
+		}
+	}
+	checkPlayback(reader, staffPath+"/files/"+guardianFile)
+	fileStatus(t, fileJSON(t, a, outsider, "GET", staffPath+"/files/"+guardianFile, "", ""), 403)
+	fileStatus(t, fileJSON(t, a, other, "GET", guardianPath+"/files/"+guardianFile, "", ""), 404)
+	fileStatus(t, messageSendFile(t, a, reader, staffPath, "read-only", nil, name, voice), 403)
+
+	reply := messageSendFile(t, a, doctor, staffPath, "voice-answer", map[string]string{"body": "Reply"}, name, voice)
+	fileStatus(t, reply, 200)
+	checkPlayback(guardian, guardianPath+"/files/"+fileData(t, reply)["id"].(string))
+}
+
+func TestVoiceMessagesRejectInvalidOrOversizedRecordings(t *testing.T) {
+	a, _, guardian := fileFixture(t)
+	malformed := voiceMessageFixture(2)
+	binary.LittleEndian.PutUint32(malformed[40:], 6)
+	for _, tc := range []struct {
+		code  string
+		voice []byte
+	}{
+		{"invalid_message_audio", malformed},
+		{"invalid_message_audio", voiceMessageFixture(0)},
+		{"message_audio_too_long", voiceMessageFixture(5*60*16000 + 1)},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			response := messageSendFile(t, a, guardian, "/api/v1/guardian/messages", tc.code, nil, "voice-message.wav", tc.voice)
+			fileStatus(t, response, 400)
+			var envelope struct{ Error struct{ Code string } }
+			if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil || envelope.Error.Code != tc.code {
+				t.Fatalf("expected %s, got %s", tc.code, response.Body.String())
+			}
+		})
+	}
+	if detail := fileData(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/messages", "", "")); detail["conversation"] != nil {
+		t.Fatal("an invalid voice message created a conversation")
+	}
 }
 
 func TestStaffMessagesGuardianAvatarFollowsProfileChanges(t *testing.T) {

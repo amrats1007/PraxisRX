@@ -70,7 +70,7 @@ jobs:
         id: offline_tests
         if: ${{ !cancelled() && steps.npm_ci.outcome == 'success' }}
         working-directory: web
-        run: node --test tests/service-worker-*.test.mjs tests/connectivity-status.test.mjs tests/document-webfonts.test.mjs scripts/check-performance.test.mjs
+        run: node --test tests/service-worker-*.test.mjs tests/connectivity-status.test.mjs tests/document-webfonts.test.mjs scripts/check-performance.test.mjs scripts/stylesheet-order.test.mjs scripts/growth-data-codec.test.mjs
       - name: Check frontend bundle budgets
         id: performance_budget
         if: ${{ !cancelled() && steps.web_build.outcome == 'success' }}
@@ -137,7 +137,7 @@ jobs:
         id: browser_tests
         if: ${{ !cancelled() && steps.server_start.outcome == 'success' }}
         working-directory: web
-        run: node node_modules/@playwright/test/cli.js test tests/clinic.spec.ts tests/administration-reports.spec.ts tests/login-accessibility.spec.ts tests/patient-profile-transition.spec.ts tests/startup-continuity.spec.ts tests/report-table-usability.spec.ts tests/api-command-resilience.spec.ts tests/draft-recovery.spec.ts tests/clinical-history-draft-review.spec.ts tests/operational-health.spec.ts tests/document-webfonts.spec.ts --project=chromium --project=webkit --reporter=line,junit
+        run: node node_modules/@playwright/test/cli.js test tests/clinic.spec.ts tests/administration-reports.spec.ts tests/login-accessibility.spec.ts tests/patient-profile-transition.spec.ts tests/page-module-navigation.spec.ts tests/startup-continuity.spec.ts tests/startup-offline.spec.ts tests/pwa-branding.spec.ts tests/report-table-usability.spec.ts tests/api-command-resilience.spec.ts tests/draft-recovery.spec.ts tests/clinical-history-draft-review.spec.ts tests/operational-health.spec.ts tests/document-webfonts.spec.ts --project=chromium --project=webkit --reporter=line,junit
         env:
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: ../.local/ci-evidence/browser-results.xml
       - name: Verify recovered prescription review

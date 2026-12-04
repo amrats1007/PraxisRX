@@ -38,7 +38,7 @@ test("guardian booking fields first appear with the clinic rules applied", async
       .getByRole("button", { name: "Book a Visit" })
       .click();
     await requested;
-    await expect(card).toBeVisible();
+    await expect(card).toHaveCount(0);
     await expect(visitType).toBeHidden();
     await expect(
       page.getByRole("status", { name: "Loading data..." }),
@@ -52,6 +52,60 @@ test("guardian booking fields first appear with the clinic rules applied", async
   await error.getByRole("button", { name: "Retry" }).click();
   await expect(visitType).toBeEnabled();
   await expect(card.getByRole("radio", { name: "Urgent" })).toBeDisabled();
+});
+
+test("guardian booking sections appear together after their initial reads", async ({
+  page,
+}) => {
+  await guardianWorkspaceFixture(page);
+  await expect(page.locator(".guardian-home")).toBeVisible();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let releaseHistory!: () => void;
+  const heldHistory = new Promise<void>((resolve) => {
+    releaseHistory = resolve;
+  });
+  const confirmed = /\/api\/v1\/guardian\/appointments\?.*includeTestResults=true/;
+  const history = "**/api/v1/guardian/booking-requests?status=history&limit=5";
+  await page.route(confirmed, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.route(history, async (route) => {
+    await heldHistory;
+    await route.fallback();
+  });
+  try {
+    const requested = Promise.all([
+      page.waitForRequest(confirmed),
+      page.waitForRequest(history),
+    ]);
+    await page
+      .locator(".sidebar")
+      .getByRole("button", { name: "Book a Visit" })
+      .click();
+    await requested;
+    await expect(
+      page.getByRole("status", { name: "Loading data..." }),
+    ).toBeVisible();
+    await expect(page.locator(".guardian-booking-layout")).toHaveCount(0);
+    release();
+    for (const name of [
+      "Request a Visit",
+      "Confirmed Bookings",
+      "Visit Booking Requests",
+    ]) {
+      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+    }
+    await expect(
+      page.getByRole("combobox", { name: "Visit Type" }),
+    ).toBeEnabled();
+  } finally {
+    release();
+    releaseHistory();
+  }
 });
 
 test("guardian booking headers align both lines beside the section icon in Arabic", async ({
@@ -68,7 +122,7 @@ test("guardian booking headers align both lines beside the section icon in Arabi
     for (const name of [
       "طلب حجز زيارة",
       "الحجوزات المؤكدة",
-      "طلبات حجز الزيارة",
+      "طلبات حجز زيارة",
     ]) {
       const header = page.locator(".card-title").filter({
         has: page.getByRole("heading", { name, exact: true }),
@@ -84,7 +138,7 @@ test("guardian booking headers align both lines beside the section icon in Arabi
       expect
         .soft(icon.y + icon.height / 2)
         .toBeCloseTo((title.y + subtitle.y + subtitle.height) / 2, 0);
-      if (name !== "طلبات حجز الزيارة") {
+      if (name !== "طلبات حجز زيارة") {
         await expect.soft(header).toHaveCSS("border-bottom-width", "1px");
         await expect
           .soft(header)
@@ -92,6 +146,55 @@ test("guardian booking headers align both lines beside the section icon in Arabi
       }
     }
   }
+});
+
+test("guardian booking lists follow a long form without clipping their content", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await bookingRequestFixture(page, { guardian: true, arabic: true });
+  const side = page.locator(".guardian-booking-side");
+  const layout = page.locator(".guardian-booking-layout");
+  const history = side.locator(".guardian-booking-history summary");
+  await page.getByRole("button", { name: "إضافة نتيجة فحص" }).click();
+  await expect(side).toHaveCSS("position", "sticky");
+  await expect(side).toHaveCSS("overflow-y", "visible");
+  const submit = page.getByRole("button", { name: "إرسال طلب الحجز" });
+  await submit.scrollIntoViewIfNeeded();
+  await page.mouse.move(850, 450);
+  await page.mouse.wheel(0, 1400);
+  await expect(
+    page.getByRole("heading", { name: "طلب حجز زيارة", exact: true }),
+  ).not.toBeInViewport();
+  await expect(submit).toBeInViewport();
+  await expect(history).toBeInViewport();
+  expect(
+    (await side.boundingBox())!.y - (await layout.boundingBox())!.y,
+  ).toBeGreaterThan(160);
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await submit.scrollIntoViewIfNeeded();
+  await expect(
+    side.getByRole("heading", { name: "الحجوزات المؤكدة" }),
+  ).toBeInViewport();
+  await expect(
+    side.getByRole("heading", { name: "طلبات حجز زيارة" }),
+  ).toBeInViewport();
+  await expect(history).toBeInViewport();
+
+  // When the columns are equally tall, both stay in the normal page flow.
+  await side.evaluate((element) => {
+    element.style.minBlockSize = `${element.parentElement!.offsetHeight}px`;
+  });
+  await expect(side).toHaveCSS("position", "static");
+  await side.evaluate((element) =>
+    element.style.removeProperty("min-block-size"),
+  );
+  await expect(side).toHaveCSS("position", "sticky");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(side).toHaveCSS("position", "static");
 });
 
 test("guardian booking history has a compact gap and the confirmed date icon is centered", async ({
@@ -183,7 +286,7 @@ test("guardian Arabic booking uses visit labels and no booking notice", async ({
   for (const name of [
     "طلب حجز زيارة",
     "الحجوزات المؤكدة",
-    "طلبات حجز الزيارة",
+    "طلبات حجز زيارة",
   ]) {
     await expect(
       page.getByRole("heading", { name, exact: true }),

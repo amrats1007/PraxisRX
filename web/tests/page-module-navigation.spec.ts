@@ -5,7 +5,10 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { extname } from "node:path";
 import { receptionFixture } from "./helpers/reception-fixture";
-import { guardianWorkspaceFixture } from "./helpers/guardian-workspace-fixture";
+import {
+  child,
+  guardianWorkspaceFixture,
+} from "./helpers/guardian-workspace-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
@@ -70,12 +73,13 @@ async function moduleFile(name: string) {
   return entry.file;
 }
 
-test("guardian navigation shows the destination loading state instead of locking the previous page", async ({
+test("guardian patients load data while the destination module is still downloading", async ({
   page,
 }) => {
   await guardianWorkspaceFixture(page, { path: fixtureURL("/guardian/home") });
   const home = page.locator(".guardian-home");
   await expect(home).toBeVisible();
+  await expect(home.locator(".guardian-child-card")).toBeVisible();
   const file = await moduleFile("guardian-children");
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
@@ -86,7 +90,21 @@ test("guardian navigation shows the destination loading state instead of locking
     await route.fallback();
   });
   const requested = page.waitForRequest("**/" + file);
+  let releasePatients!: () => void;
+  const heldPatients = new Promise<void>((resolve) => {
+    releasePatients = resolve;
+  });
+  let patientsRequested = false;
+  await page.route(
+    "**/api/v1/guardian/children?limit=25",
+    async (route) => {
+      patientsRequested = true;
+      await heldPatients;
+      await route.fallback();
+    },
+  );
   const main = page.locator("main.family-workspace");
+  const card = main.locator(".guardian-children .guardian-child-card");
   try {
     await page
       .locator(".sidebar")
@@ -99,10 +117,182 @@ test("guardian navigation shows the destination loading state instead of locking
     await expect(
       page.getByRole("status", { name: "Loading data..." }),
     ).toBeVisible();
+    await expect.poll(() => patientsRequested).toBe(true);
+    release();
+    await expect(main.locator('.state[aria-busy="true"]')).toBeAttached();
+    await expect(main.locator(".guardian-children > .card")).toHaveCount(0);
+  } finally {
+    release();
+    releasePatients();
+  }
+  await expect(card).toBeVisible();
+  await expect(card).toHaveCSS("justify-self", "auto");
+});
+
+test("returning to guardian home shows linked patient cards during refresh", async ({
+  page,
+}) => {
+  await guardianWorkspaceFixture(page, { path: fixtureURL("/guardian/home") });
+  const linkedCard = page.locator(
+    ".guardian-children-panel .guardian-child-card",
+  );
+  const menu = page.locator(".sidebar nav");
+  await expect(linkedCard).toBeVisible();
+  await menu.getByRole("button", { name: "Patients", exact: true }).click();
+  await expect(
+    page.locator(".guardian-children .guardian-child-card"),
+  ).toBeVisible();
+
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/guardian/children?limit=25", async (route) => {
+    await held;
+    await route.fulfill({
+      json: {
+        data: { patients: [{ ...child, name: "Updated Linked Patient" }] },
+      },
+    });
+  });
+  try {
+    const requested = page.waitForRequest("**/api/v1/guardian/children?limit=25");
+    await menu.getByRole("button", { name: "Home", exact: true }).click();
+    await requested;
+    await expect(linkedCard.getByText(child.name, { exact: true })).toBeVisible();
   } finally {
     release();
   }
-  await expect(main.locator(".guardian-child-card")).toBeVisible();
+  await expect(linkedCard.getByText("Updated Linked Patient")).toBeVisible();
+});
+
+test("guardian records open the patient selection screen without loading the clinical module", async ({
+  page,
+}) => {
+  await guardianWorkspaceFixture(page, { path: fixtureURL("/guardian/home") });
+  await expect(
+    page.locator(".guardian-home .guardian-child-card"),
+  ).toBeVisible();
+  const file = await moduleFile("clinical");
+  const requested: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname.endsWith("/" + file) ||
+      url.pathname === "/api/v1/guardian/children"
+    )
+      requested.push(url.pathname);
+  });
+
+  await page.locator(".sidebar nav").getByRole("button", {
+    name: "Medical Records",
+    exact: true,
+  }).click();
+  await expect(
+    page.getByRole("heading", { name: "No Patient Selected" }),
+  ).toBeVisible();
+  expect(requested).toEqual([]);
+});
+
+test("guardian records request the selected patient's history while the clinical module downloads", async ({
+  page,
+}) => {
+  await guardianWorkspaceFixture(page, { path: fixtureURL("/guardian/children") });
+  const openRecords = page.getByRole("button", {
+    name: `Medical Records for ${child.name}`,
+    exact: true,
+  });
+  await expect(openRecords).toBeVisible();
+  const file = await moduleFile("clinical");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/" + file, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const moduleRequested = page.waitForRequest("**/" + file);
+  const visits = `/guardian/visits?patientId=${child.id}&limit=25`;
+  let visitsRequested = false;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/v1" + visits)) visitsRequested = true;
+  });
+  try {
+    await openRecords.click();
+    await moduleRequested;
+    await expect.poll(() => visitsRequested).toBe(true);
+  } finally {
+    release();
+  }
+  await expect(
+    page.getByRole("button", { name: "Prescription", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".guardian-patient-summary")).toContainText(
+    child.name,
+  );
+});
+
+test("guardian visits reads the first patient's visits before the page module and link refresh finish", async ({
+  page,
+}) => {
+  await guardianWorkspaceFixture(page, { path: fixtureURL("/guardian/home") });
+  await expect(
+    page.locator(".guardian-home .guardian-child-card"),
+  ).toBeVisible();
+  const file = await moduleFile("guardian-visits");
+  let releaseModule!: () => void;
+  let releaseLinks!: () => void;
+  const heldModule = new Promise<void>((resolve) => {
+    releaseModule = resolve;
+  });
+  const heldLinks = new Promise<void>((resolve) => {
+    releaseLinks = resolve;
+  });
+  await page.route("**/" + file, async (route) => {
+    await heldModule;
+    await route.fallback();
+  });
+  const linksURL = "**/api/v1/guardian/children?limit=25";
+  await page.route(linksURL, async (route) => {
+    await heldLinks;
+    await route.fallback();
+  });
+  const visitsURL = `**/api/v1/guardian/visits?limit=10&patientId=${child.id}`;
+  let visitsReads = 0;
+  await page.route(visitsURL, (route) => {
+    visitsReads++;
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            id: "fast-visit",
+            patientId: child.id,
+            patientName: child.name,
+            visitDate: "2026-10-09",
+            status: "completed",
+          },
+        ],
+      },
+    });
+  });
+  try {
+    const moduleRequested = page.waitForRequest("**/" + file);
+    await page
+      .locator(".sidebar nav")
+      .getByRole("button", { name: "Visits", exact: true })
+      .click();
+    await moduleRequested;
+    await expect.poll(() => visitsReads).toBe(1);
+    releaseModule();
+    await expect(page.locator(".guardian-visits")).toBeAttached();
+    await expect(page.locator(".guardian-visit-card")).toHaveCount(0);
+  } finally {
+    releaseModule();
+    releaseLinks();
+  }
+  await expect(page.locator(".guardian-visit-card")).toHaveCount(1);
+  expect(visitsReads).toBe(1);
 });
 
 for (const scenario of cases) {
@@ -237,16 +427,32 @@ for (const scenario of cases) {
   });
 }
 
-for (const failures of [1, 2])
-  test(`module load recovers after ${failures} temporary failures`, async ({
+for (const { name, moduleFailures, failStyles } of [
+  { name: "1 temporary module failure", moduleFailures: 1, failStyles: false },
+  { name: "2 temporary module failures", moduleFailures: 2, failStyles: false },
+  { name: "a cached page stylesheet failure", moduleFailures: 0, failStyles: true },
+])
+  test(`page load recovers after ${name}`, async ({
     page,
   }) => {
     const file = await moduleFile("operations");
     let attempts = 0;
+    const failedStyles = new Set<string>();
+    const retriedStyles = new Set<string>();
     const server = createServer(async (request, response) => {
-      const path = new URL(request.url!, "http://127.0.0.1").pathname;
+      const url = new URL(request.url!, "http://127.0.0.1");
+      const path = url.pathname;
       response.setHeader("Cache-Control", "no-store");
-      if (path === "/" + file && ++attempts <= failures) {
+      if (failStyles && path.startsWith("/assets/praxisrx-page-style-") && path.endsWith(".css")) {
+        if (!url.searchParams.has("page-retry")) {
+          failedStyles.add(path);
+          response.writeHead(503, { "Content-Type": "text/css", "Cache-Control": "public, max-age=60" });
+          response.end("temporarily unavailable");
+          return;
+        }
+        retriedStyles.add(path);
+      }
+      if (path === "/" + file && ++attempts <= moduleFailures) {
         response.writeHead(503, { "Content-Type": "text/javascript" });
         response.end("temporarily unavailable");
         return;
@@ -292,6 +498,10 @@ for (const failures of [1, 2])
         path: `http://127.0.0.1:${address.port}/staff/patients`,
       });
       await expect(page.locator(".patient-directory")).toBeVisible();
+      if (failStyles) {
+        expect(failedStyles.size).toBeGreaterThan(0);
+        expect(retriedStyles).toEqual(failedStyles);
+      }
       await expect(
         page
           .locator('[role="status"]:visible')
@@ -357,10 +567,11 @@ for (const target of ["doctor", "assistant"] as const) {
     page,
   }) => {
     await serveRegistrationBuild(page);
-    const opposite = target === "doctor" ? "assistant" : "doctor";
+    const opposite = target === "doctor" ? "reception" : "doctor";
     const f = await receptionFixture(page, {
       permissions: ["*"],
       role: "admin",
+      workflowMode: "separate",
       path: fixtureURL("/staff/dashboard?workspace=" + opposite),
     });
     await page
@@ -459,9 +670,7 @@ test("a changed deployment cannot replace a failed page with a different build",
     role: "doctor",
     path: fixtureURL("/staff/patients"),
   });
-  await expect(page.getByRole("alert")).toContainText(
-    "The page could not load",
-  );
+  await expect(page.getByRole("alert")).toContainText("Page Could Not Load");
   expect(retried).toEqual([]);
   expect(f.mutations).toHaveLength(0);
 });
