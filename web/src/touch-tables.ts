@@ -71,7 +71,7 @@ function labelTable(table: HTMLTableElement) {
   // Reception lists, dialogs, and comparison grids have their own narrow layouts.
   if (
     table.closest(
-      "[data-touch-table='keep'], .reception-list-table, .prescription-paper, .print-only, dialog, [role='dialog'], .modal, [class*='measurement-comparison']",
+      "[data-touch-table='keep'], .reception-list-table, .prescription-paper, .print-only, .merge-comparison-table, dialog, [role='dialog'], .modal, [class*='measurement-comparison']",
     )
   )
     return;
@@ -96,6 +96,12 @@ function labelTable(table: HTMLTableElement) {
       const label =
         cell.dataset.label || (cell.colSpan === 1 ? labels[column] : "") || "";
       if (cell.dataset.touchLabel !== label) cell.dataset.touchLabel = label;
+      // Cards may drop fields that hold nothing but a dash.
+      cell.toggleAttribute(
+        "data-touch-empty",
+        /^[\s—–-]*$/.test(cell.textContent || "") &&
+          !cell.querySelector("input, select, textarea, button, svg, img"),
+      );
       column += Math.max(1, cell.colSpan);
     }
   }
@@ -180,7 +186,11 @@ export function installTouchTables(cards = true): () => void {
   observer = new MutationObserver(() => {
     if (!frame) frame = requestAnimationFrame(labelAll);
   });
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.body, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
   return () => {
     document.removeEventListener("click", revealDetails, true);
     observer?.disconnect();

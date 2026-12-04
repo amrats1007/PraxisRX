@@ -69,7 +69,7 @@ import {
 } from "./session-snapshot";
 import { clearMessageFileCache } from "./message-file-cache";
 import { dictionary, displayLocale, type Lang } from "./i18n";
-import { AppContext, State, useApp, useResource } from "./ui";
+import { AppContext, State, day, useApp, useResource } from "./ui";
 import { ApplicationBoundary, ApplicationScope } from "./application-access";
 import { Login, PasswordChange, PolicyAcknowledgement } from "./auth";
 import {
@@ -1951,9 +1951,11 @@ function App() {
     </AppContext.Provider>
   );
 }
-const GuardianHomePatientsContext = React.createContext<ReturnType<
-  typeof useResource<Row>
-> | null>(null);
+const GuardianHomeResourcesContext = React.createContext<{
+  childResource: ReturnType<typeof useResource<Row>>;
+  appointments: ReturnType<typeof useResource<Row[]>>;
+  bookingRequests: ReturnType<typeof useResource<Row[]>>;
+} | null>(null);
 
 function WorkspacePageBoundary({
   resetKey,
@@ -1967,28 +1969,59 @@ function WorkspacePageBoundary({
   children: React.ReactNode;
 }) {
   const { sessionActor } = useApp();
-  const canRead =
-    guardianPoliciesAccepted &&
-    !sessionActor?.mustChangePassword &&
+  const guardianReady =
+    guardianPoliciesAccepted && !sessionActor?.mustChangePassword;
+  const canReadChildren =
+    guardianReady &&
     guardianFeatureAccess(sessionActor ?? null, "guardian-children");
+  const canReadBookings =
+    guardianReady &&
+    guardianFeatureAccess(sessionActor ?? null, "guardian-appointments");
   const [openedHome, setOpenedHome] = useState(false);
   const wasHome = useRef(guardianHome);
-  const patients = useResource<Row>(
-    canRead && (guardianHome || openedHome)
+  const loadHome = guardianHome || openedHome;
+  const childResource = useResource<Row>(
+    canReadChildren && loadHome
       ? "/guardian/children?limit=25"
       : null,
   );
+  const appointments = useResource<Row[]>(
+    canReadBookings && loadHome
+      ? `/guardian/appointments?day=${day()}&bookingsOnly=true&limit=25`
+      : null,
+  );
+  const bookingRequests = useResource<Row[]>(
+    canReadBookings && loadHome
+      ? "/guardian/booking-requests?status=pending&limit=25"
+      : null,
+  );
   useEffect(() => {
-    if (guardianHome && canRead) {
+    if (guardianHome && (canReadChildren || canReadBookings)) {
       if (!openedHome) setOpenedHome(true);
-      else if (!wasHome.current) patients.reload();
+      else if (!wasHome.current) {
+        if (canReadChildren) childResource.reload();
+        if (canReadBookings) {
+          appointments.reload();
+          bookingRequests.reload();
+        }
+      }
     }
     wasHome.current = guardianHome;
-  }, [guardianHome, canRead, openedHome, patients.reload]);
+  }, [
+    guardianHome,
+    canReadChildren,
+    canReadBookings,
+    openedHome,
+    childResource.reload,
+    appointments.reload,
+    bookingRequests.reload,
+  ]);
   return (
-    <GuardianHomePatientsContext.Provider value={patients}>
+    <GuardianHomeResourcesContext.Provider
+      value={{ childResource, appointments, bookingRequests }}
+    >
       <PageModuleBoundary resetKey={resetKey}>{children}</PageModuleBoundary>
-    </GuardianHomePatientsContext.Provider>
+    </GuardianHomeResourcesContext.Provider>
   );
 }
 
@@ -2003,7 +2036,9 @@ function GuardianPatientsPage() {
 
 function GuardianVisitsPage({ clinic }: { clinic: Row }) {
   const { workflowContext } = useApp();
-  const homePatients = React.useContext(GuardianHomePatientsContext);
+  const homePatients = React.useContext(
+    GuardianHomeResourcesContext,
+  )?.childResource;
   const patients = useResource<Row>("/guardian/children?limit=25");
   // A known link lets the list start while the page and fresh links load.
   // GuardianVisits still verifies the fresh links before displaying the list.
@@ -2086,7 +2121,7 @@ function Content({
 }) {
   const { actor, lang } = useApp();
   const role = useActiveWorkspaceRole();
-  const guardianHomePatients = React.useContext(GuardianHomePatientsContext);
+  const guardianHomeResources = React.useContext(GuardianHomeResourcesContext);
   if (administrative && page !== "administration")
     return (
       <AdministrationApplication id={page} section={section} clinic={clinic} />
@@ -2116,8 +2151,8 @@ function Content({
     case "administration":
       return <AdministrationHome />;
     case "home":
-      return guardianHomePatients ? (
-        <GuardianHome clinic={clinic} childResource={guardianHomePatients} />
+      return guardianHomeResources ? (
+        <GuardianHome clinic={clinic} {...guardianHomeResources} />
       ) : null;
     case "patients":
       return (

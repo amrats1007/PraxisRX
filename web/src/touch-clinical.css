@@ -114,7 +114,11 @@ html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
   .clinical-tabbed-surface
   :is(
-    .form-actions:not(.prescription-actions .form-actions),
+    .form-actions:not(
+      .prescription-actions .form-actions,
+      [role="dialog"] .form-actions,
+      dialog .form-actions
+    ),
     .prescription-actions
   ) {
   position: sticky;
@@ -137,7 +141,11 @@ html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
   .clinical-tabbed-surface
   :is(
-    .form-actions:not(.prescription-actions .form-actions),
+    .form-actions:not(
+      .prescription-actions .form-actions,
+      [role="dialog"] .form-actions,
+      dialog .form-actions
+    ),
     .prescription-actions
   )
   :is(button, .button) {
@@ -435,4 +443,416 @@ html[data-device="tablet"]
   .patient-file-tabs
   > button {
   padding-inline: 8px;
+}
+
+/* Measurement comparison: compact columns, so the usual three measurements fit
+   a phone; more of them scroll beside the visit dates. */
+html[data-device="phone"]
+  .measurement-comparison-content[data-layout]
+  .measurement-comparison-grid
+  :is(th, td):is(:first-child, :not(:first-child)) {
+  min-width: 76px;
+  padding: 8px 6px;
+  white-space: normal;
+}
+
+html[data-device="phone"]
+  .measurement-comparison-content[data-layout]
+  .measurement-comparison-grid
+  table {
+  width: 100%;
+}
+
+html[data-device="phone"]
+  .measurement-comparison-grid
+  .measurement-comparison-value {
+  flex-wrap: wrap;
+  gap: 2px 4px;
+}
+
+/* Growth history: the whole table fits a tablet, and on a phone each visit is a
+   short card with its date, age and value on one line. */
+html:is([data-device="phone"], [data-device="tablet"]) .growth-history table {
+  min-width: 0;
+}
+
+html[data-device="tablet"] .growth-history :is(th, td) {
+  padding-inline: 10px;
+}
+
+html[data-device="tablet"] .growth-score-unavailable {
+  min-width: 0;
+}
+
+html[data-device="phone"] .growth-history table[data-touch-cards] > tbody > tr {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 10px;
+  padding: 10px 12px;
+}
+
+html[data-device="phone"]
+  .growth-history
+  table[data-touch-cards]
+  > tbody
+  > tr
+  > td:first-child {
+  grid-column: auto;
+}
+
+html[data-device="phone"]
+  .growth-history
+  table[data-touch-cards]
+  > tbody
+  > tr
+  > td.growth-score-unavailable {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+/* A wide plan table in the editor keeps readable columns and scrolls. */
+html[data-device="phone"] .plan-document-editor table:has(col:nth-child(4)) {
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+}
+
+html[data-device="phone"] .plan-document-editor table:has(col:nth-child(4)) td {
+  width: 7rem;
+  max-width: 9rem;
+}
+
+/* The page itself scrolls through the history on a phone. */
+html[data-device="phone"]
+  .growth-history-scroll:has(> table[data-touch-cards]) {
+  max-height: none;
+  padding: 0 10px 10px;
+}
+
+html[data-device="phone"]
+  .growth-history
+  table[data-touch-cards]
+  > tbody
+  > tr
+  > td {
+  font-size: var(--font-size-small);
+}
+
+/* Visit timeline: a record's label sits above its full-width text. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .visit-event-record
+  .record-body
+  > div[data-record-field] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .visit-event-record
+  .record-body
+  > div[data-record-field]
+  > :is(p, strong) {
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+html[data-device="phone"] .measurement-comparison-grid th button {
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+html[data-device="phone"]
+  .growth-history
+  table[data-touch-cards]
+  > tbody
+  > tr[data-current="true"] {
+  border-inline-start: 3px solid var(--teal);
+}
+
+html[data-device="phone"]
+  .growth-history
+  table[data-touch-cards]
+  > tbody
+  > tr[data-current="true"]
+  > td:first-child {
+  border: 0;
+}
+
+/* Medical records: the section rail becomes a block above the record, so the
+   record uses the whole screen and every section stays in view. */
+html[data-device="phone"] .file-workspace-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-device="phone"]
+  .patient-file[data-design="visits"]
+  .patient-file-medical-tabs {
+  position: static;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: none;
+}
+
+html[data-device="phone"]
+  .patient-file[data-design="visits"]
+  .patient-file-medical-tabs
+  > button {
+  justify-content: center;
+  min-height: 56px;
+  padding: 6px 2px;
+  line-height: 1.4;
+}
+
+/* Left-to-right names still start where the Arabic card starts. */
+html[data-device="phone"][dir="rtl"] table[data-touch-cards] td > bdi {
+  text-align: right;
+}
+
+/* Vaccinations: one compact card per dose. */
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px 10px;
+  margin: 0;
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr
+  > td {
+  grid-column: auto;
+  padding: 0 !important;
+  font-size: var(--font-size-small);
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr
+  > td::before {
+  margin: 0;
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr
+  > td:is(:first-child, .vaccination-dose-notes) {
+  grid-column: 1 / -1;
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr
+  > td:first-child {
+  font-size: var(--font-size-body);
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr:has(> td:last-child button)
+  > td:first-child {
+  grid-column: 1 / 3;
+  align-content: center;
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr
+  > td:last-child:has(button) {
+  grid-area: 1 / 3;
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr
+  > td:is(:first-child, :last-child)::before {
+  content: none !important;
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  > tbody
+  > tr
+  > td:last-child
+  button {
+  width: 100%;
+  margin: 0;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+html[data-device="phone"]
+  .vaccination-schedule-table[data-touch-cards]
+  td[data-touch-empty] {
+  display: none !important;
+}
+
+/* Tablets: each dose is a two-line row, so nothing hides behind a sideways
+   scroll. */
+html[data-device="tablet"] .vaccination-schedule-table {
+  display: block;
+  min-width: 0 !important;
+  width: 100%;
+}
+html[data-device="tablet"] .vaccination-schedule-table > thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+html[data-device="tablet"] .vaccination-schedule-table > tbody {
+  display: grid;
+  gap: 10px;
+}
+html[data-device="tablet"] .vaccination-schedule-table > tbody > tr {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+html[data-device="tablet"] .vaccination-schedule-table > tbody > tr > td {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 2px;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0 !important;
+  border: 0;
+  background: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+html[data-device="tablet"]
+  .vaccination-schedule-table
+  > tbody
+  > tr
+  > td:not(:first-child, :last-child)::before {
+  content: attr(data-label);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+html[data-device="tablet"]
+  .vaccination-schedule-table
+  > tbody
+  > tr
+  > td:last-child {
+  grid-area: 1 / 5;
+  justify-items: end;
+}
+html[data-device="tablet"] .vaccination-schedule-table-wrap {
+  overflow: visible;
+  border: 0;
+}
+
+@media (max-width: 1000px) {
+  html[data-device="tablet"] .file-workspace-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-device="tablet"]
+    .patient-file[data-design="visits"]
+    .patient-file-medical-tabs {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    max-height: none;
+  }
+  html[data-device="tablet"]
+    .patient-file[data-design="visits"]
+    .patient-file-medical-tabs
+    > button {
+    justify-content: center;
+    padding: 8px 6px;
+  }
+}
+
+/* Visit choices on a touch screen are cards with a full outline. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .patient-file[data-design="visits"]
+  .file-visit-option:not(
+    [aria-selected="true"],
+    [aria-pressed="true"],
+    [aria-current="true"]
+  ) {
+  border-inline-start: 1px solid var(--border);
+}
+
+html[data-device="tablet"]
+  .vaccination-schedule-table
+  > tbody
+  > tr
+  > td:last-child:not(:has(button)) {
+  display: none;
+}
+
+/* Patient lists fit beside the open patient on a tablet. */
+html[data-device="tablet"] .patient-directory-rows table,
+html[data-device="tablet"] .file-guardians-section table {
+  min-width: 0;
+  width: 100%;
+}
+html[data-device="tablet"] .patient-directory-rows :is(th, td) {
+  min-width: 0;
+  padding-inline: 6px;
+  white-space: normal !important;
+}
+html[data-device="tablet"] .patient-directory-rows td:nth-child(n + 2) {
+  font-size: var(--font-size-small);
+}
+html[data-device="tablet"] .file-guardians-section :is(th, td) {
+  padding-inline: 6px;
+  font-size: var(--font-size-small);
+  white-space: normal;
+}
+
+/* Comparing two patients needs them side by side, also on a phone. */
+html[data-device="phone"] .patient-merge .merge-comparison-table {
+  min-width: 0;
+  font-size: var(--font-size-small);
+}
+html[data-device="phone"] .patient-merge .merge-comparison-table :is(th, td) {
+  padding: 8px 6px;
+}
+html[data-device="tablet"]
+  .patient-directory-rows
+  td:first-child
+  :is(span, button, bdi, strong) {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+}
+html[data-device="tablet"] .file-guardians-section td:nth-child(2) {
+  overflow-wrap: normal;
+}
+
+html[data-device="phone"] .patient-merge .merge-comparison-table {
+  table-layout: fixed;
+}
+html[data-device="phone"]
+  .patient-merge
+  .merge-comparison-table
+  th:first-child {
+  width: 5.6rem;
+}
+html[data-device="phone"]
+  .patient-merge
+  .merge-comparison-table
+  th:is(:nth-child(2), :nth-child(3)) {
+  width: auto;
 }

@@ -166,6 +166,82 @@ test("returning to guardian home shows linked patient cards during refresh", asy
   await expect(linkedCard.getByText("Updated Linked Patient")).toBeVisible();
 });
 
+test("guardian home counts keep their layout and values during a return refresh", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await guardianWorkspaceFixture(page, {
+    path: fixtureURL("/guardian/home"),
+    lang: "ar",
+  });
+  const summary = page.locator(".guardian-glance");
+  const counts = summary.locator(".guardian-glance-value");
+  const layout = () =>
+    summary.locator("li").evaluateAll((rows) =>
+      rows.map((row) => {
+        const icon = row
+          .querySelector(".guardian-glance-icon")!
+          .getBoundingClientRect();
+        const number = row
+          .querySelector(".guardian-glance-value bdi")!
+          .getBoundingClientRect();
+        const label = row
+          .querySelector(".guardian-glance-label")!
+          .getBoundingClientRect();
+        return {
+          iconX: icon.x,
+          iconY: icon.y,
+          numberRight: number.right,
+          gap: number.left - label.right,
+        };
+      }),
+    );
+  await expect(counts).toHaveText(["1", "1", "1"]);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const originalLayout = await layout();
+  for (const { gap } of originalLayout) expect(gap).toBeCloseTo(12, 0);
+  const menu = page.locator(".sidebar nav");
+  await menu.getByRole("button", { name: "المرضى", exact: true }).click();
+  await expect(
+    page.locator(".guardian-children .guardian-child-card"),
+  ).toBeVisible();
+
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const appointments = "**/api/v1/guardian/appointments?**";
+  const requests =
+    "**/api/v1/guardian/booking-requests?status=pending&limit=25";
+  await page.route(appointments, async (route) => {
+    await held;
+    await route.fulfill({ json: { data: [] } });
+  });
+  await page.route(requests, async (route) => {
+    await held;
+    await route.fulfill({
+      json: {
+        data: Array.from({ length: 25 }, (_, index) => ({ id: String(index) })),
+      },
+      headers: { "X-Has-More": "true" },
+    });
+  });
+  try {
+    const refreshing = Promise.all([
+      page.waitForRequest(appointments),
+      page.waitForRequest(requests),
+    ]);
+    await menu.getByRole("button", { name: "الرئيسية", exact: true }).click();
+    await refreshing;
+    await expect(counts).toHaveText(["1", "1", "1"]);
+    expect(await layout()).toEqual(originalLayout);
+  } finally {
+    release();
+  }
+  await expect(counts).toHaveText(["1", "0", "25+"]);
+  expect(await layout()).toEqual(originalLayout);
+});
+
 test("guardian records open the patient selection screen without loading the clinical module", async ({
   page,
 }) => {

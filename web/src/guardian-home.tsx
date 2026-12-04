@@ -28,7 +28,7 @@ import {
   ClinicPeriods,
   clinicWeeklyHours,
 } from "./clinic-presentation";
-import { Card, day, State, time, useApp, useResource } from "./ui";
+import { Card, day, State, time, useApp, type useResource } from "./ui";
 import { compareAppointmentSchedule } from "./appointment-schedule";
 import "./guardian-booking-tags.css";
 import "./guardian-home.css";
@@ -186,22 +186,18 @@ function GuardianClinicServices({ clinic, lang }: { clinic: Row; lang: Lang }) {
 export function GuardianHome({
   clinic,
   childResource,
+  appointments,
+  bookingRequests,
 }: {
   clinic: Row;
   childResource: ReturnType<typeof useResource<Row>>;
+  appointments: ReturnType<typeof useResource<Row[]>>;
+  bookingRequests: ReturnType<typeof useResource<Row[]>>;
 }) {
   const { actor, lang, t, navigate } = useApp();
   const arabic = lang === "ar";
   const canManageChildren = guardianFeatureAccess(actor, "guardian-children");
   const canBook = guardianFeatureAccess(actor, "guardian-appointments");
-  const appointments = useResource<Row[]>(
-    canBook
-      ? "/guardian/appointments?day=" + day() + "&bookingsOnly=true&limit=25"
-      : null,
-  );
-  const bookingRequests = useResource<Row[]>(
-    canBook ? "/guardian/booking-requests?status=pending&limit=25" : null,
-  );
   const linked = children(childResource.data);
   const today = list(appointments.data)
     .slice()

@@ -225,50 +225,51 @@ html:is([data-device="phone"], [data-device="tablet"])
   min-height: 44px;
 }
 
-/* Visit list: each detail is a tile with its label above the value, instead of
-   a ruled table squeezed into a narrow screen. */
+/* Visit details (guardian and staff): each detail is a tile with its label
+   above the value, instead of a ruled table squeezed into a narrow screen. */
 html:is([data-device="phone"], [data-device="tablet"])
-  .guardian-visits
-  .guardian-visit-card
-  table.patient-visit-details {
-  display: block;
+  .workspace-main
+  table.patient-visit-details.patient-visit-details.patient-visit-details {
+  display: grid;
+  gap: 8px;
   border: 0;
   border-radius: 0;
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
-  .guardian-visit-card
-  colgroup {
+  .patient-visit-details
+  > colgroup {
   display: none;
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
-  .guardian-visit-card
-  tbody {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  .patient-visit-details
+  > tbody {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
-  .guardian-visit-card
   .patient-visit-details
-  tr {
+  > tbody
+  > tr {
   display: grid;
+  flex: 1 1 calc(50% - 8px);
   align-content: start;
   gap: 4px;
   min-width: 0;
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--tile);
+  background: color-mix(in srgb, var(--teal-soft) 45%, var(--surface));
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
-  .guardian-visit-card
-  .patient-visit-details
-  tbody
-  tr
-  :is(th, td) {
+  .workspace-main
+  .patient-visit-details.patient-visit-details
+  > tbody
+  > tr
+  > :is(th, td) {
   display: block;
   min-width: 0;
   max-width: none;
@@ -279,53 +280,57 @@ html:is([data-device="phone"], [data-device="tablet"])
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
-  .guardian-visit-card
   .patient-visit-details
-  th {
+  > tbody
+  > tr
+  > th {
   font-weight: 400;
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
-  .guardian-visit-card
   .patient-visit-details
-  td {
+  > tbody
+  > tr
+  > td {
   color: var(--text);
   font-weight: 600;
+}
+
+/* The measurements heading is a title between the tiles, not a tile. */
+html:is([data-device="phone"], [data-device="tablet"])
+  .patient-visit-details
+  > tbody
+  > tr.patient-directory-measurements-heading.patient-directory-measurements-heading {
+  flex-basis: 100%;
+  padding: 6px 0 0;
+  background: none;
 }
 
 html[data-device="phone"] .guardian-visit-card {
   padding-inline: 0;
 }
 
-/* Times and the closing complaint need the whole row; a time sits beside its
-   label. */
-html[data-device="phone"] .guardian-visit-card tr:is(:has(time), :last-child) {
-  grid-column: 1 / -1;
+/* Long values need the whole row; a time sits beside its label. A tile left
+   alone on its row grows to fill it. */
+html[data-device="phone"]
+  .patient-visit-details
+  > tbody
+  > tr:has(> td > :is(time, .visit-event-value-fields)),
+html:is([data-device="phone"], [data-device="tablet"])
+  .patient-visit-details
+  > tbody:first-of-type
+  > tr:last-child {
+  flex-basis: 100%;
 }
 
-html[data-device="phone"]
-  .guardian-visit-card
-  .patient-visit-details
-  tr:has(time) {
+html[data-device="phone"] .patient-visit-details > tbody > tr:has(> td > time) {
   grid-template-columns: auto auto;
   justify-content: space-between;
   align-items: baseline;
 }
 
-html[data-device="tablet"] .guardian-visit-card tbody {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-html[data-device="tablet"]
-  .guardian-visit-card
-  tr:last-child:nth-child(3n + 1) {
-  grid-column: 1 / -1;
-}
-
-html[data-device="tablet"]
-  .guardian-visit-card
-  tr:last-child:nth-child(3n + 2) {
-  grid-column: span 2;
+html[data-device="tablet"] .patient-visit-details > tbody > tr {
+  flex-basis: calc(33% - 8px);
 }
 
 /* Prescription: the dose has the whole row of its medicine card, and English
@@ -360,15 +365,12 @@ html[dir="rtl"]:is([data-device="phone"], [data-device="tablet"])
    becomes cards (touch-tables.ts), a single row stacks its cells, and any
    other grid scrolls sideways under its first column instead of breaking its
    words. Containment keeps the grid's width from stretching the page. */
-html[data-device="phone"]
-  :is(.guardian-records, .guardian-visits)
-  .plan-document {
+html[data-device="phone"] .plan-document:not(.plan-document-editor) {
   contain: inline-size;
 }
 
 html[data-device="phone"]
-  :is(.guardian-records, .guardian-visits)
-  .plan-document
+  .plan-document:not(.plan-document-editor)
   table:has(col:nth-child(3)):not([data-touch-cards], [data-touch-blank]) {
   display: block;
   overflow-x: auto;
@@ -386,16 +388,14 @@ html[data-device="phone"]
 }
 
 html[data-device="phone"]
-  :is(.guardian-records, .guardian-visits)
-  .plan-document
+  .plan-document:not(.plan-document-editor)
   table:has(col:nth-child(3)):not([data-touch-cards], [data-touch-blank])
   td {
   min-width: 6.5rem;
 }
 
 html[data-device="phone"]
-  :is(.guardian-records, .guardian-visits)
-  .plan-document
+  .plan-document:not(.plan-document-editor)
   table:has(col:nth-child(3)):not([data-touch-cards], [data-touch-blank]):has(
     tr:only-child
   )
@@ -405,8 +405,7 @@ html[data-device="phone"]
 }
 
 html[data-device="phone"]
-  :is(.guardian-records, .guardian-visits)
-  .plan-document
+  .plan-document:not(.plan-document-editor)
   table:has(col:nth-child(3)):not([data-touch-cards], [data-touch-blank]):has(
     tr:only-child
   )
@@ -416,8 +415,7 @@ html[data-device="phone"]
 }
 
 html[data-device="phone"]
-  :is(.guardian-records, .guardian-visits)
-  .plan-document
+  .plan-document:not(.plan-document-editor)
   table:has(col:nth-child(3)):not([data-touch-cards], [data-touch-blank])
   tr:not(:only-child)
   > td:first-child {
@@ -433,6 +431,12 @@ html[data-device="phone"]
   display: none !important;
 }
 
+html[data-device="phone"]
+  .plan-document:not(.plan-document-editor)
+  table:not([data-touch-cards]) {
+  min-width: 0 !important;
+}
+
 html[data-device="phone"] .plan-document table[data-touch-cards] {
   margin-block: 8px;
 }
@@ -443,26 +447,17 @@ html[data-device="phone"] .plan-document table[data-touch-cards] p {
 
 /* The plan's tables share the portal's lines and spacing. */
 html:is([data-device="phone"], [data-device="tablet"])
-  :is(.guardian-records, .guardian-visits)
-  .plan-document
+  .plan-document:not(.plan-document-editor)
   table:not([data-touch-cards]) {
   margin-block: 8px;
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
-  :is(.guardian-records, .guardian-visits)
-  .plan-document
+  .plan-document:not(.plan-document-editor)
   table:not([data-touch-cards])
   td {
   padding: 8px 10px;
   border-color: var(--border);
-}
-
-/* A visit fact left alone on its row takes the whole row. */
-html[data-device="phone"]
-  .guardian-visit-card
-  tr:nth-child(odd):not(:has(time)):has(+ tr time) {
-  grid-column: 1 / -1;
 }
 
 /* Edit and cancel on booking requests are full tap targets. */

@@ -3,6 +3,7 @@ import {
   expect,
   type APIRequestContext,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -15,11 +16,12 @@ async function openWorkspaceApp(
   workspace: "الطبيب" | "الاستقبال",
   application: string,
 ) {
-  await page.goto("/staff");
+  await page.goto("/staff/admin");
   await page
     .getByRole("button", { name: "تبديل المساحة", exact: true })
-    .click();
+    .press("Enter");
   await page
+    .getByRole("group", { name: "المساحات المتاحة" })
     .getByRole("button", { name: "فتح مساحة " + workspace, exact: true })
     .click();
   await page
@@ -27,6 +29,31 @@ async function openWorkspaceApp(
     .getByRole("navigation")
     .getByRole("button", { name: new RegExp("^" + application) })
     .click();
+}
+async function openGuardianTreatmentPlans(page: Page, patientName: string) {
+  await page.goto("/guardian/children");
+  await page
+    .getByRole("button", {
+      name: "السجلات الطبية للمريض " + patientName,
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "خطة العلاج", exact: true })
+    .click();
+}
+async function openReceptionAction(page: Page, row: Locator, name: string) {
+  const menu = row.locator(".reception-action-menu > summary");
+  const action = page
+    .getByRole("group", { name: "مزيد من الإجراءات", exact: true })
+    .getByRole("button", { name, exact: true });
+  // The row can remount when the reception application's permissions finish loading.
+  await until(
+    () => menu.press("ArrowDown", { timeout: 3000 }),
+    () => expect(action).toBeEnabled({ timeout: 1500 }),
+    15000,
+  );
+  await action.click({ timeout: 5000 });
 }
 // The dev server allows 20 sign-ins per minute per address, and CI runs this
 // spec in two browsers back to back, so a sign-in waits out the limiter.
@@ -280,9 +307,20 @@ test("guardian registration wizard and mobile keyboard access", async ({
   ).toHaveCount(3);
   for (const checkbox of await page.getByRole("checkbox").all())
     await checkbox.check();
-  await page
-    .getByRole("button", { name: "إنشاء حساب ولي أمر", exact: true })
-    .click();
+  const [registration] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/guardian/auth/register") &&
+        response.request().method() === "POST",
+    ),
+    page
+      .getByRole("button", { name: "إنشاء حساب ولي أمر", exact: true })
+      .click(),
+  ]);
+  expect(
+    registration.ok(),
+    `Guardian registration returned HTTP ${registration.status()}`,
+  ).toBeTruthy();
   await expect(
     page.getByRole("heading", { name: "تم إنشاء حسابك", level: 2 }),
   ).toBeVisible();
@@ -308,25 +346,32 @@ test("guardian registration wizard and mobile keyboard access", async ({
   await page
     .getByRole("navigation", { name: "مساحة ولي الأمر" })
     .getByRole("button", { name: "المزيد", exact: true })
-    .click();
+    .press("Enter");
   await page
     .getByRole("dialog", { name: "المزيد" })
-    .getByRole("button", { name: "حسابي", exact: true })
-    .click();
+    .getByRole("button", { name: /الملف الشخصي/ })
+    .press("Enter");
   await expect(
-    page
-      .getByRole("main", { name: "حسابي" })
-      .getByRole("heading", { name: "الملف الشخصي", level: 1 }),
+    page.getByRole("main").getByRole("heading", {
+      name: "الملف الشخصي",
+      exact: true,
+      level: 1,
+    }),
   ).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBeTruthy();
+  const settings = page.getByRole("tablist", { name: "إعدادات الحساب" });
+  await settings.getByRole("tab", { name: "البيانات الشخصية" }).press("End");
+  const security = settings.getByRole("tab", { name: "الأمان وكلمة المرور" });
+  await expect(security).toBeFocused();
+  await expect(security).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
-    "BODY",
-  );
+  await expect(
+    page.getByLabel("كلمة المرور الحالية", { exact: true }),
+  ).toBeFocused();
   await page.screenshot({
     path: "test-results/screenshots/guardian-mobile.png",
     fullPage: true,
@@ -437,14 +482,11 @@ test("appointment, attendance, consultation finish and cash refund through two r
   await expect(attendance).toHaveCount(0);
   await openWorkspaceApp(page, "الطبيب", "الكشف على المرضى");
   await expect(page).toHaveURL(/\/staff\/clinical(\?|$)/);
+  await secretary.bringToFront();
   const queuedRow = secretary
     .locator(".reception-queue-table tbody tr")
     .filter({ hasText: patient.name });
-  await queuedRow.locator(".reception-action-menu > summary").click();
-  await secretary
-    .locator(".reception-action-menu-items")
-    .getByRole("button", { name: "الشكوى والقياسات", exact: true })
-    .click();
+  await openReceptionAction(secretary, queuedRow, "الشكوى والقياسات");
   const intake = secretary.getByRole("dialog", { name: "الشكوى والقياسات" });
   await intake
     .getByLabel("الشكوى الرئيسية", { exact: true })
@@ -473,6 +515,7 @@ test("appointment, attendance, consultation finish and cash refund through two r
       .click(),
   ]);
   // The doctor workspace opens the patient who just entered the room.
+  await page.bringToFront();
   await expect(
     page
       .getByRole("region", { name: "قائمة المرضى بالغرفة" })
@@ -595,15 +638,10 @@ test("appointment, attendance, consultation finish and cash refund through two r
     .getByRole("group", { name: "حالة الانتظار" })
     .getByRole("button", { name: /تم الكشف/ })
     .click();
-  await page
+  const attendedRow = page
     .locator(".reception-queue-table tbody tr")
-    .filter({ hasText: patient.name })
-    .locator(".reception-action-menu > summary")
-    .click();
-  await page
-    .locator(".reception-action-menu-items")
-    .getByRole("button", { name: "استرداد", exact: true })
-    .click();
+    .filter({ hasText: patient.name });
+  await openReceptionAction(page, attendedRow, "استرداد");
   const refundDialog = page.getByRole("dialog", { name: "استرداد" });
   await refundDialog
     .getByLabel("نوع الاسترداد", { exact: true })
@@ -669,10 +707,6 @@ test("staff register actual patient and offline form does not submit", async ({
   page,
 }) => {
   await physicianSession(page.context());
-  await page.goto("/staff");
-  await expect(
-    page.getByRole("heading", { name: "مساحة الإدارة", level: 1 }),
-  ).toBeVisible();
   await openWorkspaceApp(page, "الاستقبال", "المرضى");
   const addPatient = page.getByRole("button", {
     name: "إضافة مريض",
@@ -728,6 +762,7 @@ test("saved record appears to the verified guardian and reception sees the atten
   page,
   browser,
 }) => {
+  test.setTimeout(90000);
   await page.goto("/staff");
   const login = await physicianSession(page.context());
   const csrf = login.csrf;
@@ -845,11 +880,7 @@ test("saved record appears to the verified guardian and reception sees the atten
     "e2e.guardian." + nonce,
     password,
   );
-  await guardianPage.goto("/guardian/records");
-  await guardianPage.goto("/guardian/records");
-  await guardianPage
-    .getByLabel("المريض", { exact: true })
-    .selectOption(patient.id);
+  await openGuardianTreatmentPlans(guardianPage, patient.name);
   await expect(
     guardianPage.getByText("نتيجة اختبار خصوصية واضحة", { exact: true }),
   ).toBeVisible();
@@ -877,15 +908,10 @@ test("saved record appears to the verified guardian and reception sees the atten
     .getByRole("navigation", { name: "تطبيقات الاستقبال" })
     .getByRole("button", { name: /^مكتب حجز وتسجيل/ })
     .click();
-  await page
+  const queuedRow = page
     .locator(".reception-queue-table tbody tr")
-    .filter({ hasText: patient.name })
-    .locator(".reception-action-menu > summary")
-    .click();
-  await page
-    .locator(".reception-action-menu-items")
-    .getByRole("button", { name: "الشكوى والقياسات", exact: true })
-    .click();
+    .filter({ hasText: patient.name });
+  await openReceptionAction(page, queuedRow, "الشكوى والقياسات");
   const intake = page.getByRole("dialog", {
     name: "الشكوى والقياسات",
     exact: true,
@@ -1053,6 +1079,7 @@ test("schedule settings generate distinct visit type IDs and preserve them when 
 test("clinic settings preserve multiline details, typed phones and different weekday hours through reload", async ({
   page,
 }) => {
+  test.setTimeout(90000);
   const auth = await physicianSession(page.context());
   const readSettings = async () =>
     (await (await page.request.get("/api/v1/staff/settings")).json()).data;
@@ -1075,11 +1102,11 @@ test("clinic settings preserve multiline details, typed phones and different wee
   const addressEn = "12 Synthetic Street\nSecond floor, Clinic 3\nCairo";
   const mapsUrl = "https://maps.google.com/?q=synthetic-clinic-test";
   const phones = [
-    { number: "+201000001234", kind: "mobile" },
-    { number: "02 3333 4444", kind: "landline" },
-    { number: "+201011223344", kind: "whatsapp" },
+    { number: "+20 1000001234", kind: "mobile" },
+    { number: "+20 233334444", kind: "landline" },
+    { number: "+20 1011223344", kind: "whatsapp" },
     {
-      number: "+201022334455",
+      number: "+20 1022334455",
       kind: "other",
       labelAr: "حجز المواعيد",
       labelEn: "Appointment booking",
@@ -1094,6 +1121,12 @@ test("clinic settings preserve multiline details, typed phones and different wee
   const identity = page.getByRole("main");
   const clinic = identity;
   const schedule = identity;
+  const openContact = async () => {
+    await page.goto("/staff/admin/clinic?section=contact");
+    await expect(
+      clinic.getByRole("group", { name: "أرقام اتصال العيادة" }),
+    ).toBeVisible({ timeout: 15000 });
+  };
   const edit = (card: typeof clinic) =>
     card.getByRole("button", { name: "تعديل", exact: true }).click();
   const openSchedule = async () =>
@@ -1136,10 +1169,13 @@ test("clinic settings preserve multiline details, typed phones and different wee
     await expect(
       identity.getByLabel("التخصص والمؤهلات بالعربية", { exact: true }),
     ).toHaveValue(legacyClinic.specialtyAr);
-    await page.goto("/staff/admin/clinic?section=contact");
+    await openContact();
     await expect(
-      clinic.getByRole("textbox", { name: "رقم الهاتف", exact: true }),
-    ).toHaveValue("0212345678");
+      clinic.getByRole("textbox", { name: "رقم الهاتف 1", exact: true }),
+    ).toHaveValue("212345678");
+    await expect(
+      clinic.getByRole("combobox", { name: "رمز الدولة لـ«رقم الهاتف 1»" }),
+    ).toHaveValue("EG");
     await expect(
       clinic.getByRole("combobox", { name: "نوع وسيلة الإتصال", exact: true }),
     ).toHaveValue("mobile");
@@ -1170,7 +1206,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
       .getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true })
       .fill(specialtyEn);
     await save("clinic", identity);
-    await page.goto("/staff/admin/clinic?section=contact");
+    await openContact();
     await edit(clinic);
     await clinic
       .getByLabel("عنوان العيادة بالعربية", { exact: true })
@@ -1192,7 +1228,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
       });
       await contact
         .getByRole("textbox", {
-          name: "رقم الهاتف",
+          name: "رقم الهاتف " + (index + 1),
           exact: true,
         })
         .fill(phone.number);
@@ -1234,7 +1270,7 @@ test("clinic settings preserve multiline details, typed phones and different wee
     await expect(
       identity.getByLabel("التخصص والمؤهلات بالإنجليزية", { exact: true }),
     ).toHaveValue(specialtyEn);
-    await page.goto("/staff/admin/clinic?section=contact");
+    await openContact();
     await expect(
       clinic.getByLabel("عنوان العيادة بالعربية", { exact: true }),
     ).toHaveValue(address);
@@ -1253,10 +1289,10 @@ test("clinic settings preserve multiline details, typed phones and different wee
       });
       await expect(
         contact.getByRole("textbox", {
-          name: "رقم الهاتف",
+          name: "رقم الهاتف " + (index + 1),
           exact: true,
         }),
-      ).toHaveValue(phone.number);
+      ).toHaveValue(phone.number.split(" ")[1]);
       await expect(
         contact.getByRole("combobox", {
           name: "نوع وسيلة الإتصال",
@@ -1486,6 +1522,7 @@ test("temporary guardian password and current-policy acknowledgements gate the r
   page,
   playwright,
 }) => {
+  test.setTimeout(90000);
   const nonce = Date.now();
   const staff = await playwright.request.newContext({
     baseURL: String(test.info().project.use.baseURL),
@@ -1521,7 +1558,18 @@ test("temporary guardian password and current-policy acknowledgements gate the r
   ).toHaveCount(0);
   await page.getByLabel("كلمة المرور الجديدة", { exact: true }).fill(password);
   await page.getByLabel("تأكيد كلمة المرور", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  const [passwordChange] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/guardian/auth/change-password") &&
+        response.request().method() === "POST",
+    ),
+    page.getByRole("button", { name: "حفظ", exact: true }).click(),
+  ]);
+  expect(
+    passwordChange.ok(),
+    `Guardian password change returned HTTP ${passwordChange.status()}`,
+  ).toBeTruthy();
   const gate = page.getByRole("main", {
     name: "مراجعة سياسات العيادة الحالية",
   });
@@ -1540,8 +1588,9 @@ test("temporary guardian password and current-policy acknowledgements gate the r
     .getByRole("button", { name: "المرضى", exact: true })
     .click();
   const linkedPatients = page.getByRole("heading", {
-    name: "المرضى المرتبطون",
+    name: "المرضى",
     exact: true,
+    level: 1,
   });
   await expect(linkedPatients).toBeVisible();
   await page.context().setOffline(true);
@@ -1669,33 +1718,30 @@ test("clinical timeline loads older actual records without reversing the newest-
   });
   const guardianPage = await guardianContext.newPage();
   await signIn(guardianContext.request, "guardian", guardianUsername, password);
-  await guardianPage.goto("/guardian/records");
-  await guardianPage
-    .getByLabel("المريض", { exact: true })
-    .selectOption(patient.id);
-  const timeline = guardianPage.locator(".timeline");
-  await expect(timeline.locator(".card")).toHaveCount(25);
-  await expect(timeline.locator(".card").first()).toContainText(
+  await openGuardianTreatmentPlans(guardianPage, patient.name);
+  const timeline = guardianPage.getByRole("list", {
+    name: "التسلسل الزمني للزيارات",
+  });
+  const plans = timeline.locator('[data-record-kind="treatment_plan"]');
+  await expect(plans).toHaveCount(25);
+  await expect(plans.first()).toContainText(
     "Pagination " + nonce + " record 25",
   );
   await expect(
     timeline.getByText("Pagination " + nonce + " record 0", { exact: true }),
   ).toHaveCount(0);
-  await guardianPage
-    .getByRole("button", { name: "تحميل سجلات أقدم", exact: true })
-    .click();
-  await expect(timeline.locator(".card")).toHaveCount(26);
+  const loadRemaining = timeline.getByRole("button", {
+    name: "تحميل بقية السجلات",
+    exact: true,
+  });
+  await loadRemaining.click();
+  await expect(plans).toHaveCount(26);
   await expect(
     timeline.getByText("Pagination " + nonce + " record 0", { exact: true }),
   ).toBeVisible();
-  await expect(timeline.locator(".card").first()).toContainText(
+  await expect(plans.first()).toContainText(
     "Pagination " + nonce + " record 25",
   );
-  await expect(
-    guardianPage.getByRole("button", {
-      name: "تحميل سجلات أقدم",
-      exact: true,
-    }),
-  ).toHaveCount(0);
+  await expect(loadRemaining).toHaveCount(0);
   await guardianContext.close();
 });

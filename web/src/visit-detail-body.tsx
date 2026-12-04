@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useDeviceClass } from "./device-class";
 
 export type VisitDetail = [string, ReactNode];
 export const hasVisitDetail = (value: unknown) =>
@@ -27,6 +28,8 @@ export function VisitDetailBody({
   /** Start every group on its own row so related pairs stay side by side. */
   rowPerGroup?: boolean;
 }) {
+  // Phones and tablets show each pair as its own tile (touch-portal.css).
+  const tiles = useDeviceClass() !== "desktop";
   const body = useRef<HTMLTableSectionElement>(null);
   const [wide, setWide] = useState<Set<number>>(() => new Set());
   const [singleColumn, setSingleColumn] = useState(false);
@@ -50,7 +53,8 @@ export function VisitDetailBody({
     const measure = () => {
       const tableWidth = table.getBoundingClientRect().width;
       if (tableWidth <= 0) return;
-      const narrow = singleColumnBelow > 0 && tableWidth <= singleColumnBelow;
+      const narrow =
+        tiles || (singleColumnBelow > 0 && tableWidth <= singleColumnBelow);
       setSingleColumn(narrow);
       const valueColumn = table.querySelector("colgroup col:nth-child(2)");
       const width =
@@ -160,7 +164,7 @@ export function VisitDetailBody({
       content.disconnect();
       document.fonts.removeEventListener("loadingdone", fontChanged);
     };
-  }, [groups, singleColumnBelow]);
+  }, [groups, singleColumnBelow, tiles]);
   const rows: (typeof populated)[] = [];
   let pending: typeof populated = [];
   for (const entry of populated) {

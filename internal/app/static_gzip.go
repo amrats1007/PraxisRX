@@ -63,6 +63,10 @@ func (g *staticGzip) serve(w http.ResponseWriter, r *http.Request, assets fs.FS,
 		return false
 	}
 	w.Header().Add("Vary", "Accept-Encoding")
+	// Serve the same JavaScript media type for either encoding on every host.
+	if ext := path.Ext(name); ext == ".js" || ext == ".mjs" {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	}
 	if r.Header.Get("Range") != "" || !acceptsGzip(r) {
 		return false
 	}
@@ -89,11 +93,13 @@ func (g *staticGzip) serve(w http.ResponseWriter, r *http.Request, assets fs.FS,
 }
 
 func serveGzipAsset(w http.ResponseWriter, r *http.Request, name string, modified time.Time, body io.ReadSeeker) {
-	contentType := mime.TypeByExtension(path.Ext(name))
-	if contentType == "" {
-		contentType = "text/plain; charset=utf-8"
+	if w.Header().Get("Content-Type") == "" {
+		contentType := mime.TypeByExtension(path.Ext(name))
+		if contentType == "" {
+			contentType = "text/plain; charset=utf-8"
+		}
+		w.Header().Set("Content-Type", contentType)
 	}
-	w.Header().Set("Content-Type", contentType)
 	http.ServeContent(gzipAssetResponse{w}, r, name, modified, body)
 }
 

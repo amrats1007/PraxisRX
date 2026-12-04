@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -60,6 +61,17 @@ func TestStaticGzipServesCompressedHashedAssets(t *testing.T) {
 }
 
 func TestStaticServesBuildGzipSidecarsAndIdentityVariants(t *testing.T) {
+	// Exercise the media type Go can pick up from the Windows registry.
+	originalType := mime.TypeByExtension(".js")
+	if err := mime.AddExtensionType(".js", "application/javascript"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := mime.AddExtensionType(".js", originalType); err != nil {
+			t.Error(err)
+		}
+	})
+
 	body := strings.Repeat("PraxisRX audited asset content\n", 90)
 	var compressed bytes.Buffer
 	writer := gzip.NewWriter(&compressed)
@@ -114,6 +126,7 @@ func TestStaticServesBuildGzipSidecarsAndIdentityVariants(t *testing.T) {
 			got := httptest.NewRecorder()
 			a.static(got, req)
 			if got.Code != http.StatusOK || got.Header().Get("Content-Encoding") != "" ||
+				!strings.HasPrefix(got.Header().Get("Content-Type"), tc.contentType) ||
 				got.Header().Get("Vary") != "Accept-Encoding" || got.Body.String() != body {
 				t.Fatalf("identity status %d headers %v", got.Code, got.Header())
 			}

@@ -285,3 +285,12 @@ html[data-device="phone"]
   border-color: var(--teal);
   background: var(--teal-soft);
 }
+
+/* A two-field record gives its second field the full width too. */
+html[data-device="phone"]
+  table[data-touch-cards]
+  > tbody
+  > tr
+  > td:nth-child(2):last-child {
+  grid-column: 1 / -1;
+}

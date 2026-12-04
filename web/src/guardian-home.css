@@ -156,7 +156,7 @@
 }
 .guardian-glance-value {
   grid-area: value;
-  min-width: 1.5ch;
+  white-space: nowrap;
   font-size: 1.375rem;
   font-weight: 700;
   line-height: 1.2;
@@ -178,7 +178,7 @@
 .guardian-glance button:hover .guardian-glance-arrow {
   opacity: 1;
 }
-.guardian-glance > li[data-tone="attention"] .guardian-glance-icon {
+.guardian-glance > li[data-glance="requests"] .guardian-glance-icon {
   background: var(--warning-bg);
   color: var(--warning-text);
 }

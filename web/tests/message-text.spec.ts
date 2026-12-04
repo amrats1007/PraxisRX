@@ -28,14 +28,14 @@ const bundle = buildSync({
     contents: `import React from "react"; import { createRoot } from "react-dom/client";
       import { api, download, preview, ApiError, setLanguage } from "./src/api";
       import { AppContext, CommandForm, Action, State, useResource } from "./src/ui";
-      import { Login } from "./src/auth"; import { dictionary } from "./src/i18n";
+      import { PortalEntry } from "./src/portal-entry"; import { dictionary } from "./src/i18n";
       const lang=document.documentElement.lang; setLanguage(lang);
       window.messageAPI={api,download,preview,ApiError};
       const notify=(message,error=false)=>{const output=document.createElement("p"); output.setAttribute("role",error?"alert":"status");output.textContent=message;document.getElementById("notifications").append(output);};
       const context={lang,t:key=>dictionary[lang][key]||key,actor:{id:"synthetic",portal:"staff",permissions:["*"]},online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},changed:()=>{},notify};
       function LoadFailure(){const resource=useResource("/message-errors/not_found");return <State resource={resource}/>;}
       createRoot(document.getElementById("root")).render(<AppContext.Provider value={context}>
-        <section id="login"><Login portal="staff" clinic={{nameAr:"عيادة اختبار",nameEn:"Test clinic"}} onLogin={()=>{}}/></section>
+        <section id="login"><PortalEntry portal="staff" clinic={{nameAr:"عيادة اختبار",nameEn:"Test clinic"}} onLogin={()=>{}} onRegister={()=>{}}/></section>
         <section id="command"><CommandForm submitLabel="Submit fixture" onSubmit={()=>api("/message-errors/forbidden","POST",{})}/></section>
         <section id="action"><Action path="/message-errors/conflict">Action fixture</Action></section>
         <section id="load"><LoadFailure/></section>
@@ -261,10 +261,10 @@ for (const lang of ["ar", "en"] as const) {
       .fill("Synthetic-password-123");
     await page.locator('#login button[type="submit"]').click();
     const notifications = page.locator('#notifications [role="alert"]');
-    await expect(page.locator("#login").getByRole("alert")).toHaveText(
+    await expect(notifications).toHaveText(
       messages[lang].invalid_credentials,
     );
-    await expect(notifications).toHaveCount(0);
+    await expect(page.locator("#login").getByRole("alert")).toHaveCount(0);
     for (const [button, code] of [
       ["Submit fixture", "forbidden"],
       ["Action fixture", "conflict"],
@@ -274,7 +274,7 @@ for (const lang of ["ar", "en"] as const) {
       await page.getByRole("button", { name: button, exact: true }).click();
       await expect(notifications.last()).toHaveText(messages[lang][code]);
     }
-    await expect(notifications).toHaveCount(4);
+    await expect(notifications).toHaveCount(5);
     await expect(page.locator("body")).not.toContainText(requestId);
   });
 }
