@@ -391,6 +391,7 @@ func (s *Service) Register(m *http.ServeMux) {
 	}
 	m.HandleFunc("POST /api/v1/guardian/auth/register", s.registerGuardian)
 	m.HandleFunc("POST /api/v1/guardian/auth/register/check", s.checkGuardianRegistration)
+	m.Handle("POST /api/v1/guardian/auth/link-code", s.Middleware("", s.issueGuardianLinkCode))
 	m.HandleFunc("GET /api/v1/staff/auth/profile", s.staffAccountProfile)
 	m.HandleFunc("PUT /api/v1/staff/auth/profile", s.staffAccountProfile)
 	m.Handle("PUT /api/v1/staff/auth/profile/avatar", s.Middleware("", s.saveAccountAvatar))
@@ -712,9 +713,20 @@ func (s *Service) registerGuardian(w http.ResponseWriter, r *http.Request) {
 	}
 	b.Name, b.Username, b.Phone = strings.TrimSpace(b.Name), strings.TrimSpace(b.Username), strings.TrimSpace(b.Phone)
 	b.Identity, b.Address = strings.TrimSpace(b.Identity), strings.TrimSpace(b.Address)
-	if !validUsername(b.Username) || b.Name == "" || !validPhone(b.Phone) || b.Identity == "" || b.Address == "" {
-		core.Fail(w, r, core.E("invalid_input", 400))
-		return
+	for _, field := range []struct {
+		name  string
+		valid bool
+	}{
+		{"username", validUsername(b.Username)},
+		{"name", b.Name != "" && validGuardianFieldLength(b.Name, guardianNameLimit)},
+		{"phone", len(b.Phone) <= guardianPhoneLimit && validPhone(b.Phone)},
+		{"identity", validGuardianIdentityClaim(b.Identity)},
+		{"address", b.Address != "" && validGuardianFieldLength(b.Address, guardianAddressLimit)},
+	} {
+		if !field.valid {
+			core.Fail(w, r, guardianFieldError(field.name))
+			return
+		}
 	}
 	hash, err := HashPassword(b.Password)
 	if err != nil {
@@ -726,10 +738,12 @@ func (s *Service) registerGuardian(w http.ResponseWriter, r *http.Request) {
 		if err := validateCurrentPolicySelection(r.Context(), tx, b.PolicyIDs); err != nil {
 			return nil, err
 		}
-		if taken, err := guardianIdentityTaken(r.Context(), tx, b.Identity); err != nil {
+		var pending int
+		if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM guardian_pending_registrations p JOIN users u ON u.id=p.guardian_id WHERE u.active=1`).Scan(&pending); err != nil {
 			return nil, err
-		} else if taken {
-			return nil, errGuardianAccountExists()
+		}
+		if pending >= maxPendingGuardianRegistrations {
+			return nil, core.E("guardian_registration_capacity", http.StatusTooManyRequests)
 		}
 		if taken, err := guardianUsernameTaken(r.Context(), tx, b.Username); err != nil {
 			return nil, err
@@ -739,12 +753,15 @@ func (s *Service) registerGuardian(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec("INSERT INTO users(id,portal,username,name,phone,address,identity,password_hash,permissions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", a.ID, a.Portal, strings.ToLower(b.Username), b.Name, b.Phone, b.Address, b.Identity, hash, "[]", core.Time(s.e.Now())); err != nil {
 			return nil, err
 		}
+		if _, err := tx.ExecContext(r.Context(), "INSERT INTO guardian_pending_registrations(guardian_id) VALUES(?)", a.ID); err != nil {
+			return nil, err
+		}
 		for _, id := range b.PolicyIDs {
 			if _, err := tx.Exec("INSERT INTO acknowledgements(user_id,policy_id,acknowledged_at) VALUES(?,?,?)", a.ID, id, core.Time(s.e.Now())); err != nil {
 				return nil, err
 			}
 		}
-		return a, nil
+		return map[string]bool{"registered": true}, nil
 	})
 	if err != nil {
 		core.Fail(w, r, err)
@@ -1194,6 +1211,17 @@ func (s *Service) updateProfile(w http.ResponseWriter, r *http.Request) {
 	if err := b.normalize(); err != nil {
 		core.Fail(w, r, err)
 		return
+	}
+	if !validGuardianFieldLength(b.Name, guardianNameLimit) || len(b.Phone) > guardianPhoneLimit {
+		core.Fail(w, r, core.E("invalid_input", http.StatusBadRequest))
+		return
+	}
+	if b.Address != nil {
+		*b.Address = strings.TrimSpace(*b.Address)
+		if !validGuardianFieldLength(*b.Address, guardianAddressLimit) {
+			core.Fail(w, r, guardianFieldError("address"))
+			return
+		}
 	}
 	a := core.ActorFrom(r.Context())
 	result, err := s.e.Command(r.Context(), a, core.Key(r), "profile.update", a.ID, b, func(tx *sql.Tx) (any, error) {

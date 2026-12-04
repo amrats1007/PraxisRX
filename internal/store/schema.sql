@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, portal TEXT NOT NULL CHECK
 CREATE TABLE IF NOT EXISTS staff_workspace_roles(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, workspace_role TEXT NOT NULL CHECK(workspace_role IN ('doctor','assistant','admin')));
 CREATE TABLE IF NOT EXISTS account_photos(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, avatar TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), csrf TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS guardian_pending_registrations(guardian_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS guardian_link_codes(guardian_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, session_hash TEXT NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS policies(id TEXT PRIMARY KEY, kind TEXT NOT NULL, language TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, version INTEGER NOT NULL, published INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, UNIQUE(kind,language,version));
 CREATE TABLE IF NOT EXISTS policy_footer(kind TEXT NOT NULL, language TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL, PRIMARY KEY(kind,language));
 CREATE TABLE IF NOT EXISTS policy_requirements(kind TEXT PRIMARY KEY, required INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL);

@@ -197,6 +197,14 @@ test("reception journey covers request approval arrival preparation room and fol
     "/staff/bindings",
     {
       guardianId: guardian.actor.id,
+      linkCode: (
+        await command(
+          guardianContext.request,
+          "/guardian/auth/link-code",
+          {},
+          guardian.csrf,
+        )
+      ).code,
       patientId: patient.id,
       visitId: proof.id,
       inPerson: true,
@@ -813,6 +821,14 @@ test("real original bindings govern uploaded results and merged patient history"
     "/staff/bindings",
     {
       guardianId: guardian.actor.id,
+      linkCode: (
+        await command(
+          guardianContext.request,
+          "/guardian/auth/link-code",
+          {},
+          guardian.csrf,
+        )
+      ).code,
       patientId: source.id,
       visitId: original.visitId,
       inPerson: true,
@@ -1267,6 +1283,14 @@ test("real manual queue and policy revocation preserve one current effect after 
     "/staff/bindings",
     {
       guardianId: guardian.actor.id,
+      linkCode: (
+        await command(
+          guardianContext.request,
+          "/guardian/auth/link-code",
+          {},
+          guardian.csrf,
+        )
+      ).code,
       patientId: policyChild.patient.id,
       visitId: policyChild.visit.id,
       inPerson: true,

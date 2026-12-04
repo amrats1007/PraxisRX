@@ -496,11 +496,14 @@ func (s *Service) createBinding(w http.ResponseWriter, r *http.Request) {
 		EvidenceNote string `json:"evidenceNote"`
 		VisitID      string `json:"visitId"`
 		InPerson     bool   `json:"inPerson"`
+		LinkCode     string `json:"linkCode"`
 	}
 	if err := core.Decode(r, &in); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
+	// Keep the one-time secret out of the command identity and audit data.
+	in.LinkCode = identity.GuardianLinkCodeDigest(in.LinkCode)
 	s.command(w, r, "binding.verify", in.PatientID, in, func(tx *sql.Tx) (any, error) {
 		ctx := r.Context()
 		// The evidence note is optional; an attended visit, the relationship and
@@ -512,22 +515,21 @@ func (s *Service) createBinding(w http.ResponseWriter, r *http.Request) {
 		if err := existsPatient(ctx, tx, in.PatientID); err != nil {
 			return nil, err
 		}
-		var n int
-		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE id=? AND portal='guardian' AND active=1", in.GuardianID).Scan(&n); err != nil {
-			return nil, err
-		}
-		if n != 1 {
+		var guardianIdentity string
+		var pending bool
+		err := tx.QueryRowContext(ctx, `SELECT u.identity,EXISTS(SELECT 1 FROM guardian_pending_registrations p WHERE p.guardian_id=u.id)
+			FROM users u WHERE u.id=? AND u.portal='guardian' AND u.active=1 AND u.must_change=0`, in.GuardianID).Scan(&guardianIdentity, &pending)
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, core.E("not_found", 404)
 		}
-		var identity string
-		if err := tx.QueryRowContext(ctx, "SELECT identity FROM users WHERE id=?", in.GuardianID).Scan(&identity); err != nil {
+		if err != nil {
 			return nil, err
 		}
-		if !req(identity) {
+		if identity.GuardianIdentityKey(guardianIdentity) == "" {
 			return nil, core.E("guardian_identity_required", 400)
 		}
 		var visitPatient, visitStatus, arrivedAt string
-		err := tx.QueryRowContext(ctx, "SELECT patient_id,status,arrived_at FROM visits WHERE id=?", in.VisitID).Scan(&visitPatient, &visitStatus, &arrivedAt)
+		err = tx.QueryRowContext(ctx, "SELECT patient_id,status,arrived_at FROM visits WHERE id=?", in.VisitID).Scan(&visitPatient, &visitStatus, &arrivedAt)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, core.E("verification_visit_required", 400)
 		}
@@ -541,17 +543,45 @@ func (s *Service) createBinding(w http.ResponseWriter, r *http.Request) {
 		if visitPatient != in.PatientID || visitStatus == "cancelled" || visitStatus == "no_show" || arrived.After(s.e.Now()) {
 			return nil, core.E("verification_visit_invalid", 400)
 		}
+		var n int
 		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM bindings WHERE guardian_id=? AND patient_id=? AND revoked_at IS NULL", in.GuardianID, in.PatientID).Scan(&n); err != nil {
 			return nil, err
 		}
 		if n > 0 {
 			return nil, core.E("binding_exists", 409)
 		}
+		now := s.e.CommandTime(tx)
+		used, err := tx.ExecContext(ctx, `DELETE FROM guardian_link_codes WHERE guardian_id=? AND code_hash=? AND expires_at>?
+			AND EXISTS(SELECT 1 FROM sessions s WHERE s.token_hash=guardian_link_codes.session_hash
+				AND s.user_id=guardian_link_codes.guardian_id AND julianday(s.expires_at)>julianday(?))`,
+			in.GuardianID, in.LinkCode, now.Unix(), core.Time(now))
+		if err != nil {
+			return nil, err
+		}
+		count, err := used.RowsAffected()
+		if err != nil {
+			return nil, err
+		}
+		if count != 1 {
+			return nil, core.E("guardian_link_code_required", http.StatusBadRequest)
+		}
+		if pending {
+			matches, err := identity.GuardianMatches(ctx, tx, "", guardianIdentity)
+			if err != nil {
+				return nil, err
+			}
+			if len(matches) > 0 {
+				return nil, core.E("guardian_identity_exists", http.StatusConflict)
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM guardian_pending_registrations WHERE guardian_id=?`, in.GuardianID); err != nil {
+				return nil, err
+			}
+		}
 		id := core.ID()
 		if _, err := tx.ExecContext(ctx, "INSERT INTO bindings(id,guardian_id,patient_id,relationship,verified_by,verified_at,evidence_note,verification_visit_id) VALUES(?,?,?,?,?,?,?,?)", id, in.GuardianID, in.PatientID, in.Relationship, core.ActorFrom(ctx).ID, s.now(), in.EvidenceNote, in.VisitID); err != nil {
 			return nil, err
 		}
-		if err := s.history(ctx, tx, in.PatientID, map[string]any{"action": "binding_verify", "bindingId": id, "guardianId": in.GuardianID, "guardianIdentity": identity, "relationship": in.Relationship, "visitId": in.VisitID, "inPerson": true, "evidenceNote": in.EvidenceNote}); err != nil {
+		if err := s.history(ctx, tx, in.PatientID, map[string]any{"action": "binding_verify", "bindingId": id, "guardianId": in.GuardianID, "guardianIdentity": guardianIdentity, "relationship": in.Relationship, "visitId": in.VisitID, "inPerson": true, "evidenceNote": in.EvidenceNote}); err != nil {
 			return nil, err
 		}
 		return one(ctx, tx, "SELECT * FROM bindings WHERE id=?", id)

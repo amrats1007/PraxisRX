@@ -269,6 +269,7 @@ export function VerifyBinding({
           visitId: v.visitId,
           inPerson: true,
           relationship: v.relationship,
+          linkCode: v.linkCode.trim(),
         });
         setPatient(patientId || "");
         setPatientRow(null);
@@ -363,6 +364,19 @@ export function VerifyBinding({
         </div>
       )}
       <Field name="relationship" label={t("relationship")} required />
+      <Field
+        name="linkCode"
+        label={lang === "ar" ? "رمز ربط ولي الأمر" : "Guardian Link Code"}
+        help={
+          lang === "ar"
+            ? "يظهر الرمز في قسم الأمان وكلمة المرور في الملف الشخصي لولي الأمر بعد تسجيل الدخول."
+            : "The code is in Security and Password in the guardian’s signed-in profile."
+        }
+        dir="ltr"
+        autoComplete="off"
+        maxLength={14}
+        required
+      />
       <div className="wide">
         <More
           resource={visits}

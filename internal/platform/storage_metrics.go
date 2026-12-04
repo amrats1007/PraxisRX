@@ -17,6 +17,19 @@ type volumeCapacity struct {
 	total, available uint64
 }
 
+// HasWriteHeadroom leaves capacity for writes outside the attachment store.
+func (v *Vault) HasWriteHeadroom(size uint64) (bool, error) {
+	if v.development {
+		return true, nil
+	}
+	capacity, err := nativeVolumeCapacity(v.dir)
+	if err != nil {
+		return false, err
+	}
+	reserve := min(uint64(1<<30), capacity.total/10)
+	return capacity.available >= reserve && capacity.available-reserve >= size, nil
+}
+
 func StorageVolumes(c Runtime) []VolumeSpace {
 	return []VolumeSpace{
 		measureVolume("data", c.DataDir, nativeVolumeCapacity),

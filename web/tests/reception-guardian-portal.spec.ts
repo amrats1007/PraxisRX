@@ -780,6 +780,9 @@ test("binding without general visit access requires in-person evidence and submi
     ),
   ).toEqual([]);
   await checkbox.check();
+  await binding
+    .getByRole("textbox", { name: "Guardian Link Code" })
+    .fill("ABCD-EFGH-JKLM");
   await binding.locator('button[type="submit"]').click();
   await expect
     .poll(
@@ -800,6 +803,7 @@ test("binding without general visit access requires in-person evidence and submi
     visitId: fixture.attendedVisit.id,
     inPerson: true,
     relationship: "Mother",
+    linkCode: "ABCD-EFGH-JKLM",
   });
   expectScopedMutation(saved);
   expectNoAccountAdministrationReads(fixture.requests);
@@ -1204,6 +1208,7 @@ test("selected account survives search and tabs; verification evidence never mov
   await binding
     .locator("[name=relationship]")
     .fill("Relationship for first guardian only");
+  await binding.locator("[name=linkCode]").fill("ABCD-EFGH-JKLM");
   const recovery = section(page, "recovery");
   await recovery
     .locator("[name=reason]")
@@ -1223,6 +1228,7 @@ test("selected account survives search and tabs; verification evidence never mov
     })
     .click();
   await expect(binding.locator("[name=relationship]")).toHaveValue("");
+  await expect(binding.locator("[name=linkCode]")).toHaveValue("");
   await expect(section(page, "recovery")).toBeVisible();
   await expect(recovery.locator("[name=reason]")).toBeVisible();
   await expect(recovery.locator("[name=reason]")).toHaveValue("");

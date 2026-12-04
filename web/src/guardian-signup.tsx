@@ -145,9 +145,8 @@ function passwordStrength(password: string) {
 /**
  * Public guardian sign-up, shown in place of the sign-in card on the guardian
  * portal page: three steps (details, sign-in, review and policies) and a
- * welcome screen. Each step is checked with the server before
- * moving on, so a taken username or an ID number that already has an account
- * is reported where it was typed.
+ * welcome screen. The server validates identity format and username
+ * availability. The clinic verifies identity during an in-person link.
  */
 export function GuardianSignUp({ onDone }: { onDone: (result?: any) => void }) {
   const { t, lang } = useApp();
@@ -273,6 +272,7 @@ export function GuardianSignUp({ onDone }: { onDone: (result?: any) => void }) {
         name="name"
         label={ar ? "الاسم الكامل" : "Full Name"}
         autoComplete="name"
+        maxLength={128}
         required
         defaultValue={entry.name}
         help={ar ? "كما هو مكتوب في بطاقة الهوية." : "As written on your ID."}
@@ -282,6 +282,7 @@ export function GuardianSignUp({ onDone }: { onDone: (result?: any) => void }) {
         label={ar ? "رقم الهاتف المحمول" : "Mobile Number"}
         type="tel"
         autoComplete="tel"
+        maxLength={32}
         required
         defaultValue={entry.phone}
         help={
@@ -294,6 +295,7 @@ export function GuardianSignUp({ onDone }: { onDone: (result?: any) => void }) {
         name="identity"
         label={t("identity")}
         autoComplete="off"
+        maxLength={96}
         required
         defaultValue={entry.identity}
         help={
@@ -306,6 +308,7 @@ export function GuardianSignUp({ onDone }: { onDone: (result?: any) => void }) {
         name="address"
         label={t("address")}
         autoComplete="street-address"
+        maxLength={256}
         required
         defaultValue={entry.address}
       />
@@ -421,7 +424,9 @@ export function GuardianSignUp({ onDone }: { onDone: (result?: any) => void }) {
         <ul aria-live="polite">
           <li className={longEnough ? "met" : ""}>
             <Check size={15} aria-hidden="true" />
-            {ar ? `${PASSWORD_MIN} أحرف على الأقل` : `At least ${PASSWORD_MIN} characters`}
+            {ar
+              ? `${PASSWORD_MIN} أحرف على الأقل`
+              : `At least ${PASSWORD_MIN} characters`}
           </li>
           <li className={matches ? "met" : ""}>
             <Check size={15} aria-hidden="true" />

@@ -361,6 +361,25 @@ func TestMessagesStayWithinEachGuardiansConversation(t *testing.T) {
 	}
 }
 
+func TestMessageAttachmentQuotaPreservesTextAndExistingFiles(t *testing.T) {
+	a, staff, guardian := fileFixture(t)
+	const path = "/api/v1/guardian/messages"
+	first := messageSend(t, a, guardian, path, "first-file", nil, true)
+	fileStatus(t, first, 200)
+	id := fileData(t, first)["id"].(string)
+	execFixture(t, a, "UPDATE family_conversation_messages SET file_size=? WHERE id=?", 250<<20, id)
+
+	fileStatus(t, messageSend(t, a, guardian, path, "next-file", nil, true), 429)
+	execFixture(t, a, "UPDATE family_conversation_messages SET file_size=? WHERE id=?", int64(2)<<30, id)
+	fileStatus(t, messageSend(t, a, staff, "/api/v1/staff/messages/guardian", "clinic-limit", nil, true), 429)
+	fileStatus(t, messageSend(t, a, guardian, path, "text-at-cap", map[string]string{"body": "Please call when you can."}, false), 200)
+	fileStatus(t, fileJSON(t, a, guardian, "GET", path+"/files/"+id, "", ""), 200)
+	var saved int
+	if err := a.Engine.DB.QueryRow("SELECT COUNT(*) FROM family_conversation_messages WHERE file_blob_key IS NOT NULL").Scan(&saved); err != nil || saved != 1 {
+		t.Fatalf("expected one retained attachment, got %d (%v)", saved, err)
+	}
+}
+
 func TestConversationPulsesReachOnlyTheirAudience(t *testing.T) {
 	g := core.Actor{ID: "guardian", Portal: "guardian"}
 	other := core.Actor{ID: "other", Portal: "guardian"}

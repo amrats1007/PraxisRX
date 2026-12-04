@@ -34,8 +34,7 @@ func ASCIIDigits(value string) string {
 }
 
 // GuardianIdentityKey is the comparison form of an identity document number:
-// ASCII digits, lower case, without spaces or dashes. The SQL in
-// GuardianMatches applies the same folding to stored values.
+// ASCII digits, lower case, without spaces or dashes.
 func GuardianIdentityKey(value string) string {
 	return strings.NewReplacer(" ", "", "-", "").Replace(strings.ToLower(ASCIIDigits(value)))
 }
@@ -55,35 +54,39 @@ func GuardianPhoneUsername(phone string) string {
 	return digits
 }
 
-// GuardianMatches lists guardian accounts whose identity number or phone
-// equals the given ones, identity matches first. Empty values match nothing.
+// GuardianMatches checks established accounts for staff duplicate detection.
+// A pending self-registration doesn't reserve its claimed identity or phone.
 func GuardianMatches(ctx context.Context, q Queryer, phone, identity string) ([]GuardianMatch, error) {
 	out := []GuardianMatch{}
 	seen := map[string]bool{}
-	collect := func(field, query string, args ...any) error {
+	collect := func(field, query string, match func(GuardianMatch) bool, args ...any) error {
 		rows, err := q.QueryContext(ctx, query, args...)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
-		for rows.Next() {
+		for count := 0; count < 5 && rows.Next(); {
 			var m GuardianMatch
 			var active int
 			if err := rows.Scan(&m.ID, &m.Name, &m.Username, &m.Phone, &m.Identity, &m.Address, &active); err != nil {
 				return err
 			}
-			if seen[m.ID] {
+			if seen[m.ID] || match != nil && !match(m) {
 				continue
 			}
 			seen[m.ID] = true
 			m.Active, m.Field = active == 1, field
 			out = append(out, m)
+			count++
 		}
 		return rows.Err()
 	}
-	const columns = "SELECT id,name,username,phone,identity,address,active FROM users WHERE portal='guardian' AND "
+	const columns = `SELECT id,name,username,phone,identity,address,active FROM users
+		WHERE portal='guardian' AND NOT EXISTS (SELECT 1 FROM guardian_pending_registrations p WHERE p.guardian_id=users.id) AND `
 	if key := GuardianIdentityKey(identity); key != "" {
-		if err := collect("identity", columns+"LOWER(REPLACE(REPLACE(TRIM(identity),' ',''),'-',''))=? ORDER BY created_at,id LIMIT 5", key); err != nil {
+		if err := collect("identity", columns+"identity<>'' ORDER BY created_at,id", func(m GuardianMatch) bool {
+			return GuardianIdentityKey(m.Identity) == key
+		}); err != nil {
 			return nil, err
 		}
 	}
@@ -93,7 +96,7 @@ func GuardianMatches(ctx context.Context, q Queryer, phone, identity string) ([]
 		for i, form := range forms {
 			args[i], marks[i] = form, "?"
 		}
-		if err := collect("phone", columns+"REPLACE(REPLACE(phone,' ',''),'-','') IN ("+strings.Join(marks, ",")+") ORDER BY created_at,id LIMIT 5", args...); err != nil {
+		if err := collect("phone", columns+"REPLACE(REPLACE(phone,' ',''),'-','') IN ("+strings.Join(marks, ",")+") ORDER BY created_at,id LIMIT 5", nil, args...); err != nil {
 			return nil, err
 		}
 	}

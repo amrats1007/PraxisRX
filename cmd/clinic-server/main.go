@@ -494,7 +494,8 @@ func serve(ctx context.Context, a *app.App) error {
 		if err != nil {
 			return err
 		}
-		server := &http.Server{Handler: a.Handler(kind), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 1 << 20, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13}}
+		listener = platform.LimitClinicHTTPListener(listener)
+		server := platform.NewClinicHTTPServer(a.Handler(kind))
 		if https {
 			config, e := a.TLSConfig()
 			if e != nil {

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/misktech/praxisrx/internal/core"
+	"github.com/misktech/praxisrx/internal/identity"
 	"github.com/misktech/praxisrx/internal/store"
 	"net/http"
 	"net/http/httptest"
@@ -67,6 +68,21 @@ func (h *harness) post(path, body, key string, status int) map[string]any {
 	}
 	return out
 }
+
+func (h *harness) seedGuardianLinkCode(guardianID string) string {
+	h.t.Helper()
+	session := "link-code-session-" + guardianID
+	now := h.e.Now()
+	if _, err := h.db.Exec(`INSERT OR IGNORE INTO sessions(token_hash,user_id,csrf,expires_at,created_at) VALUES(?,?,'fixture-csrf',?,?)`, session, guardianID, core.Time(now.Add(time.Hour)), core.Time(now)); err != nil {
+		h.t.Fatal(err)
+	}
+	code := identity.NewGuardianLinkCode()
+	if _, err := h.db.Exec(`INSERT INTO guardian_link_codes(guardian_id,session_hash,code_hash,expires_at) VALUES(?,?,?,?)`, guardianID, session, identity.GuardianLinkCodeDigest(code), now.Add(time.Minute).Unix()); err != nil {
+		h.t.Fatal(err)
+	}
+	return code
+}
+
 func TestConcurrentStaffAppointmentsCanOverlap(t *testing.T) {
 	h := setup(t)
 	statuses := make(chan int, 2)
@@ -253,19 +269,22 @@ func TestBindingVerificationRequiresInPersonAttendedVisitIdentityAnchor(t *testi
 	visit := out["data"].(map[string]any)["id"].(string)
 	body = `{"guardianId":"g","patientId":"p","visitId":"` + visit + `","inPerson":true,"relationship":"parent","evidenceNote":"Identity and relationship checked in clinic"}`
 	h.post("bindings", body, "missing-identity", 400)
-	h.db.Exec(`UPDATE users SET identity='Verified parent identity',must_change=1 WHERE id='g'`)
+	h.db.Exec(`UPDATE users SET identity='Verified parent identity' WHERE id='g'`)
+	linkCode := h.seedGuardianLinkCode("g")
+	body = strings.TrimSuffix(body, "}") + `,"linkCode":"` + linkCode + `"}`
 	out = h.post("bindings", body, "verified", 200)
 	if out["data"].(map[string]any)["verificationVisitId"] != visit {
 		t.Fatal(out)
 	}
 	h.db.Exec(`UPDATE bindings SET revoked_at='2026-10-06T09:00:00Z' WHERE revoked_at IS NULL`)
-	body = `{"guardianId":"g","patientId":"q","visitId":"` + visit + `","inPerson":true,"relationship":"parent","evidenceNote":"Wrong patient"}`
+	linkCode = h.seedGuardianLinkCode("g")
+	body = `{"guardianId":"g","patientId":"q","visitId":"` + visit + `","inPerson":true,"relationship":"parent","evidenceNote":"Wrong patient","linkCode":"` + linkCode + `"}`
 	h.post("bindings", body, "wrong-patient", 400)
 	// The evidence note is optional; the visit, relationship and in-person
 	// confirmation are still required.
-	noNote := `{"guardianId":"g","patientId":"p","visitId":"` + visit + `","inPerson":true,"relationship":"parent"}`
-	h.post("bindings", `{"guardianId":"g","patientId":"p","visitId":"`+visit+`","relationship":"parent"}`, "no-note-not-in-person", 400)
-	h.post("bindings", `{"guardianId":"g","patientId":"p","visitId":"`+visit+`","inPerson":true}`, "no-note-no-relationship", 400)
+	noNote := `{"guardianId":"g","patientId":"p","visitId":"` + visit + `","inPerson":true,"relationship":"parent","linkCode":"` + linkCode + `"}`
+	h.post("bindings", `{"guardianId":"g","patientId":"p","visitId":"`+visit+`","relationship":"parent","linkCode":"`+linkCode+`"}`, "no-note-not-in-person", 400)
+	h.post("bindings", `{"guardianId":"g","patientId":"p","visitId":"`+visit+`","inPerson":true,"linkCode":"`+linkCode+`"}`, "no-note-no-relationship", 400)
 	out = h.post("bindings", noNote, "no-note", 200)
 	if out["data"].(map[string]any)["evidenceNote"] != "" {
 		t.Fatal("binding without a note stored unexpected evidence", out)

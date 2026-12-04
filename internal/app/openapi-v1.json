@@ -1076,6 +1076,47 @@
         }
       }
     },
+    "/api/v1/guardian/auth/link-code": {
+      "post": {
+        "operationId": "POST_api_v1_guardian_auth_link_code",
+        "tags": ["guardian"],
+        "summary": "Issue a one-time patient link code for the current guardian account",
+        "security": [{ "GuardianSession": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One-time code and expiration time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["code", "expiresAt"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "expiresAt": { "type": "string", "format": "date-time" }
+                      }
+                    }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Guardian access, current policies or CSRF denied" }
+        }
+      }
+    },
     "/api/v1/guardian/auth/me": {
       "get": {
         "operationId": "GET_api_v1_guardian_auth_me",
@@ -1259,7 +1300,7 @@
         "tags": [
           "guardian"
         ],
-        "summary": "guardian auth register check",
+        "summary": "Validate guardian identity format and username availability",
         "security": [],
         "parameters": [
           {
@@ -5567,7 +5608,8 @@
         "tags": [
           "staff"
         ],
-        "summary": "staff bindings",
+        "summary": "Verify an in-person guardian link with a one-time link code",
+        "description": "Requires guardianId, patientId, visitId, inPerson, relationship and linkCode. A successful command consumes the code from the selected guardian account.",
         "security": [
           {
             "StaffSession": []

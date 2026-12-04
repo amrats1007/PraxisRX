@@ -54,6 +54,7 @@ func TestPatientFileGuardiansReaderSeesOnlyOriginalActuallyAttendedVisitMetadata
 		t.Fatal("registry lookup broadened", w.Code, w.Body.String())
 	}
 	h.db.Exec(`INSERT INTO users(id,portal,username,name,password_hash,identity,created_at) VALUES('fresh-parent','guardian','fresh-parent','Synthetic parent','x','Verified identity','2026-10-06T08:00:00Z')`)
-	h.post("bindings", `{"guardianId":"fresh-parent","patientId":"p","relationship":"parent","visitId":"future-ap","inPerson":true,"evidenceNote":"Actual proof required"}`, "future-proof", 400)
-	h.post("bindings", `{"guardianId":"fresh-parent","patientId":"p","relationship":"parent","visitId":"attended","inPerson":true,"evidenceNote":"Identity inspected in person"}`, "real-proof", 200)
+	linkCode := h.seedGuardianLinkCode("fresh-parent")
+	h.post("bindings", `{"guardianId":"fresh-parent","patientId":"p","relationship":"parent","visitId":"future-ap","inPerson":true,"evidenceNote":"Actual proof required","linkCode":"`+linkCode+`"}`, "future-proof", 400)
+	h.post("bindings", `{"guardianId":"fresh-parent","patientId":"p","relationship":"parent","visitId":"attended","inPerson":true,"evidenceNote":"Identity inspected in person","linkCode":"`+linkCode+`"}`, "real-proof", 200)
 }

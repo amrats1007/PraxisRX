@@ -814,6 +814,12 @@ test("saved record appears to the verified guardian and reception sees the atten
     },
     csrf,
   );
+  const { code: linkCode } = await command(
+    page.request,
+    "/guardian/auth/link-code",
+    {},
+    guardian.csrf,
+  );
   const visit = await command(
     page.request,
     "/staff/visits",
@@ -830,6 +836,7 @@ test("saved record appears to the verified guardian and reception sees the atten
     "/staff/bindings",
     {
       guardianId: guardian.actor.id,
+      linkCode,
       patientId: patient.id,
       visitId: visit.id,
       inPerson: true,
@@ -1663,6 +1670,12 @@ test("clinical timeline loads older actual records without reversing the newest-
     address: "Synthetic pagination fixture",
     policyIds: policies.map((policy: any) => policy.id),
   });
+  const { code: linkCode } = await command(
+    page.request,
+    "/guardian/auth/link-code",
+    {},
+    guardian.csrf,
+  );
   // A walk-in visit anchors the in-person guardian verification.
   const visit = await command(
     page.request,
@@ -1679,6 +1692,7 @@ test("clinical timeline loads older actual records without reversing the newest-
     "/staff/bindings",
     {
       guardianId: guardian.actor.id,
+      linkCode,
       patientId: patient.id,
       visitId: visit.id,
       inPerson: true,

@@ -243,7 +243,6 @@ export async function api<T = any>(
             "clinic_closed",
             // Duplicate accounts are not record versions to compare.
             "username_unavailable",
-            "guardian_account_exists",
             "guardian_identity_exists",
             "guardian_phone_exists",
           ].includes(result.error?.code || "")

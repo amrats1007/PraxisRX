@@ -190,11 +190,59 @@ export function AccountProfile({
                 ? "استخدم كلمة مرور خاصة بحسابك للحفاظ على أمانه."
                 : "Use a password unique to your account to keep it secure."}
             </p>
+            {guardian && <GuardianLinkCode />}
             <PasswordChange embedded onDone={onAuthUpdated} />
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function GuardianLinkCode() {
+  const { lang } = useApp();
+  const ar = lang === "ar";
+  const [proof, setProof] = useState<{ code: string; expiresAt: string }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!proof) return;
+    const remaining = Math.max(0, Date.parse(proof.expiresAt) - Date.now());
+    const timer = window.setTimeout(() => setProof(undefined), remaining);
+    return () => window.clearTimeout(timer);
+  }, [proof]);
+
+  async function generate() {
+    setBusy(true);
+    setProof(undefined);
+    setError("");
+    try {
+      setProof(await api("/guardian/auth/link-code", "POST"));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="account-profile-description">
+      <p>
+        {ar
+          ? "أظهر رمز الربط لموظف العيادة أثناء الزيارة. الرمز صالح لمدة ١٠ دقائق ولمرة واحدة."
+          : "Show your link code to clinic staff during the visit. It expires after 10 minutes and can be used once."}
+      </p>
+      <button type="button" onClick={generate} disabled={busy}>
+        {ar ? "إنشاء رمز الربط" : "Generate Link Code"}
+      </button>
+      {proof && (
+        <p role="status">
+          <strong dir="ltr">{proof.code}</strong>
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 }
 

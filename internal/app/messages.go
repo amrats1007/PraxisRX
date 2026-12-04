@@ -642,6 +642,34 @@ func (a *App) messageChildAllowed(ctx context.Context, q core.AccessQueryer, gua
 	return nil
 }
 
+const (
+	guardianMessageAttachmentBytes = 250 << 20
+	guardianMessageAttachmentCount = 500
+	clinicMessageAttachmentBytes   = 2 << 30
+	clinicMessageAttachmentCount   = 10000
+)
+
+func (a *App) checkMessageAttachmentBudget(ctx context.Context, tx *sql.Tx, user core.Actor, size int64) error {
+	var clinicCount, clinicBytes, guardianCount, guardianBytes int64
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*),COALESCE(SUM(file_size),0),
+		COUNT(*) FILTER (WHERE author_id=?),COALESCE(SUM(file_size) FILTER (WHERE author_id=?),0)
+		FROM family_conversation_messages WHERE file_blob_key IS NOT NULL`, user.ID, user.ID).Scan(&clinicCount, &clinicBytes, &guardianCount, &guardianBytes); err != nil {
+		return err
+	}
+	if clinicCount >= clinicMessageAttachmentCount || clinicBytes > clinicMessageAttachmentBytes-size ||
+		user.Portal == "guardian" && (guardianCount >= guardianMessageAttachmentCount || guardianBytes > guardianMessageAttachmentBytes-size) {
+		return core.E("message_attachment_quota", http.StatusTooManyRequests)
+	}
+	available, err := a.Vault.HasWriteHeadroom(uint64(size))
+	if err != nil {
+		return core.E("storage_unavailable", http.StatusServiceUnavailable)
+	}
+	if !available {
+		return core.E("storage_capacity", http.StatusInsufficientStorage)
+	}
+	return nil
+}
+
 func (a *App) sendMessage(w http.ResponseWriter, r *http.Request, user core.Actor, guardian string) {
 	in, err := readMessageInput(r, w)
 	if err != nil {
@@ -667,6 +695,7 @@ func (a *App) sendMessage(w http.ResponseWriter, r *http.Request, user core.Acto
 		payload["fileName"] = in.fileName
 	}
 	portal := user.Portal
+	var writtenBlob string
 	result, err := a.Engine.Command(r.Context(), user, core.Key(r), "conversation.message", guardian, payload, func(tx *sql.Tx) (any, error) {
 		if err := check(r.Context(), tx); err != nil {
 			return nil, err
@@ -689,10 +718,14 @@ func (a *App) sendMessage(w http.ResponseWriter, r *http.Request, user core.Acto
 		id := core.ID()
 		var blob any
 		if in.content != nil {
+			if err := a.checkMessageAttachmentBudget(r.Context(), tx, user, int64(len(in.content))); err != nil {
+				return nil, err
+			}
 			key, err := a.Vault.Put(in.content)
 			if err != nil {
 				return nil, err
 			}
+			writtenBlob = key
 			blob = key
 		}
 		if _, err = tx.ExecContext(r.Context(), `INSERT INTO family_conversation_messages(id,conversation_id,seq,author_id,author_portal,body,patient_id,file_name,file_media_type,file_size,file_blob_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -707,6 +740,9 @@ func (a *App) sendMessage(w http.ResponseWriter, r *http.Request, user core.Acto
 		}
 		return map[string]any{"id": id, "conversationId": conversation, "seq": seq, "createdAt": now}, nil
 	})
+	if err != nil && writtenBlob != "" {
+		_ = a.Vault.Delete(writtenBlob)
+	}
 	if err == nil {
 		conversation, _ := result.(map[string]any)["conversationId"].(string)
 		a.messagePulses().publish(conversationPulse{Action: "conversation.updated", Resource: conversation, GuardianID: guardian, ActorID: user.ID, Portal: portal})

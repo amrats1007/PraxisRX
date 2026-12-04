@@ -137,9 +137,9 @@ func (ia *internetAccess) Reconcile(ctx context.Context) {
 			return
 		}
 		ia.listenErr = ""
-		ia.listener, ia.port = listener, snap.settings.LocalPort
-		ia.server = &http.Server{Handler: ia.app.Handler("internet"), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 1 << 20}
-		go ia.server.Serve(listener)
+		ia.listener, ia.port = platform.LimitClinicHTTPListener(listener), snap.settings.LocalPort
+		ia.server = platform.NewClinicHTTPServer(ia.app.Handler("internet"))
+		go ia.server.Serve(ia.listener)
 	}
 	if token == "" {
 		ia.runner.Apply(nil)
