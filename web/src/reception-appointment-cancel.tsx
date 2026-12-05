@@ -171,13 +171,6 @@ export function ReceptionAppointmentCancel({
               : "The cancellation outcome is unconfirmed. Retry checks the same request."}
           </p>
         )}
-        {pending && (
-          <p className="callout" role="status">
-            {ar
-              ? "طلب الإلغاء جارٍ. المتابعة تنتظر نتيجة نفس الطلب."
-              : "Cancellation is in progress. Continue waits for the same request."}
-          </p>
-        )}
         {inlineError && <p role="alert">{inlineError}</p>}
         <div className="reception-dialog-footer reception-preparation-footer">
           <ActionButton

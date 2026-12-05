@@ -137,21 +137,25 @@ jobs:
         id: browser_tests
         if: ${{ !cancelled() && steps.server_start.outcome == 'success' }}
         working-directory: web
-        run: node node_modules/@playwright/test/cli.js test tests/clinic.spec.ts tests/administration-reports.spec.ts tests/login-accessibility.spec.ts tests/patient-profile-transition.spec.ts tests/page-module-navigation.spec.ts tests/startup-continuity.spec.ts tests/startup-offline.spec.ts tests/pwa-branding.spec.ts tests/report-table-usability.spec.ts tests/api-command-resilience.spec.ts tests/draft-recovery.spec.ts tests/clinical-history-draft-review.spec.ts tests/operational-health.spec.ts tests/document-webfonts.spec.ts --project=chromium --project=webkit --reporter=line,junit
+        run: >-
+          node node_modules/@playwright/test/cli.js test tests/clinic.spec.ts tests/administration-reports.spec.ts tests/login-accessibility.spec.ts tests/patient-profile-transition.spec.ts tests/page-module-navigation.spec.ts tests/startup-continuity.spec.ts tests/startup-offline.spec.ts tests/pwa-branding.spec.ts tests/report-table-usability.spec.ts tests/api-command-resilience.spec.ts tests/draft-recovery.spec.ts tests/clinical-history-draft-review.spec.ts tests/operational-health.spec.ts tests/document-webfonts.spec.ts
+          --project=chromium --project=webkit --reporter=line,junit --output=../.local/ci-evidence/browser-test-results
         env:
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: ../.local/ci-evidence/browser-results.xml
       - name: Verify recovered prescription review
         id: prescription_review
         if: ${{ !cancelled() && steps.server_start.outcome == 'success' }}
         working-directory: web
-        run: npx playwright test tests/prescription-workflow.spec.ts -g "recovered prescription requires" --project=chromium --project=webkit --reporter=line,junit
+        run: >-
+          npx playwright test tests/prescription-workflow.spec.ts -g "recovered prescription requires"
+          --project=chromium --project=webkit --reporter=line,junit --output=../.local/ci-evidence/prescription-review-test-results
         env:
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: ../.local/ci-evidence/prescription-review-results.xml
       - name: Run browser performance scenarios
         id: performance_tests
         if: ${{ !cancelled() && steps.server_start.outcome == 'success' }}
         working-directory: web
-        run: npm run test:performance
+        run: npm run test:performance -- --output=../.local/ci-evidence/performance-test-results
       - name: Stop owned synthetic server
         if: always()
         run: |

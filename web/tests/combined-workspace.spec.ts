@@ -194,6 +194,40 @@ test.describe("combined clinic workspace in the browser", () => {
     await expect.poll(async () => new Set(await rowPositions()).size).toBe(7);
   });
 
+  test("the combined booking desk matches the standalone desk frame", async ({
+    page,
+  }) => {
+    const frame = async (tab: Page, workflowMode: "separate" | "combined") => {
+      await tab.setViewportSize({ width: 1903, height: 751 });
+      await serveRegistrationBuild(tab);
+      await receptionFixture(tab, {
+        permissions: ["*"],
+        workflowMode,
+        lang: "ar",
+        path:
+          workflowMode === "combined"
+            ? "/staff/clinical?section=desk"
+            : "/staff/reception",
+      });
+      const desk = tab.locator(".reception-desk");
+      await expect(desk.locator(".reception-queue-panel")).toBeVisible();
+      await expect(desk.locator(".reception-booking-panel")).toBeVisible();
+      return desk.evaluate((element) => {
+        const { backgroundColor, borderWidth, padding } = getComputedStyle(
+          element.parentElement!,
+        );
+        return { backgroundColor, borderWidth, padding };
+      });
+    };
+    const standalone = await page.context().newPage();
+    const standaloneFrame = await frame(standalone, "separate");
+    await standalone.close();
+    expect(await frame(page, "combined")).toEqual(standaloneFrame);
+    await expect(
+      page.getByRole("tab", { name: "الحجز والتسجيل", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
   async function bookedPatient(
     page: Page,
     workflowMode: "separate" | "combined",

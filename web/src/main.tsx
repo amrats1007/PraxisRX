@@ -554,13 +554,19 @@ function App() {
     return () => clearTimeout(timer);
   }, [toast]);
   useEffect(() => {
-    const update = () =>
+    const checkServer = () => {
+      void backgroundRead("/setup").catch(() => {});
+    };
+    const update = () => {
+      const browserOnline = navigator.onLine;
       setConnectivity((current) =>
         updateConnectivityStatus(current, {
           type: "browser-link",
-          online: navigator.onLine,
+          online: browserOnline,
         }),
       );
+      if (browserOnline) checkServer();
+    };
     const host = (e: Event) => {
       const reachable = (e as CustomEvent).detail;
       if (typeof reachable === "boolean")
@@ -575,10 +581,7 @@ function App() {
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
     window.addEventListener("praxisrx-connection", host);
-    const reconnect = setInterval(
-      () => backgroundRead("/setup").catch(() => {}),
-      15000,
-    );
+    const reconnect = setInterval(checkServer, 15000);
     let stopObserving = () => {};
     if ("serviceWorker" in navigator && import.meta.env.PROD)
       stopObserving = registerPWAUpdates(navigator.serviceWorker, (next) =>

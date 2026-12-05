@@ -8,6 +8,12 @@
 .combined-clinical > [role="tabpanel"][hidden] {
   display: none;
 }
+#combined-clinical-panel-desk .reception-app-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
 .combined-clinical-tabs {
   display: flex;
   gap: 6px;

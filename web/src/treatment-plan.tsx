@@ -250,13 +250,12 @@ export function TreatmentPlan({
     </button>
   );
   const showTemplateNotice = templates.data && published.length === 0;
-  const printTemplateField = showPrint && published.length > 1 && (
+  const printTemplateField = mayPrint && selectedTemplate && (
     <label className="field">
-      <span>{ar ? "قالب الطباعة" : "Print Template"}</span>
+      <span>{ar ? "قالب خطة العلاج" : "Treatment Plan Template"}</span>
       <select
-        aria-label={ar ? "قالب الطباعة" : "Print Template"}
-        value={selectedTemplate?.id || ""}
-        disabled={printing}
+        value={selectedTemplate.id}
+        disabled={printing || !online}
         onChange={(event) => setTemplateId(event.target.value)}
       >
         {published.map((template) => (

@@ -2140,6 +2140,50 @@ test("legacy administration preview uses flow without changing the published rev
   ).toBeUndefined();
 });
 
+test("a prescription saved with a removed template previews new medicines on the available paper", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    lang: "ar",
+    records: [
+      {
+        id: "saved-rx",
+        patientId: "p1",
+        visitId: "v1",
+        kind: "prescription",
+        status: "saved",
+        version: 2,
+        body: {
+          templateId: "removed-template",
+          medicines: [{ name: "Previously prescribed medicine" }],
+        },
+      },
+    ],
+  });
+  await page.getByRole("button", { name: "تعديل", exact: true }).click();
+  await page
+    .getByRole("button", { name: "دواء اختبار أ", exact: true })
+    .click();
+  await page.getByRole("button", { name: "جرعة أ", exact: true }).click();
+
+  const preview = page.locator(".prescription-preview-panel");
+  await expect(preview).toHaveAttribute("data-ready", "true");
+  await expect(preview.getByRole("combobox")).toHaveValue("template");
+  const svg = await preview
+    .getByAltText("معاينة الأدوية والجرعات")
+    .evaluate(async (image: HTMLImageElement) => (await fetch(image.src)).text());
+  expect(svg).toContain("دواء اختبار أ");
+  expect(svg).toContain("Entered frequency");
+
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "تعديل", exact: true }),
+  ).toBeEnabled();
+  expect(
+    f.writes.find((write) => write.path.endsWith("/records/saved-rx"))?.body,
+  ).toMatchObject({ body: { templateId: "template" } });
+});
+
 test("every flow sheet repeats its reference and waits for the last image before readiness", async ({
   page,
 }) => {

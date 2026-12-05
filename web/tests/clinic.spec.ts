@@ -1557,6 +1557,7 @@ test("temporary guardian password and current-policy acknowledgements gate the r
     account.user.username,
     account.temporaryPassword,
   );
+  await page.clock.install();
   await page.goto("/guardian");
   await expect(
     page.getByRole("heading", { name: "تغيير كلمة المرور", exact: true }),
@@ -1605,6 +1606,9 @@ test("temporary guardian password and current-policy acknowledgements gate the r
   });
   await expect(linkedPatients).toBeVisible();
   await page.context().setOffline(true);
+  // Let the clinic probe observe the outage before the browser reconnects.
+  await page.clock.fastForward(15_000);
+  await expect(page.locator(".system-connection-banner")).toBeVisible();
   await command(
     staff,
     "/staff/policies",

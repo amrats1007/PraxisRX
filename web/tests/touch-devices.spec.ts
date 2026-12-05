@@ -110,8 +110,18 @@ async function shot(page: Page, name: string) {
 test("reception queue shows every badge without paging arrows", async ({
   page,
 }) => {
+  if (expected(page) === "phone") {
+    await page.setViewportSize({ width: 342, height: 668 });
+  }
   await serveRegistrationBuild(page);
-  await receptionFixture(page, { permissions: ["*"], lang: "ar" });
+  await receptionFixture(page, {
+    permissions: ["*"],
+    lang: "ar",
+    prepareDay: (day) => ({
+      ...day,
+      counts: { ...day.counts, waiting: 128 },
+    }),
+  });
   await expect(page.locator(".reception-desk")).toBeVisible();
   await expectTouchShell(page);
   const strips = page.locator(".reception-badge-strip");
@@ -119,15 +129,41 @@ test("reception queue shows every badge without paging arrows", async ({
     await expect(strips.first()).toHaveAttribute("data-wrap", "");
     await expect(page.locator(".reception-badge-arrow")).toHaveCount(0);
   }
-  // Queue filters span the panel: two even columns on phones, one row of
-  // four on tablets.
   const counts = page.locator(".reception-queue-panel .reception-queue-counts");
   const header = page.locator(".reception-queue-panel > header");
+  const statusButtons = counts.getByRole("button");
+  await expect(statusButtons).toHaveCount(4);
+  await expect(counts.locator('button[data-status="waiting"] b')).toHaveText(
+    "128",
+  );
   const [countsBox, headerBox] = [
     (await counts.boundingBox())!,
     (await header.boundingBox())!,
   ];
   expect(countsBox.width).toBeGreaterThan(headerBox.width - 60);
+  const bounds = await statusButtons.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { top, left, right, height } = button.getBoundingClientRect();
+      return {
+        top,
+        left,
+        right,
+        height,
+        overflow: button.scrollWidth - button.clientWidth,
+      };
+    }),
+  );
+  const tops = bounds.map(({ top }) => top);
+  expect(
+    Math.max(...tops) - Math.min(...tops),
+    "All four queue status buttons share one row",
+  ).toBeLessThanOrEqual(1);
+  for (const { left, right, height, overflow } of bounds) {
+    expect(left).toBeGreaterThanOrEqual(countsBox.x - 1);
+    expect(right).toBeLessThanOrEqual(countsBox.x + countsBox.width + 1);
+    expect(height).toBeGreaterThanOrEqual(44);
+    expect(overflow).toBeLessThanOrEqual(1);
+  }
   const calendar = page.getByRole("button", { name: "فتح تقويم تاريخ الحجز" });
   await expect(calendar).toBeVisible();
   const target = (await calendar.boundingBox())!;

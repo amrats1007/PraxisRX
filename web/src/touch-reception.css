@@ -101,21 +101,8 @@ html:is([data-device="phone"], [data-device="tablet"])
   white-space: normal;
 }
 
-/* Queue status filters: two even columns of large tap targets instead of a
-   ragged wrap that leaves one chip alone on the last line. */
-html[data-device="phone"]
-  .reception-desk
-  .reception-panel
-  > header
-  > .reception-queue-counts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  justify-self: stretch;
-}
-
-/* Tablets: the four filters take their own full row under the title. */
-html[data-device="tablet"]
+/* The four queue status filters share a row under the title. */
+html:is([data-device="phone"], [data-device="tablet"])
   .reception-desk
   .reception-panel
   > header
@@ -136,6 +123,29 @@ html:is([data-device="phone"], [data-device="tablet"])
   > button {
   justify-content: center;
   min-height: 44px;
+}
+
+html[data-device="phone"]
+  .reception-desk
+  .reception-panel
+  > header
+  > .reception-queue-counts {
+  align-items: stretch;
+  gap: 6px;
+}
+
+html[data-device="phone"]
+  .reception-desk
+  .reception-panel
+  > header
+  > .reception-queue-counts
+  > button {
+  flex-direction: column;
+  gap: 0;
+  padding: 2px 3px;
+  font-size: var(--font-size-small);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Guardian portal accounts: each card keeps its full height (the list's
@@ -403,17 +413,6 @@ html[data-device="phone"] .portal-linked-patient-side {
     padding-inline-end: 0 !important;
     border-inline-end: 0 !important;
   }
-}
-
-/* Clinic workspace: the reception desk is a tab of the examination page, so it
-   uses the full width instead of a second frame. */
-html:is([data-device="phone"], [data-device="tablet"])
-  .combined-clinical
-  .reception-app-page {
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
 }
 
 html:is([data-device="phone"], [data-device="tablet"])

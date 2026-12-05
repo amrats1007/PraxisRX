@@ -162,8 +162,10 @@ function PrescriptionEditor({
       cached?.testPrintOverrides ?? body.testPrintOverrides ?? {},
     );
   const testPrintOverridesRef = useRef(testPrintOverrides);
-  const [templateId, setTemplateId] = useState(body.templateId || ""),
-    [ready, setReady] = useState("");
+  const [preferredTemplateId, setPreferredTemplateId] = useState(
+    body.templateId || "",
+  );
+  const [ready, setReady] = useState("");
   const [busy, setBusy] = useState(false),
     [error, setError, reportError, inlineError] = useOperationFeedback();
   const [artifact, setArtifact] = useState<Row | null>(null),
@@ -195,14 +197,9 @@ function PrescriptionEditor({
       parse(t.body)?.preprinted &&
       !isTreatmentPlanLayout(parse(t.body)),
   );
-  const choseTemplate = useRef(!!body.templateId);
-  useEffect(() => {
-    if (!choseTemplate.current && published.length) {
-      choseTemplate.current = true;
-      setTemplateId(published[0].id);
-    }
-  }, [templates.data]);
-  const template = published.find((t) => t.id === templateId);
+  const template =
+    published.find((t) => t.id === preferredTemplateId) ?? published[0];
+  const templateId = template?.id ?? preferredTemplateId;
   const values = {
     medicines: prescriptionText(
       medicines,
@@ -339,7 +336,7 @@ function PrescriptionEditor({
             setEditing(false);
             setArtifact(null);
             setPrintURL("");
-            setTemplateId(body.templateId || "");
+            setPreferredTemplateId(body.templateId || "");
           }}
           formId={formId}
           actionsTarget={actionsTarget}
@@ -631,8 +628,7 @@ function PrescriptionEditor({
                 value={templateId}
                 disabled={busy || !online}
                 onChange={(e) => {
-                  choseTemplate.current = true;
-                  setTemplateId(e.target.value);
+                  setPreferredTemplateId(e.target.value);
                   setReady("");
                   setArtifact(null);
                   setPrintURL("");

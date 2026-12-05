@@ -113,6 +113,7 @@ export function ClinicalHistoryTestGroups({
   previousVisitResults,
   showOrderResults = false,
   expandOrderResults = false,
+  showRequestNameLabel = true,
   paginate = true,
 }: {
   patientId: string;
@@ -126,6 +127,7 @@ export function ClinicalHistoryTestGroups({
   previousVisitResults?: HistoryResource;
   showOrderResults?: boolean;
   expandOrderResults?: boolean;
+  showRequestNameLabel?: boolean;
   paginate?: boolean;
 }) {
   const { lang } = useApp();
@@ -213,6 +215,7 @@ export function ClinicalHistoryTestGroups({
                 order={order}
                 patientId={patientId}
                 showResult={showOrderResults}
+                showNameLabel={showRequestNameLabel}
               />
             ),
           )}
@@ -229,7 +232,11 @@ export function ClinicalHistoryTestGroups({
         </State>
         {recordsReady &&
           requested.map((record) => (
-            <ClinicalHistoryTestRequest key={record.id} record={record} />
+            <ClinicalHistoryTestRequest
+              key={record.id}
+              record={record}
+              showNameLabel={showRequestNameLabel}
+            />
           ))}
       </section>
       <section
@@ -378,11 +385,13 @@ export function ClinicalHistoryTestRequest({
   record,
   patientId,
   showResult = false,
+  showNameLabel,
   statusBadge,
   actions,
 }: ({ order: Row; record?: never } | { record: Row; order?: never }) & {
   patientId?: string;
   showResult?: boolean;
+  showNameLabel: boolean;
   statusBadge?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -391,41 +400,54 @@ export function ClinicalHistoryTestRequest({
   const ar = lang === "ar";
   const request = order || parse(record?.body) || {};
   const text = savedResultText(request.result);
+  const name = (
+    <h4>
+      <bdi dir="auto">{request.name || "—"}</bdi>
+    </h4>
+  );
+  const metadata = (
+    <dl className="clinical-history-test-metadata">
+      {showNameLabel && (
+        <div>
+          <dt>{ar ? "الفحص:" : "Test:"}</dt>
+          <dd>{name}</dd>
+        </div>
+      )}
+      <div>
+        <dt>{ar ? "الفئة:" : "Category:"}</dt>
+        <dd>
+          <bdi dir="auto">
+            {investigationCategoryLabel(request.category || "other", ar)}
+          </bdi>
+        </dd>
+      </div>
+      <div>
+        <dt>{ar ? "ملاحظات:" : "Notes:"}</dt>
+        <dd>
+          <bdi dir="auto">{request.instructions || request.notes || "—"}</bdi>
+        </dd>
+      </div>
+      {statusBadge && (
+        <div>
+          <dt>{ar ? "الحالة:" : "Status:"}</dt>
+          <dd>{statusBadge}</dd>
+        </div>
+      )}
+    </dl>
+  );
   return (
     <article
       className="clinical-history-detail-record clinical-history-test-request"
       data-record-kind={record?.kind || "test_order"}
     >
-      <dl>
-        <div>
-          <dt>{ar ? "الفحص:" : "Test:"}</dt>
-          <dd>
-            <h4>
-              <bdi dir="auto">{request.name || "—"}</bdi>
-            </h4>
-          </dd>
+      {showNameLabel ? (
+        metadata
+      ) : (
+        <div className="clinical-history-test-summary">
+          {name}
+          {metadata}
         </div>
-        <div>
-          <dt>{ar ? "الفئة:" : "Category:"}</dt>
-          <dd>
-            <bdi dir="auto">
-              {investigationCategoryLabel(request.category || "other", ar)}
-            </bdi>
-          </dd>
-        </div>
-        <div>
-          <dt>{ar ? "ملاحظات:" : "Notes:"}</dt>
-          <dd>
-            <bdi dir="auto">{request.instructions || request.notes || "—"}</bdi>
-          </dd>
-        </div>
-        {statusBadge && (
-          <div>
-            <dt>{ar ? "الحالة:" : "Status:"}</dt>
-            <dd>{statusBadge}</dd>
-          </div>
-        )}
-      </dl>
+      )}
       {actions}
       {showResult && order && (
         <div className="clinical-history-test-saved-result clinical-ordered-test-result">

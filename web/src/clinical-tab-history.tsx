@@ -589,6 +589,7 @@ export function ClinicalVisitDetails({
           previousVisitResults={previousVisitResults}
           externalResults={externalResults}
           expandOrderResults={!!orderedResults}
+          showRequestNameLabel={false}
         />
       ) : (
         <State

@@ -36,17 +36,24 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
 }
-.clinical-history-test-request > dl {
+.clinical-history-test-summary,
+.clinical-history-test-metadata {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 6px 12px;
   min-width: 0;
+}
+.clinical-history-test-summary > h4 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.clinical-history-test-metadata {
   margin: 0;
   font-size: var(--font-size-label);
   line-height: var(--line-label);
 }
-.clinical-history-test-request > dl > div {
+.clinical-history-test-metadata > div {
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -55,7 +62,10 @@
   padding: 0;
   border: 0;
 }
-.clinical-history-test-request > dl > div + div::before {
+.clinical-history-test-metadata > div + div::before,
+.clinical-history-test-summary
+  > .clinical-history-test-metadata
+  > div:first-child::before {
   content: "·";
   margin-inline-end: 6px;
   color: var(--muted);

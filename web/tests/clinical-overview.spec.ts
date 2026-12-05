@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
+import { defaultReceptionPreferences } from "../src/reception-model";
 import {
   startLayoutSampling,
   finishLayoutSampling,
@@ -5106,6 +5107,122 @@ test("a formatted ready plan keeps its lines and table through edit, cancel and 
 });
 
 for (const lang of ["ar", "en"] as const)
+  test(`${lang} a new treatment plan can select its print template before saving`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await fixture(page, {
+      lang,
+      combinedWorkspace: true,
+      initialRoom: true,
+      permissions: [
+        "patients.read",
+        "clinical.read",
+        "clinical.create",
+        "clinical.write",
+        "records.print",
+      ],
+    });
+    await page.route("**/api/v1/staff/clinical-master-data", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            value: {
+              treatmentPlans: [
+                {
+                  id: "ready",
+                  nameAr: "خطة متابعة",
+                  nameEn: "Follow-up",
+                  instructions: "Ready plan instructions",
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+    const planTemplate = {
+      id: "plan-template",
+      name: "Clinic Plan",
+      status: "published",
+      revision: 2,
+      body: { purpose: "treatment_plan" },
+    };
+    await page.route("**/api/v1/staff/print-templates", (route) =>
+      route.fulfill({
+        json: {
+          data: ar
+            ? [planTemplate]
+            : [
+                planTemplate,
+                { ...planTemplate, id: "alternate", name: "Alternate" },
+              ],
+        },
+      }),
+    );
+    await page.route("**/api/v1/staff/records/*/print", (route) =>
+      route.fulfill({ json: { data: { id: "plan-print" } } }),
+    );
+    await page.route("**/api/v1/staff/print-artifacts/plan-print", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<script>window.print = () => {};</script>",
+      }),
+    );
+    await expect(
+      page.getByRole("tab", { name: ar ? "الكشف" : "Examination" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.locator('.clinical-room-option[aria-pressed="true"]'),
+    ).toHaveCount(1);
+    const planTab = page
+      .locator(".clinical-workflow-tabs")
+      .getByRole("button", {
+        name: ar ? "خطة العلاج" : "Treatment Plan",
+        exact: true,
+      });
+    await planTab.press("Enter");
+    await expect(planTab).toHaveAttribute("aria-pressed", "true");
+
+    const plan = page.locator(".clinical-treatment-plan");
+    const ready = plan.getByRole("combobox", {
+      name: ar ? "خطة علاج جاهزة" : "Ready Treatment Plan",
+    });
+    const template = plan.getByRole("combobox", {
+      name: ar ? "قالب خطة العلاج" : "Treatment Plan Template",
+    });
+    await expect(plan.getByRole("combobox")).toHaveCount(2);
+    await expect(template).toBeEnabled();
+    await expect(template.locator("option").first()).toHaveText(
+      ar ? "Clinic Plan · الإصدار 2" : "Clinic Plan · Version 2",
+    );
+    expect((await template.boundingBox())!.y).toBe(
+      (await ready.boundingBox())!.y,
+    );
+    const selection = ar ? "plan-template" : "alternate";
+    if (!ar) await template.selectOption(selection);
+    await ready.selectOption("ready");
+    await expect(plan.getByRole("textbox")).toHaveValue(
+      "Ready plan instructions",
+    );
+    await plan
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+
+    const print = plan.getByRole("button", {
+      name: ar ? "طباعة خطة العلاج" : "Print Treatment Plan",
+    });
+    await expect(print).toBeEnabled();
+    const printRequest = page.waitForRequest(
+      (request) => request.method() === "POST" && request.url().endsWith("/print"),
+    );
+    await print.click();
+    expect((await printRequest).postDataJSON()).toMatchObject({
+      templateId: selection,
+    });
+  });
+
+for (const lang of ["ar", "en"] as const)
   test(`${lang} treatment plan saved edits save again and survive reload`, async ({
     page,
   }) => {
@@ -5220,7 +5337,7 @@ for (const lang of ["ar", "en"] as const)
       name: ar ? "خطة علاج جاهزة" : "Ready Treatment Plan",
     });
     const template = plan.getByRole("combobox", {
-      name: ar ? "قالب الطباعة" : "Print Template",
+      name: ar ? "قالب خطة العلاج" : "Treatment Plan Template",
     });
     await expect(readyPlan).toBeDisabled();
     await expect(template).toBeEnabled();
@@ -8839,11 +8956,13 @@ for (const lang of ["ar", "en"] as const)
     });
     const testStrip = requested.locator(".clinical-history-test-request");
     await expect(testStrip).toHaveCount(1);
+    await expect(
+      testStrip.getByRole("heading", { name: "Historical blood count" }),
+    ).toBeVisible();
     await expect(testStrip.locator("dt")).toHaveText(
-      ar ? ["الفحص:", "الفئة:", "ملاحظات:"] : ["Test:", "Category:", "Notes:"],
+      ar ? ["الفئة:", "ملاحظات:"] : ["Category:", "Notes:"],
     );
     await expect(testStrip.locator("dd")).toHaveText([
-      "Historical blood count",
       ar ? "أشعة" : "Imaging",
       "Previous request notes",
     ]);
@@ -12040,6 +12159,7 @@ async function fixture(
   page: Page,
   options: {
     lang?: "ar" | "en";
+    combinedWorkspace?: boolean;
     permissions?: string[];
     conflict?: boolean;
     empty?: boolean;
@@ -12803,6 +12923,7 @@ async function fixture(
             name: "Synthetic doctor",
             portal: "staff",
             workspaceRole: "doctor",
+            workflowMode: options.combinedWorkspace ? "combined" : "separate",
             permissions,
             mustChangePassword: false,
           },
@@ -12832,6 +12953,8 @@ async function fixture(
         data = { schedule: { visitTypes: options.visitTypes || [] } };
       else if (path === "/staff/reception/intake-settings")
         data = { fields: intakeFields, visitTypes: [] };
+      else if (path === "/staff/reception/preferences")
+        data = defaultReceptionPreferences;
       else if (path === "/staff/patients") data = patients;
       else if (path.startsWith("/staff/patients/") && !path.endsWith("/growth"))
         data = patients.find((p) => path.endsWith("/" + p.id));

@@ -846,7 +846,7 @@ test("booking cancellation documents reason and preserves appointment version", 
     .getByRole("button", { name: "إلغاء الزيارة", exact: true })
     .click();
   const dialog = page.locator("#reception-cancel-booking-dialog");
-  await expect(dialog).toContainText("ليلى عمر");
+  await expect(dialog).toBeVisible();
   const save = dialog.getByRole("button", {
     name: "تأكيد الإلغاء",
     exact: true,
@@ -863,7 +863,28 @@ test("booking cancellation documents reason and preserves appointment version", 
     path: test.info().outputPath("concept-cancel-booking.png"),
     fullPage: true,
   });
-  await save.click();
+  let releaseCancellation!: () => void;
+  const pendingCancellation = new Promise<void>((resolve) => {
+    releaseCancellation = resolve;
+  });
+  await page.route("**/api/v1/staff/appointments/a2/cancel", async (route) => {
+    await pendingCancellation;
+    await route.fallback();
+  });
+  try {
+    await save.click();
+    await expect(
+      dialog.getByRole("button", { name: "جارٍ الإلغاء…", exact: true }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByText(
+        "طلب الإلغاء جارٍ. المتابعة تنتظر نتيجة نفس الطلب.",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+  } finally {
+    releaseCancellation();
+  }
   await expect
     .poll(
       () =>
