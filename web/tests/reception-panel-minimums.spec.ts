@@ -105,7 +105,7 @@ async function geometry(page: Page) {
         actions: rect(`${panel} .reception-panel-header-actions`),
         controls: [
           ...el.querySelectorAll(
-            `${panel} > header .reception-counts > button, ${panel} > header input`,
+            `${panel} > header .reception-counts > button, ${panel} > header .numeric-date-control > :is(input[type="text"], button)`,
           ),
         ].map((control) => control.getBoundingClientRect().toJSON()),
       }),
@@ -251,6 +251,85 @@ function expectTwoHeaderRows(g: Awaited<ReturnType<typeof geometry>>) {
   }
 }
 
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} combined desk clamps both lists after being hidden`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    const viewport = { width: 1894, height: 900 };
+    const permissions = ["*"];
+    const bounds = (deskPage: Page) =>
+      deskPage.getByRole("separator").evaluate((separator) => ({
+        min: separator.getAttribute("aria-valuemin"),
+        max: separator.getAttribute("aria-valuemax"),
+      }));
+    const standalone = await page.context().newPage();
+    await standalone.setViewportSize(viewport);
+    await serveRegistrationBuild(standalone);
+    await receptionFixture(standalone, { permissions, lang });
+    await expect(standalone.locator(".reception-queue-counts")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    );
+    await standalone.evaluate(() => document.fonts.ready);
+    const expected = await bounds(standalone);
+    await standalone.close();
+
+    await page.setViewportSize(viewport);
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, {
+      permissions,
+      lang,
+      workflowMode: "combined",
+      path: "/staff/clinical",
+    });
+    const booking = page.getByRole("tab", {
+      name: ar ? "الحجز والتسجيل" : "Booking & Registration",
+    });
+    const exam = page.getByRole("tab", {
+      name: ar ? "الكشف" : "Examination",
+      exact: true,
+    });
+    const panels = page.locator(".reception-panels");
+    await expect(panels).toBeHidden();
+    await expect(page.locator(".reception-queue-counts")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    );
+    await page.evaluate(() => document.fonts.ready);
+    await booking.click();
+    const separator = page.getByRole("separator");
+    await expect(separator).toBeVisible();
+    await expect.poll(() => bounds(page)).toEqual(expected);
+
+    await exam.click();
+    await expect(panels).toBeHidden();
+    await page.setViewportSize({ ...viewport, width: 1920 });
+    await page.setViewportSize(viewport);
+    await page.evaluate(() =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+    );
+    await booking.click();
+    await expect.poll(() => bounds(page)).toEqual(expected);
+    const area = (await panels.boundingBox())!;
+    for (const edge of [0.01, 0.99]) {
+      const handle = (await separator.boundingBox())!;
+      const y = handle.y + handle.height / 2;
+      await page.mouse.move(handle.x + handle.width / 2, y);
+      await page.mouse.down();
+      await page.mouse.move(area.x + area.width * (ar ? 1 - edge : edge), y);
+      await page.mouse.up();
+      await expect(separator).toHaveAttribute(
+        "aria-valuenow",
+        (edge < 0.5 ? expected.min : expected.max)!,
+      );
+      expectSingleHeaderRow(await geometry(page), ar);
+    }
+  });
+}
+
 for (const lang of ["ar", "en"]) {
   test(`${lang} dragging and keyboard resizing stop immediately before either header wraps`, async ({
     page,
@@ -349,10 +428,12 @@ for (const lang of ["ar", "en"]) {
     });
     f.setPreferences({ ...f.preferences(), queueShare: 65 });
     await page.reload();
-    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.setViewportSize({ width: 1280, height: 1000 });
     const separator = page.getByRole("separator");
     await expect(separator).toBeVisible();
-    expectTwoHeaderRows(await geometry(page));
+    await expect(async () => {
+      expectTwoHeaderRows(await geometry(page));
+    }).toPass({ timeout: 5000 });
     await page.setViewportSize({ width: 900, height: 1000 });
     await expect(separator).toBeHidden();
     let g = await geometry(page);

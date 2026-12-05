@@ -311,15 +311,14 @@ export function resolveWorkspaceLocation(
   location: WorkspaceLocation,
 ): WorkspaceLocation {
   const available = administratorWorkspaces(actor);
-  // Administrators open the team portal in the doctor workspace; the
-  // administration workspace stays one switch (or /staff/admin) away.
+  const preferred = workflowMode(actor) === "combined" ? "clinician" : "doctor";
   const workspace =
     location.surface !== "work"
       ? undefined
       : location.workspace && available.includes(location.workspace)
         ? location.workspace
-        : !location.workspace && available.includes("doctor")
-          ? "doctor"
+        : !location.workspace && available.includes(preferred)
+          ? preferred
           : undefined;
   const workRole = workspace || defaultWorkspaceRole(actor);
   const surface: WorkspaceSurface =

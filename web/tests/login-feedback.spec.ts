@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Actor } from "../src/api";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });
@@ -7,6 +8,7 @@ async function fixture(
   page: Page,
   lang: "ar" | "en",
   portal: "staff" | "guardian",
+  workspace?: Pick<Actor, "workflowMode" | "workspaceRole" | "permissions">,
 ) {
   await serveRegistrationBuild(page);
   await page.addInitScript((language) => {
@@ -20,6 +22,7 @@ async function fixture(
       workspaceRole: "doctor",
       permissions: portal === "staff" ? ["clinical.read"] : [],
       mustChangePassword: false,
+      ...workspace,
     },
     csrf: "synthetic-csrf",
     policiesAcknowledged: true,
@@ -88,6 +91,27 @@ async function fixture(
   await page.goto(`/${portal}`);
   return { failure, writes };
 }
+
+for (const workflowMode of ["combined", "separate"] as const)
+  test(`administrator signs in to the operational workspace in ${workflowMode} mode`, async ({
+    page,
+  }) => {
+    await fixture(page, "en", "staff", {
+      workspaceRole: "admin",
+      workflowMode,
+      permissions: ["*"],
+    });
+    const form = page.locator(".portal-login-card form");
+    await form.locator('[name="username"]').fill("synthetic.user");
+    await form.locator('[name="password"]').fill("Synthetic password 123");
+    await form.locator('[type="submit"]').click();
+
+    const workspace = workflowMode === "combined" ? "clinic" : "doctor";
+    await expect(page).toHaveURL(`/staff/dashboard?workspace=${workspace}`);
+    await page.goto("/staff/admin");
+    await expect(page.locator(".administration-home")).toBeVisible();
+    await expect(page).toHaveURL("/staff/admin");
+  });
 
 for (const lang of ["ar", "en"] as const)
   for (const portal of ["staff", "guardian"] as const)

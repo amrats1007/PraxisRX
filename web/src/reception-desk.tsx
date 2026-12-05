@@ -346,11 +346,16 @@ function ReceptionDeskContent({ clinic, section }: ReceptionDeskProps) {
     let intrinsicWidths: ReturnType<typeof headerMinimumWidths> | undefined;
     const measure = () => {
       const available = element.getBoundingClientRect().width;
+      // The combined workspace keeps the desk mounted while its tab is hidden.
+      // Hidden headers have no layout, so measure them after the desk is shown.
+      if (available === 0) {
+        intrinsicWidths = undefined;
+        return;
+      }
       intrinsicWidths ??= headerMinimumWidths([queue, booking]);
       const [queueWidths, bookingWidths] = intrinsicWidths;
       // The divider uses whole percentages; leave enough room after rounding.
       const compactHeaders =
-        available > 0 &&
         Math.ceil(
           ((queueWidths.singleRow + separatorWidth / 2) / available) * 100,
         ) >
