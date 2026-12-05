@@ -44,7 +44,8 @@ try {
         & npm.cmd run build; if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
     } finally { Pop-Location }
     $env:GOARCH='amd64'
-    & go test ./... -count=1 -timeout=300s; if ($LASTEXITCODE -ne 0) { throw 'Native verification failed' }
+    # Match Windows CI's limit for the longer integration-test packages.
+    & go test ./... -count=1 -timeout=30m; if ($LASTEXITCODE -ne 0) { throw 'Native verification failed' }
     & go vet ./...; if ($LASTEXITCODE -ne 0) { throw 'Native static analysis failed' }
     $resourceTool=Join-Path $outputPath 'embed-manifest.exe'
     & go build -trimpath -o $resourceTool ./tools/embed-manifest; if ($LASTEXITCODE -ne 0) { throw 'Manifest tool build failed' }
@@ -100,7 +101,7 @@ try {
         $env:GOARCH=$architecture
         $label=if ($architecture -eq '386') {'x86'} else {'x64'}
         if ($architecture -eq '386') {
-            & go test ./... -count=1 -timeout=300s
+            & go test ./... -count=1 -timeout=30m
             if ($LASTEXITCODE -ne 0) { throw '32-bit native verification failed' }
             & go vet ./...
             if ($LASTEXITCODE -ne 0) { throw '32-bit native static analysis failed' }

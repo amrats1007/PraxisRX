@@ -114,7 +114,10 @@ def archive(raw, names):
     assert len(result.infolist()) == len(names) and set(result.namelist()) == names
     for entry in result.infolist():
         assert not entry.is_dir() and not entry.flag_bits & 1 and entry.compress_type in (0, 8)
-        assert entry.file_size <= (16384 if entry.filename.endswith(".json") else 67108864)
+        limit = 16 << 10 if entry.filename.endswith(".json") else 64 << 20
+        if entry.filename == "clinic-server.exe":
+            limit = 256 << 20  # Match the installer payload reader in internal/setup/install.go.
+        assert entry.file_size <= limit, f"Embedded archive member exceeds its size limit: {entry.filename}"
     assert result.testzip() is None
     return result
 
@@ -193,6 +196,11 @@ def current_service_worker(frontend):
         assert len(content) <= 32 * 1024 * 1024, "Public shell file too large"
         descriptors.append({"path": name, "bytes": len(content), "sha256": digest(content)})
     assert sum(asset["bytes"] for asset in descriptors) <= 256 * 1024 * 1024
+    index = (frontend / "index.html").read_text(encoding="utf-8")
+    initial_assets = {"/index.html", "/pwa-install.js"}
+    initial_assets.update(re.findall(r"""\b(?:src|href)=["'](/assets/[^"']+)["']""", index))
+    # Preserve path order for equal-sized assets, as in the frontend build.
+    descriptors.sort(key=lambda asset: (asset["path"] not in initial_assets, -asset["bytes"]))
     compact = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     identity = digest(compact({"schema": 1, "source": digest(source.encode("utf-8")), "assets": descriptors}))
     manifest = metadata((frontend / "manifest.webmanifest").read_bytes())
