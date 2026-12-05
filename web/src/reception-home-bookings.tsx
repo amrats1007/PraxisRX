@@ -15,10 +15,12 @@ export function HomeBookingPreview({
   day,
   visitType,
   workspace = "reception",
+  deskTarget = workspace === "reception" ? "reception" : undefined,
 }: {
   day: string;
   visitType: (id: string) => string;
   workspace?: "reception" | "doctor";
+  deskTarget?: string;
 }) {
   const { lang, navigate, receptionAccessPending } = useApp();
   const phone = useDeviceClass() === "phone";
@@ -148,10 +150,10 @@ export function HomeBookingPreview({
           ))}
         {pagination.paginated && <ReceptionPagination {...pagination} />}
       </State>
-      {workspace === "reception" && (
+      {deskTarget && (
         <button
           className="reception-home-desk-link"
-          onClick={() => navigate?.("reception")}
+          onClick={() => navigate?.(deskTarget)}
         >
           {ar ? "عرض قائمة الحجز كاملة" : "View the Full Booking List"}
           <Arrow size={16} aria-hidden="true" />

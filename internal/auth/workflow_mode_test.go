@@ -140,6 +140,19 @@ func TestAdministratorSwitchesWorkflowAndBlockedSessionsEnd(t *testing.T) {
 	}
 	wantStatus(t, f.request(clients["clinic"], "GET", "/api/v1/staff/auth/me", "", ""), 200)
 	wantStatus(t, f.request(clients["admin"], "GET", "/api/v1/staff/auth/me", "", ""), 200)
+
+	out = f.request(clients["admin"], "PUT", "/api/v1/staff/workflow-mode", "separate", `{"mode":"separate"}`)
+	wantStatus(t, out, 200)
+	if got := data(t, out)["disabledAccounts"]; got != float64(1) {
+		t.Fatalf("disabled after returning to separate workspaces: %v", got)
+	}
+	wantStatus(t, f.request(clients["clinic"], "GET", "/api/v1/staff/auth/me", "", ""), 401)
+	wantStatus(t, f.request(clients["doctor"], "GET", "/api/v1/staff/auth/me", "", ""), 401)
+	for _, user := range []string{"doctor", "assistant"} {
+		if status, body := signIn(f, user); status != 200 {
+			t.Errorf("%s could not sign in after returning to separate workspaces: %d %s", user, status, body)
+		}
+	}
 }
 
 func TestWorkflowSwitchRefusesToLockOutItsAuthor(t *testing.T) {

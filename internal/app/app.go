@@ -729,8 +729,15 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 				}
-				if core.JSON(current.Permissions) != core.JSON(user.Permissions) || core.JSON(current.ApplicationLevels) != core.JSON(user.ApplicationLevels) || current.WorkspaceRole != user.WorkspaceRole || current.Name != user.Name || currentPolicies != policiesReady {
-					b, _ := json.Marshal(Event{Action: "session.changed", Resource: current.ID, CreatedAt: core.Time(a.Engine.Now())})
+				var action, resource string
+				switch {
+				case core.JSON(current.Permissions) != core.JSON(user.Permissions) || core.JSON(current.ApplicationLevels) != core.JSON(user.ApplicationLevels) || current.WorkspaceRole != user.WorkspaceRole || current.Name != user.Name || currentPolicies != policiesReady:
+					action, resource = "session.changed", current.ID
+				case current.WorkflowMode != user.WorkflowMode:
+					action, resource = "workflow.mode.changed", "workflow"
+				}
+				if action != "" {
+					b, _ := json.Marshal(Event{Action: action, Resource: resource, CreatedAt: core.Time(a.Engine.Now())})
 					if err = conn.Write(ctx, websocket.MessageText, b); err != nil {
 						return
 					}

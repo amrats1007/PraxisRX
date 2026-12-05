@@ -824,14 +824,25 @@ function App() {
     const fromHistory = historyNavigation.current;
     historyNavigation.current = false;
     const frame = requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLElement>("main.workspace-main")
-        ?.focus({ preventScroll: true });
+      const tabFocused =
+        clinician &&
+        location.page === "clinical" &&
+        document.activeElement?.closest(".combined-clinical-tabs");
+      if (!tabFocused)
+        document
+          .querySelector<HTMLElement>("main.workspace-main")
+          ?.focus({ preventScroll: true });
       if (!fromHistory)
         window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [location.surface, location.page, location.section, location.workspace]);
+  }, [
+    clinician,
+    location.surface,
+    location.page,
+    location.section,
+    location.workspace,
+  ]);
   // Phones show data tables as labelled cards; on phones and tablets choosing
   // a list row brings its details (below the list) into view.
   useEffect(() => {
@@ -922,8 +933,15 @@ function App() {
       setView(next);
       setMobile(false);
     };
-    // Show the guardian destination's loading state as soon as it is opened.
-    if (actor.portal === "guardian") openPage();
+    // Both clinic tabs are already mounted. Keep their tab bar interactive
+    // while switching between them so keyboard focus can move with selection.
+    const switchingClinicalTabs =
+      clinician &&
+      page === "clinical" &&
+      next.page === "clinical" &&
+      next.section !== location.section &&
+      !selected;
+    if (actor.portal === "guardian" || switchingClinicalTabs) openPage();
     else startPageTransition(openPage);
     pushLocation(next, nextContext, !options?.root);
   };

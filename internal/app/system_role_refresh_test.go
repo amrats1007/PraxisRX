@@ -91,3 +91,42 @@ func TestEditableSystemRoleChangesRefreshEveryOpenRoleConnection(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkflowModeSwitchRefreshesStillAuthorizedStaffConnection(t *testing.T) {
+	a := testApp(t)
+	owner := fileActor(t, a, "workflow-editor", "staff", []string{"*"})
+	viewer := fileActor(t, a, "workflow-viewer", "staff", []string{"*"})
+	server := httptest.NewServer(a.Handler("development"))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, strings.Replace(server.URL, "http://", "ws://", 1)+"/api/v1/staff/events", &websocket.DialOptions{
+		HTTPHeader: http.Header{"Cookie": {viewer.cookie.Name + "=" + viewer.cookie.Value}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	for _, mode := range []string{core.WorkflowCombined, core.WorkflowSeparate} {
+		result := fileJSON(t, a, owner, "PUT", "/api/v1/staff/workflow-mode", "switch-to-"+mode, core.JSON(core.WorkflowSetting{Mode: mode}))
+		fileStatus(t, result, http.StatusOK)
+		for {
+			_, raw, err := conn.Read(ctx)
+			if err != nil {
+				t.Fatalf("open staff session did not receive the switch to %s: %v", mode, err)
+			}
+			var event Event
+			if err := json.Unmarshal(raw, &event); err != nil {
+				t.Fatal(err)
+			}
+			if event.Action == "workflow.mode.changed" && event.Resource == "workflow" {
+				break
+			}
+		}
+		me := fileJSON(t, a, viewer, "GET", "/api/v1/staff/auth/me", "", "")
+		fileStatus(t, me, http.StatusOK)
+		if actor := fileData(t, me)["actor"].(map[string]any); actor["workflowMode"] != mode {
+			t.Fatalf("open staff session reported mode %v, want %s", actor["workflowMode"], mode)
+		}
+	}
+}

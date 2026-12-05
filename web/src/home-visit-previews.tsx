@@ -113,6 +113,7 @@ export function HomeWaitingPreview({
   serverNow,
   visitType,
   workspace = "reception",
+  deskTarget = workspace === "reception" ? "reception" : undefined,
 }: {
   rows: Row[];
   count: number;
@@ -120,6 +121,7 @@ export function HomeWaitingPreview({
   serverNow?: string;
   visitType: (id: string) => string;
   workspace?: Workspace;
+  deskTarget?: string;
 }) {
   const { lang, navigate } = useApp();
   const phone = useDeviceClass() === "phone";
@@ -239,10 +241,10 @@ export function HomeWaitingPreview({
         </div>
       )}
       {pagination.paginated && <ReceptionPagination {...pagination} />}
-      {workspace === "reception" && (
+      {deskTarget && (
         <button
           className="reception-home-desk-link"
-          onClick={() => navigate?.("reception")}
+          onClick={() => navigate?.(deskTarget)}
         >
           {ar ? "عرض قائمة الانتظار كاملة" : "View the Full Waiting List"}
           <Arrow size={16} aria-hidden="true" />

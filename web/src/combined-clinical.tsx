@@ -82,7 +82,7 @@ export function CombinedClinical({
         role="tablist"
         aria-label={ar ? "الكشف على المرضى" : "Clinical Workspace"}
       >
-        {tabs.map(({ id, target, label, Icon, selected }) => (
+        {tabs.map(({ id, target, label, Icon, selected }, index) => (
           <button
             key={id}
             id={`combined-clinical-tab-${id}`}
@@ -92,6 +92,23 @@ export function CombinedClinical({
             aria-controls={`combined-clinical-panel-${id}`}
             tabIndex={selected ? 0 : -1}
             onClick={() => !selected && navigate?.(target)}
+            onKeyDown={(event) => {
+              let next = index;
+              if (event.key === "Home") next = 0;
+              else if (event.key === "End") next = tabs.length - 1;
+              else if (event.key === (ar ? "ArrowLeft" : "ArrowRight"))
+                next = (index + 1) % tabs.length;
+              else if (event.key === (ar ? "ArrowRight" : "ArrowLeft"))
+                next = (index - 1 + tabs.length) % tabs.length;
+              else return;
+              event.preventDefault();
+              if (next === index) return;
+              const tab = tabs[next];
+              document
+                .getElementById(`combined-clinical-tab-${tab.id}`)
+                ?.focus();
+              navigate?.(tab.target);
+            }}
           >
             <Icon size={18} aria-hidden="true" />
             <span>{label}</span>

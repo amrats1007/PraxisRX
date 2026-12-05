@@ -11,6 +11,7 @@ import { DoctorApplications } from "./doctor-shell";
 import { PageHeading, WorkspaceHeadingDate } from "./page-heading";
 import { HomeRoomPreview, HomeWaitingPreview } from "./home-visit-previews";
 import { HomeBookingPreview } from "./reception-home-bookings";
+import { projectApplicationActor } from "./permissions";
 import {
   useReceptionDayRefresh,
   useReceptionToday,
@@ -28,6 +29,9 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
   const ar = lang === "ar";
   const can = (permission: string) => hasPermission(actor, permission);
   const capabilities = receptionCapabilities(actor);
+  const clinicDesk = combined
+    ? receptionCapabilities(projectApplicationActor(actor, "clinic/clinical"))
+    : null;
   const useDay = capabilities.queueRead || capabilities.intake;
   const dashboard = useResource<Row>(
     can("patients.read") ? "/staff/dashboard?view=workday" : null,
@@ -169,12 +173,20 @@ export function DoctorHome({ clinic }: { clinic: Row }) {
               serverNow={timing.serverNow}
               visitType={visitType}
               workspace="doctor"
+              deskTarget={
+                clinicDesk?.queueRead || clinicDesk?.intakeRead
+                  ? "clinical?section=desk"
+                  : undefined
+              }
             />
             {capabilities.booking && (
               <HomeBookingPreview
                 day={bookingDay}
                 visitType={visitType}
                 workspace="doctor"
+                deskTarget={
+                  clinicDesk?.booking ? "clinical?section=desk" : undefined
+                }
               />
             )}
           </div>

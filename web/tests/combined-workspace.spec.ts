@@ -8,6 +8,7 @@ import {
   applicationScopeLevel,
   applicationScopeResources,
   seedApplicationScopes,
+  uniformApplicationScope,
 } from "../src/system-role-permission-groups";
 import {
   activeWorkspaceRole,
@@ -83,6 +84,36 @@ test("clinic workspace applications follow the role's clinic grants only", () =>
   expect(ids(scopedDoctor({ patients: 1 }))).toEqual(["dashboard", "patients"]);
   // Doctor and reception workspace grants do not open clinic applications.
   expect(ids(scopedDoctor({}))).toEqual(["dashboard"]);
+});
+
+test("separate mode opens the granted workspace for a role based on the other workspace", () => {
+  const crossWorkspace: Actor = {
+    ...scopedDoctor({ clinical: 3 }),
+    workflowMode: "separate",
+    applicationScopes: {
+      "reception/patients": { patients: 3 },
+      "clinic/clinical": { clinical: 3 },
+    },
+  };
+  expect(staffWorkspaceRole(crossWorkspace)).toBe("doctor");
+  expect(defaultWorkspaceRole(crossWorkspace)).toBe("assistant");
+  const patients = resolveWorkspaceLocation(crossWorkspace, {
+    surface: "work",
+    page: "patients",
+  });
+  expect(patients.page).toBe("patients");
+  expect(workspaceApplicationScope(crossWorkspace, patients)).toBe(
+    "reception/patients",
+  );
+  expect(
+    defaultWorkspaceRole({
+      ...crossWorkspace,
+      applicationScopes: {
+        ...crossWorkspace.applicationScopes,
+        "doctor/clinical": { clinical: 1 },
+      },
+    }),
+  ).toBe("doctor");
 });
 
 test("combined pages run as the workspace they come from", () => {
@@ -226,6 +257,95 @@ test.describe("combined clinic workspace in the browser", () => {
     await expect(
       page.getByRole("tab", { name: "الحجز والتسجيل", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("combined home opens the full waiting and booking lists in the desk tab", async ({
+    page,
+  }) => {
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, {
+      permissions: ["*"],
+      workflowMode: "combined",
+      path: "/staff/dashboard",
+    });
+    const desk = page.getByRole("tab", { name: "Booking & Registration" });
+    await page.getByRole("button", { name: "View the Full Waiting List" }).click();
+    await expect(desk).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("region", { name: "Waiting List" }),
+    ).toBeVisible();
+    await page.goBack();
+    await page.getByRole("button", { name: "View the Full Booking List" }).click();
+    await expect(desk).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("region", { name: "Booking List" }),
+    ).toBeVisible();
+  });
+
+  test("a live workflow change updates an open staff workspace in both directions", async ({
+    page,
+  }) => {
+    const applicationScopes = {
+      "reception/reception": uniformApplicationScope("reception/reception", 3),
+      "clinic/clinical": uniformApplicationScope("clinic/clinical", 3),
+    };
+    await serveRegistrationBuild(page);
+    const preview = await receptionFixture(page, {
+      permissions: ["*"],
+      applicationScopes,
+      workflowMode: "separate",
+      path: "/staff/dashboard",
+    });
+    let workflowMode = "combined";
+    await page.route("**/api/v1/staff/auth/me", (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            actor: {
+              id: "reception-1",
+              name: "Reception colleague",
+              portal: "staff",
+              workspaceRole: "assistant",
+              permissions: ["*"],
+              applicationScopesConfigured: true,
+              applicationScopes,
+              mustChangePassword: false,
+              workflowMode,
+            },
+            csrf: "fixture",
+          },
+        },
+      }),
+    );
+    const reception = page.getByRole("heading", { name: "Reception Workspace" });
+    await expect(reception).toBeVisible();
+    await expect.poll(preview.connectionCount).toBe(1);
+    preview.pushEvent("workflow.mode.changed");
+    await expect(page.getByRole("heading", { name: "Clinic Workspace" })).toBeVisible();
+    workflowMode = "separate";
+    preview.pushEvent("workflow.mode.changed");
+    await expect(reception).toBeVisible();
+    expect(preview.connectionCount()).toBe(1);
+  });
+
+  test("combined clinical tabs support keyboard navigation in Arabic", async ({
+    page,
+  }) => {
+    await serveRegistrationBuild(page);
+    await receptionFixture(page, {
+      permissions: ["*"],
+      workflowMode: "combined",
+      lang: "ar",
+      path: "/staff/clinical?section=desk",
+    });
+    const desk = page.getByRole("tab", { name: "الحجز والتسجيل" });
+    const exam = page.getByRole("tab", { name: "الكشف", exact: true });
+    await desk.press("ArrowLeft");
+    await expect(exam).toHaveAttribute("aria-selected", "true");
+    await expect(exam).toBeFocused();
+    await exam.press("Home");
+    await expect(desk).toHaveAttribute("aria-selected", "true");
+    await expect(desk).toBeFocused();
   });
 
   async function bookedPatient(

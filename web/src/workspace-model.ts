@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import type { Actor } from "./api";
 import { messagingLevel } from "./messages-access";
+import { applicationScopeLevel } from "./system-role-permission-groups";
 import { guardianPageAccess } from "./guardian-permissions";
 import {
   receptionAliases,
@@ -215,14 +216,24 @@ export function administratorWorkspaces(actor: Actor | null): WorkRole[] {
   if (receptionNavigation(actor).length > 1) result.push("assistant");
   return result;
 }
-// The workspace an account works in: the combined workflow opens the clinic
-// workspace for every account except administrators, whose home is
-// administration; the separate workflow opens the account role's workspace.
+// In the separate workflow, a scoped role may only grant applications in the
+// other workspace. Follow those grants if its preferred workspace is empty.
 export function defaultWorkspaceRole(actor: Actor | null): StaffWorkspaceRole {
   const role = staffWorkspaceRole(actor);
-  return workflowMode(actor) === "combined" && role !== "admin"
-    ? "clinician"
-    : role;
+  if (role === "admin" || actor?.portal !== "staff") return role;
+  if (workflowMode(actor) === "combined") return "clinician";
+  if (!actor.applicationScopesConfigured) return role;
+
+  const granted = new Set(
+    Object.entries(actor.applicationScopes || {})
+      .filter(([, levels]) => applicationScopeLevel(levels) > 0)
+      .map(([scope]) => scope.split("/")[0]),
+  );
+  if (role === "doctor" && !granted.has("doctor") && granted.has("reception"))
+    return "assistant";
+  if (role === "assistant" && !granted.has("reception") && granted.has("doctor"))
+    return "doctor";
+  return role;
 }
 export function activeWorkspaceRole(
   actor: Actor | null,

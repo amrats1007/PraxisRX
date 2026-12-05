@@ -159,6 +159,8 @@ async function administration(
 ) {
   await serveRegistrationBuild(page);
   const requests: Request[] = [];
+  const workflowState =
+    options.workflowMode && structuredClone(options.workflowMode);
   const settings: Record<string, any> = structuredClone({
     clinic,
     schedule,
@@ -287,6 +289,7 @@ async function administration(
           portal: "staff",
           workspaceRole: options.role || "admin",
           permissions: options.permissions || ["*"],
+          ...(workflowState ? { workflowMode: workflowState.mode } : {}),
           ...(options.levels ? { applicationLevels: options.levels } : {}),
           ...(options.scopesConfigured
             ? { applicationScopesConfigured: true, applicationScopes: {} }
@@ -317,9 +320,12 @@ async function administration(
         roles: [],
         serverNow: "2026-10-23T10:00:00Z",
       };
-    else if (options.workflowMode && path.endsWith("/staff/workflow-mode"))
-      data = options.workflowMode;
-    else if (path.endsWith("/staff/settings")) data = settings;
+    else if (workflowState && path.endsWith("/staff/workflow-mode")) {
+      if (method === "PUT") {
+        workflowState.mode = body.mode;
+        data = { mode: body.mode };
+      } else data = workflowState;
+    } else if (path.endsWith("/staff/settings")) data = settings;
     else if (method === "PUT" && path.includes("/staff/settings/")) {
       const key = path.split("/").at(-1)!;
       settings[key] = body.section
@@ -1931,7 +1937,7 @@ test("Arabic workflow settings use the administration panel on desktop and mobil
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await administration(page, {
+  const fixture = await administration(page, {
     lang: "ar",
     path: "/staff/admin/workflow-mode",
     workflowMode: {
@@ -1995,6 +2001,47 @@ test("Arabic workflow settings use the administration panel on desktop and mobil
   await expect(cancel).toBeInViewport();
   await cancel.click();
   await expect(confirmation).toBeHidden();
+
+  await save.click();
+  await confirm.click();
+  await expect(combined).toHaveAccessibleName(/الوضع الحالي/);
+  await expect(save).toBeDisabled();
+  await separate.check();
+  await expect(panel.getByRole("status")).toContainText(
+    "ستستعيد 5 من الحسابات إمكانية الدخول",
+  );
+  await save.click();
+  await expect(impact).toContainText("ستستعيد 5 من الحسابات إمكانية الدخول");
+  await expect(impact).not.toHaveAttribute("data-restricts-access", "true");
+  await confirm.click();
+  await expect(separate).toHaveAccessibleName(/الوضع الحالي/);
+  expect(
+    fixture.requests
+      .filter(
+        ({ path, method }) =>
+          path.endsWith("/workflow-mode") && method === "PUT",
+      )
+      .map(({ body }) => body.mode),
+  ).toEqual(["combined", "separate"]);
+});
+
+test("workflow settings preview both losses and restored access with overlapping roles", async ({
+  page,
+}) => {
+  await administration(page, {
+    path: "/staff/admin/workflow-mode",
+    workflowMode: {
+      mode: "separate",
+      accounts: { administrators: 1, staff: 4, separate: 3, combined: 2 },
+    },
+  });
+  await page.getByRole("radio", { name: /Combined Clinic Workspace/ }).check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const confirmation = page.getByRole("dialog", {
+    name: "Confirm Workflow Change",
+  });
+  await expect(confirmation).toContainText("2 active accounts will lose access");
+  await expect(confirmation).toContainText("1 active account will regain access");
 });
 
 for (const lang of ["ar", "en"] as const) {

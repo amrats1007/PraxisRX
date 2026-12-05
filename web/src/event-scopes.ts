@@ -35,6 +35,7 @@ export function resourceScope(path: string | null) {
   if (path.includes("/backups") || path.endsWith("/health")) return "backup";
   if (
     path.includes("/settings") ||
+    path.includes("/workflow-mode") ||
     path.includes("/workflow-settings") ||
     path.includes("/intake-settings") ||
     path.includes("/policies") ||
@@ -63,6 +64,7 @@ function baseEventScopes(action: string): string[] {
     return ["settings", "identity", "attachments"];
   if (action === "notification.policy.update")
     return ["notification-settings", "notifications"];
+  if (action === "workflow.mode.changed") return ["settings"];
   if (action === "holiday.calendar.changed") return ["holiday-availability"];
   if (action.startsWith("access.") || action.startsWith("access_role."))
     return ["settings", "identity"];

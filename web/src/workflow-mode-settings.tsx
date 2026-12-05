@@ -23,14 +23,6 @@ type WorkflowModeState = {
   };
 };
 
-// Accounts that cannot sign in under a mode; administrators always can.
-export function blockedAccounts(
-  mode: WorkflowModeValue,
-  accounts: WorkflowModeState["accounts"],
-) {
-  return accounts.staff - accounts[mode];
-}
-
 /** Administration application for switching between the separate doctor and
  * reception workspaces and the combined clinic workspace. */
 export function WorkflowModeSettings() {
@@ -43,10 +35,18 @@ export function WorkflowModeSettings() {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setChoice(undefined);
+    setConfirming(false);
   }, [current?.mode]);
   const choice = pendingChoice ?? current?.mode ?? "separate";
   const changed = current != null && choice !== current.mode;
-  const blocked = current ? blockedAccounts(choice, current.accounts) : 0;
+  // Staff can sign in under at least one mode. Subtracting the eligible staff
+  // in each mode counts the accounts exclusive to the other mode.
+  const losingAccess = changed
+    ? current.accounts.staff - current.accounts[choice]
+    : 0;
+  const regainingAccess = changed
+    ? current.accounts.staff - current.accounts[current.mode]
+    : 0;
   const selectedTitle = workflowModeOptions(ar).find(
     ({ id }) => id === choice,
   )?.title;
@@ -54,13 +54,15 @@ export function WorkflowModeSettings() {
     {
       id: "separate",
       label: ar
-        ? "تدخل بمساحتي الطبيب والاستقبال"
-        : "Doctor or reception workspace",
+        ? "إمكانية الدخول بوضع الطبيب والاستقبال"
+        : "Can sign in under Doctor and Reception",
       count: current?.accounts.separate ?? 0,
     },
     {
       id: "combined",
-      label: ar ? "تدخل بمساحة العيادة" : "Clinic workspace",
+      label: ar
+        ? "إمكانية الدخول بوضع العيادة المدمجة"
+        : "Can sign in under Combined Clinic",
       count: current?.accounts.combined ?? 0,
     },
     {
@@ -69,25 +71,39 @@ export function WorkflowModeSettings() {
       count: current?.accounts.administrators ?? 0,
     },
   ];
-  const allowedLabel =
-    choice === "combined"
-      ? ar
-        ? "مساحة العيادة"
-        : "the Clinic Workspace"
-      : ar
-        ? "مساحة الطبيب أو مساحة الاستقبال"
-        : "the Doctor or Reception Workspace";
-  const accessSummary = ar
-    ? `بعد التغيير يدخل النظام الحسابات التي يمنحها دورها ${allowedLabel}، والمدير.`
-    : `After the change, accounts whose role grants ${allowedLabel} sign in, together with administrators.`;
-  const sessionSummary =
-    blocked > 0
-      ? ar
-        ? `سيُمنع ${blocked} من الحسابات الحالية من الدخول، وتُغلق جلساتها المفتوحة مع الاحتفاظ ببياناتها.`
-        : `${blocked} active accounts will lose access and their open sessions will close. Their data is kept.`
-      : ar
-        ? "لن تفقد أي حسابات فعّالة إمكانية الدخول."
-        : "All currently active accounts retain access.";
+  const ImpactIcon = losingAccess > 0 ? ShieldAlert : ShieldCheck;
+  const impact = (
+    <div
+      className="workflow-mode-impact"
+      data-restricts-access={losingAccess > 0 || undefined}
+    >
+      <ImpactIcon size={20} aria-hidden="true" />
+      <div>
+        <strong>{ar ? "أثر التغيير على الدخول" : "Impact on sign-in"}</strong>
+        {losingAccess > 0 && (
+          <p>
+            {ar
+              ? `سيُمنع ${losingAccess} من الحسابات من الدخول، وتُغلق جلساتها المفتوحة مع الاحتفاظ ببياناتها.`
+              : `${losingAccess} active ${losingAccess === 1 ? "account" : "accounts"} will lose access. Open sessions for these accounts will close and their data will be kept.`}
+          </p>
+        )}
+        {regainingAccess > 0 && (
+          <p>
+            {ar
+              ? `ستستعيد ${regainingAccess} من الحسابات إمكانية الدخول.`
+              : `${regainingAccess} active ${regainingAccess === 1 ? "account" : "accounts"} will regain access.`}
+          </p>
+        )}
+        {losingAccess === 0 && regainingAccess === 0 && (
+          <p>
+            {ar
+              ? "تحتفظ الحسابات الفعّالة الحالية بإمكانية الدخول."
+              : "All currently eligible accounts retain access."}
+          </p>
+        )}
+      </div>
+    </div>
+  );
   const save = async () => {
     setBusy(true);
     try {
@@ -134,26 +150,7 @@ export function WorkflowModeSettings() {
               </ul>
             </section>
             <div>
-              <div role="status">
-                {changed && (
-                  <div
-                    className="workflow-mode-impact"
-                    data-restricts-access={blocked > 0 || undefined}
-                  >
-                    {blocked > 0 && (
-                      <ShieldAlert size={20} aria-hidden="true" />
-                    )}
-                    <div>
-                      <strong>
-                        {ar ? "أثر التغيير على الدخول" : "Impact on sign-in"}
-                      </strong>
-                      <p>
-                        {accessSummary} {sessionSummary}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
+              <div role="status">{changed && impact}</div>
               <div className="workflow-mode-actions">
                 <ActionButton
                   action="save"
@@ -168,7 +165,7 @@ export function WorkflowModeSettings() {
           </div>
         </Card>
       )}
-      {confirming && (
+      {confirming && changed && (
         <Modal
           id="workflow-mode-confirm"
           className="workflow-mode-confirm"
@@ -203,22 +200,7 @@ export function WorkflowModeSettings() {
             </div>
           }
         >
-          <div
-            className="workflow-mode-impact"
-            data-restricts-access={blocked > 0 || undefined}
-          >
-            {blocked > 0 ? (
-              <ShieldAlert size={20} aria-hidden="true" />
-            ) : (
-              <ShieldCheck size={20} aria-hidden="true" />
-            )}
-            <div>
-              <strong>
-                {ar ? "أثر التغيير على الحسابات" : "Impact on accounts"}
-              </strong>
-              <p>{sessionSummary}</p>
-            </div>
-          </div>
+          {impact}
           <p className="workflow-mode-reload-note">
             <RefreshCw size={16} aria-hidden="true" />
             <span>

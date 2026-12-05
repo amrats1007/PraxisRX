@@ -45,6 +45,7 @@ export function useLive(
     let coalesce: ReturnType<typeof setTimeout> | undefined;
     let pendingRoom: string | undefined;
     let roomSequence = 0;
+    let sessionSequence = 0;
     let attempt = 0;
     const pending = new Set<string>();
     const room = async (resource?: string) => {
@@ -132,11 +133,16 @@ export function useLive(
           );
           if (event.action === "conversation.typing") return;
         }
-        if (event.action === "session.changed") {
-          callbacks.current.onAccessChange();
+        const accessChanged = event.action === "session.changed";
+        const workflowChanged =
+          actor.portal === "staff" && event.action === "workflow.mode.changed";
+        if (accessChanged || workflowChanged) {
+          if (accessChanged) callbacks.current.onAccessChange();
+          const sequence = ++sessionSequence;
           void backgroundRead("/" + actor.portal + "/auth/me")
             .then((result) => {
-              if (!stopped) callbacks.current.onSession(result);
+              if (!stopped && sequence === sessionSequence)
+                callbacks.current.onSession(result);
             })
             .catch(() => {});
         }
@@ -173,6 +179,7 @@ export function useLive(
         }
       };
       socket.onclose = async () => {
+        sessionSequence++;
         setLive(false);
         if (stopped) return;
         window.dispatchEvent(

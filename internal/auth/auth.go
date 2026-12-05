@@ -231,7 +231,7 @@ func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, stri
 	if err = core.ApplyApplicationAccess(r.Context(), s.e.DB, &a); err != nil {
 		return a, "", err
 	}
-	if err = s.workflowGate(r.Context(), a); err != nil {
+	if err = s.applyWorkflowMode(r.Context(), &a); err != nil {
 		if e, ok := err.(*core.Error); ok && e.Code == "workflow_role_disabled" {
 			return a, "", core.E("workflow_role_disabled", 401)
 		}
@@ -241,10 +241,9 @@ func (s *Service) authenticate(r *http.Request, portal string) (core.Actor, stri
 	return a, csrf, nil
 }
 
-// workflowGate rejects staff accounts without a workspace of the clinic's
-// active workflow mode. It needs the actor's applied application access.
-// Guardians are never affected.
-func (s *Service) workflowGate(ctx context.Context, a core.Actor) error {
+// applyWorkflowMode records the mode used to authorize the session so that
+// open connections can detect a change. It uses the actor's applied access.
+func (s *Service) applyWorkflowMode(ctx context.Context, a *core.Actor) error {
 	if a.Portal != "staff" {
 		return nil
 	}
@@ -252,9 +251,10 @@ func (s *Service) workflowGate(ctx context.Context, a core.Actor) error {
 	if err != nil {
 		return err
 	}
-	if !core.WorkflowAllowsActor(mode, a) {
+	if !core.WorkflowAllowsActor(mode, *a) {
 		return core.E("workflow_role_disabled", 403)
 	}
+	a.WorkflowMode = mode
 	return nil
 }
 func (s *Service) csrf(r *http.Request, want string) bool {
@@ -570,7 +570,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
 		core.Fail(w, r, err)
 		return
 	}
-	if err := s.workflowGate(r.Context(), a); err != nil {
+	if err := s.applyWorkflowMode(r.Context(), &a); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
