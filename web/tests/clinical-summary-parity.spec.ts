@@ -297,7 +297,7 @@ for (const scenario of scenarios)
             .locator(".clinical-summary-view")
             .click();
           await expect(
-            page.getByRole("dialog").locator(".clinical-history-detail-card"),
+            page.getByRole("dialog").locator("tbody tr"),
           ).toHaveCount(1);
           await page.keyboard.press("Escape");
         }

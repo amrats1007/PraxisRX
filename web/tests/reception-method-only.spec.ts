@@ -21,7 +21,7 @@ function Fixture(){
  const [focus,setFocus]=useState(null),[closed,setClosed]=useState(0);
  const actor={id:'staff-a',portal:'staff',permissions:['queue.read','queue.manage']};
  const context={lang:'en',t:k=>dictionary.en[k]||k,actor,online:true,refresh:0,epochs:{},accessRevision:0,receptionDrafts:drafts,receptionAccessPending:false,drafts:{current:{}},changed:()=>{},notify:()=>{}};
- return <AppContext.Provider value={context}><QueuePanel day={{day:'2030-01-15',rows:[row],room:null,counts:{waiting:1}}} onAction={(row,action)=>setFocus(action)}/><output aria-label="Saved">{closed}</output>{focus&&<VisitPreparation clinic={{}} visit={row} focus={focus} onClose={()=>{setClosed(x=>x+1);setFocus(null)}}/>}</AppContext.Provider>
+ return <AppContext.Provider value={context}><QueuePanel day={{day:'2030-01-15',serverNow:'2030-01-15T10:00:00Z',nextDayAt:'2030-01-15T22:00:00Z',rows:[row],room:null,counts:{waiting:1,expected:0,inRoom:0,postConsultation:0,previous:0},hasMore:false}} onAction={(row,action)=>setFocus(action)}/><output aria-label="Saved">{closed}</output>{focus&&<VisitPreparation clinic={{}} visit={row} focus={focus} onClose={()=>{setClosed(x=>x+1);setFocus(null)}}/>}</AppContext.Provider>
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
 `,
@@ -40,6 +40,8 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
     page,
   }) => {
     const writes: any[] = [];
+    // The server keeps the saved method, as the next preparation read shows.
+    const saved = { paymentMode: "later", version: 1 };
     await page.route(
       "https://method-only.praxisrx.invalid/**",
       async (route) => {
@@ -56,8 +58,12 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
             body: req.postDataJSON(),
             key: req.headers()["idempotency-key"],
           });
+          Object.assign(saved, {
+            paymentMode: req.postDataJSON().paymentMode,
+            version: saved.version + 1,
+          });
           return route.fulfill({
-            json: { data: { id: "visit-a", version: 2 } },
+            json: { data: { id: "visit-a", version: saved.version } },
           });
         }
         if (path.endsWith("/application-access"))
@@ -66,6 +72,8 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
               data: openApplicationStates(["queue.read", "queue.manage"]),
             },
           });
+        if (path.endsWith("/reception/registration-policy"))
+          return route.fulfill({ json: { data: {} } });
         expect(path).toBe("/api/v1/staff/reception/visits/visit-a/preparation");
         await route.fulfill({
           json: {
@@ -79,13 +87,13 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
                 canonicalPatientId: "child-a",
                 patientName: "Synthetic child",
                 dob: "2022-01-01",
-                version: 1,
+                version: saved.version,
                 status,
                 operatingDay: "2030-01-15",
                 visitType: "exam",
                 priority: "normal",
                 source: "staff",
-                paymentMode: "later",
+                paymentMode: saved.paymentMode,
                 readiness: {
                   paymentStatus: "unpaid",
                   preparationStatus: "complete",
@@ -135,7 +143,12 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
     await expect(
       footer.getByRole("button", { name: "Save", exact: true }),
     ).toHaveAttribute("form", "reception-payment-visit-a");
+    // Cancel leaves edit mode without saving; Close then dismisses the dialog.
     await footer.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(
+      dialog.getByRole("combobox", { name: "Payment Method", exact: true }),
+    ).toBeDisabled();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect(writes).toEqual([]);
     await open();
@@ -152,16 +165,19 @@ for (const status of ["waiting", "in_room", "post_consultation", "cancelled"])
       paymentMode: "cash",
     });
     expect(writes[0].key).toBeTruthy();
-    // Reopening retains the persisted method until fresh server data changes it.
+    // Reopening shows the persisted method; saving again is a new command
+    // against the version the server returned.
     await open();
     await footer.getByRole("button", { name: "Edit", exact: true }).click();
-    await dialog
-      .getByRole("combobox", { name: "Payment Method", exact: true })
-      .selectOption("cash");
+    await expect(
+      dialog.getByRole("combobox", { name: "Payment Method", exact: true }),
+    ).toHaveValue("cash");
     await expect(
       dialog.getByRole("combobox", { name: "Transfer type", exact: true }),
     ).toHaveCount(0);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    expect(writes[1].body).toEqual({ version: 1, paymentMode: "cash" });
+    expect(writes).toHaveLength(2);
+    expect(writes[1].body).toEqual({ version: 2, paymentMode: "cash" });
+    expect(writes[1].key).not.toBe(writes[0].key);
   });
