@@ -44,7 +44,7 @@ func safeOperationError(err error) string {
 		return domain.Code
 	}
 	message := err.Error()
-	for _, prefix := range []string{"production requires", "development listener", "development mode", "unsupported command", "--out is required", "output already exists", "output parent directory", "restore requires", "recovery passphrase", "both storage devices", "data and backup repositories", "storage attestation", "trusted LAN HTTPS", "origin must be", "listeners require", "configured tunnel", "staff and guardian", "TLS provisioning requires", "TLS material exists", "clinic CA expired", "restored encrypted clinic CA", "SAN must be", "LAN HTTPS origin", "clinic database is missing"} {
+	for _, prefix := range []string{"production requires", "development listener", "development mode", "unsupported command", "--out is required", "output already exists", "output parent directory", "restore requires", "restore drill failed", "recovery passphrase", "both storage devices", "data and backup repositories", "storage attestation", "trusted LAN HTTPS", "origin must be", "listeners require", "configured tunnel", "staff and guardian", "TLS provisioning requires", "TLS material exists", "clinic CA expired", "restored encrypted clinic CA", "SAN must be", "LAN HTTPS origin", "clinic database is missing"} {
 		if strings.HasPrefix(message, prefix) {
 			return message
 		}
@@ -57,9 +57,9 @@ func executeArgs(args []string) error {
 		command = args[0]
 		args = args[1:]
 	}
-	allowed := map[string]bool{"serve": true, "release-info": true, "version": true, "start": true, "stop": true, "uninstall": true, "install": true, "init": true, "backup": true, "export": true, "restore": true, "tls": true, "tls-renew": true, "tls-restore": true, "tls-check": true, "tls-resume": true, "storage-guard": true, "recover-staff": true}
+	allowed := map[string]bool{"serve": true, "release-info": true, "version": true, "start": true, "stop": true, "uninstall": true, "install": true, "init": true, "backup": true, "export": true, "restore": true, "tls": true, "tls-renew": true, "tls-restore": true, "tls-check": true, "tls-resume": true, "storage-guard": true, "recover-staff": true, "restore-drill": true}
 	if !allowed[command] {
-		return fmt.Errorf("unsupported command; use serve, install, init, backup, export, restore, tls, tls-check, tls-resume, start, stop, uninstall, release-info or version")
+		return fmt.Errorf("unsupported command; use serve, install, init, backup, export, restore, restore-drill, tls, tls-check, tls-resume, start, stop, uninstall, release-info or version")
 	}
 	flags := flag.NewFlagSet("clinic-server", flag.ContinueOnError)
 	configFile := flags.String("config", "", "Runtime configuration file (required in production)")
@@ -72,6 +72,7 @@ func executeArgs(args []string) error {
 	archive := flags.String("archive", "", "Encrypted portable archive to restore")
 	recovery := flags.String("recovery", "", "Encrypted recovery package")
 	destination := flags.String("destination", "", "Empty protected restore destination")
+	scratch := flags.String("scratch", "", "Absent or empty directory for a restore drill; removed afterwards")
 	sans := flags.String("san", "", "Comma-separated stable LAN DNS names and IP SANs for TLS")
 	username := flags.String("username", "", "Existing administrator's staff username for offline recovery")
 	recoveryReason := flags.String("reason", "", "Recorded reason for offline administrator recovery")
@@ -115,6 +116,9 @@ func executeArgs(args []string) error {
 		if !platform.IsAdministrator() {
 			return core.E("offline_recovery_unauthorized", 403)
 		}
+	}
+	if command == "restore-drill" {
+		return restoreDrill(*archive, *recovery, *scratch, *configFile, *development)
 	}
 	var cfg platform.Runtime
 	var err error
@@ -544,4 +548,55 @@ func serve(ctx context.Context, a *app.App) error {
 		return nil
 	}
 	return err
+}
+
+// restoreDrill restores a portable export into a scratch directory, verifies
+// it and deletes it, printing the report. With --config it also records the
+// report in that clinic's protected state, where health measures RTO from it.
+// It runs on a clean replacement computer without any clinic configuration.
+func restoreDrill(archive, recovery, scratch, configFile string, development bool) error {
+	if archive == "" || recovery == "" || scratch == "" {
+		return fmt.Errorf("restore requires --archive, --recovery and --scratch for a drill")
+	}
+	var cfg *platform.Runtime
+	if configFile != "" {
+		loaded, err := platform.LoadRuntime(configFile)
+		if err != nil {
+			return err
+		}
+		if loaded.Development != development {
+			return fmt.Errorf("development mode must match the recorded clinic configuration")
+		}
+		check := loaded
+		check.DataDir = scratch
+		if err = platform.CheckProtectedStorage(check); err != nil {
+			return err
+		}
+		cfg = &loaded
+	}
+	pkg, err := os.ReadFile(recovery)
+	if err != nil {
+		return err
+	}
+	secret, err := readSecret()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	report := platform.RunRestoreDrill(ctx, platform.RestoreDrillInput{Archive: archive, RecoveryPackage: pkg, Passphrase: secret, Scratch: scratch, Development: development})
+	encoder := json.NewEncoder(os.Stdout)
+	encoder.SetIndent("", "  ")
+	if err = encoder.Encode(report); err != nil {
+		return err
+	}
+	if cfg != nil {
+		if err = platform.RecordRestoreDrill(cfg.EffectiveStateDir(), report); err != nil {
+			return err
+		}
+	}
+	if !report.Passed {
+		return fmt.Errorf("restore drill failed: %s", report.Failure)
+	}
+	return nil
 }

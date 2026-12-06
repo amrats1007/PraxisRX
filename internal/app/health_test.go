@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/misktech/praxisrx/internal/platform"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -125,4 +126,25 @@ func TestHealthFileMeasurementFailureDoesNotInventZeroSizes(t *testing.T) {
 func textHealth(value any) string {
 	text, _ := value.(string)
 	return text
+}
+
+func TestHealthMeasuresRecoveryTimeFromRecordedDrill(t *testing.T) {
+	a := testApp(t)
+	read := func() map[string]any {
+		out := httptest.NewRecorder()
+		a.health(out, httptest.NewRequest("GET", "/api/v1/staff/health", nil))
+		fileStatus(t, out, http.StatusOK)
+		return fileData(t, out)["operationalReadiness"].(map[string]any)["rto"].(map[string]any)
+	}
+	if rto := read(); rto["state"] != "unknown" {
+		t.Fatalf("RTO measured without a drill: %#v", rto)
+	}
+	start := time.Now().UTC().Add(-time.Hour)
+	drill := platform.RestoreDrillReport{StartedAt: start, CompletedAt: start.Add(20 * time.Minute), Scope: "portable export restored on replacement host", Passed: true}
+	if err := platform.RecordRestoreDrill(a.Config.EffectiveStateDir(), drill); err != nil {
+		t.Fatal(err)
+	}
+	if rto := read(); rto["state"] != "within_target" || rto["observedSeconds"] != float64(20*60) {
+		t.Fatalf("recorded drill not measured: %#v", rto)
+	}
 }

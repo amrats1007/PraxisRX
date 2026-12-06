@@ -8,9 +8,10 @@ No overall green result stands in for missing evidence.
 `AssessOperationalReadiness(Runtime, OperationalEvidence)` accepts an explicit
 observation time and the existing `StorageHealth` and `Backup.Status` maps.
 Optional `LocalRecoveryPoint`, `SiteCopy`, `CloudCopy` and `RestoreDrill` values
-must come from actual recorded checks. The current application can report
-existing storage and backup observations while leaving these optional values
-absent. Synthetic test fixtures are never production evidence.
+must come from actual recorded checks. Health supplies `RestoreDrill` from the
+latest report recorded by `clinic-server restore-drill` (see below);
+`LocalRecoveryPoint`, `SiteCopy` and `CloudCopy` remain absent until checks for
+them exist. Synthetic test fixtures are never production evidence.
 
 ## Recovery targets and observations
 
@@ -41,6 +42,47 @@ Upload completion is also not a recovery-point timestamp. Current cloud
 delivery facts can report a successful upload without claiming the object was
 independently downloaded, verified or restored. Future or inconsistent times
 do not produce a recovery measurement.
+
+## What the targets mean today
+
+| Failure | Recovery point actually available | Recovery path |
+| --- | --- | --- |
+| Damaged database, host intact | Latest local snapshot (every 15 minutes) | Restore from the local repository |
+| Data disk lost, backup repository on a **different** physical disk | Latest local snapshot | Restore from the surviving repository |
+| Data and backup repository on the **same** disk, or the computer is lost | The latest portable export kept off the computer | Fresh install, **Restore clinic**, export + recovery phrase |
+| As above, with R2 enabled | Still the latest portable export | R2 receives uploads but has no download or restore path; it is not a recovery copy yet |
+
+So the 15-minute RPO holds only while the computer and its backup disk
+survive. After whole-computer loss, the data lost is everything since the last
+portable export that left the building; the clinic's export routine sets that
+number. Record it in the acceptance worksheet as the clinic's real RPO.
+
+## Restore drill (RTO evidence)
+
+`clinic-server restore-drill --archive <export.zip> --recovery <clinic-recovery.pkg> --scratch <empty-or-absent-dir> [--config <runtime.json>] [--dev]`
+reads the recovery phrase from standard input. Run it on the replacement
+computer or any spare Windows computer, elevated, without a clinic
+configuration. It:
+
+1. restores the export into `<scratch>` exactly as **Restore clinic** does
+   (authenticated archive, database checksum, every object authenticated);
+2. opens the restored database with this executable, which applies any pending
+   schema migrations, then runs `integrity_check` and `foreign_key_check`,
+   counts every table's rows and decrypts every restored object;
+3. deletes `<scratch>` (only a directory it found absent or empty), and prints
+   a JSON report: start, finish, duration, schemas, row counts, objects,
+   pass/fail with a short failure code.
+
+With `--config`, the report is also stored as `restore-drill.json` in that
+clinic's protected state directory. Health then reports
+`operationalReadiness.rto` as `within_target` or `exceeded` against 7200
+seconds, or `failed`, with the drill's scope. A failed drill is recorded too.
+
+The drill measures restoring and verifying data. It does not include
+installing Windows, the installer's network and TLS steps, or bringing staff
+devices back; time those separately during the replacement-host acceptance.
+Repeat the drill after updates that change the schema and at least every
+three months, and keep the export and recovery phrase in separate custody.
 
 ## Failure domains and independent integrations
 

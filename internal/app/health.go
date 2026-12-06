@@ -52,7 +52,15 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 	if a.Config.LegacyTunnelFields != "" {
 		report["legacyTunnelConfiguration"] = a.Config.LegacyTunnelFields
 	}
-	report["operationalReadiness"] = platform.AssessOperationalReadiness(a.Config, platform.OperationalEvidence{ObservedAt: now, StorageStatus: storage, BackupStatus: backup})
+	evidence := platform.OperationalEvidence{ObservedAt: now, StorageStatus: storage, BackupStatus: backup}
+	// The latest drill recorded by `clinic-server restore-drill` measures RTO.
+	if drill, err := platform.LatestRestoreDrill(a.Config.EffectiveStateDir()); err == nil && drill != nil {
+		evidence.RestoreDrill = drill.Evidence()
+		report["restoreDrill"] = drill
+	} else if err != nil {
+		report["restoreDrill"] = map[string]any{"error": "restore_drill_record_unreadable"}
+	}
+	report["operationalReadiness"] = platform.AssessOperationalReadiness(a.Config, evidence)
 	if a.updateWorkAllowed() {
 		if err := a.syncOperationalIncidents(ctx, a.operationalSignals()); err != nil {
 			report["incidentStatus"] = "unavailable"
