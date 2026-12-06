@@ -4,8 +4,8 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import {
   applicationMutationPermissions,
   isRetiredPermission,
-} from "../src/permissions";
-import { administrationApplications } from "../src/administration-model";
+} from "../src/access/permissions";
+import { administrationApplications } from "../src/administration/administration-model";
 
 test.use({ serviceWorkers: "block" });
 

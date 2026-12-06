@@ -82,7 +82,11 @@ function stylesheetGraph(srcDirectory) {
   const pages = new Map();
   for (const entry of queue) {
     const files = [...collect(entry)].filter((file) => !initial.has(file));
-    if (files.length) pages.set(path(entry).replace(/\.[^.]+$/, ""), files);
+    if (!files.length) continue;
+    // Pages are keyed by module name; feature folders are not part of the key.
+    const name = path(entry).replace(/^.*\//, "").replace(/\.[^.]+$/, "");
+    if (pages.has(name)) throw new Error(`two lazily loaded pages are named ${name}`);
+    pages.set(name, files);
   }
   return { order, initial, pages };
 }
@@ -90,7 +94,8 @@ function stylesheetGraph(srcDirectory) {
 /** Stylesheet paths relative to src/, in cascade order. */
 export function stylesheetOrder(srcDirectory) {
   const { order } = stylesheetGraph(srcDirectory);
-  const remaining = readdirSync(srcDirectory)
+  const remaining = readdirSync(srcDirectory, { recursive: true })
+    .map((name) => name.replaceAll("\\", "/"))
     .filter((name) => name.endsWith(".css") && !order.has(name))
     .sort();
   return [...order, ...remaining];

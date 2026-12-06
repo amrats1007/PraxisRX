@@ -6,7 +6,7 @@ const script = buildSync({
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `
-import React,{useState}from'react';import{createRoot}from'react-dom/client';import{OperationalHealth}from'./src/operational-health';import{AppContext}from'./src/ui';import{setCSRF}from'./src/api';
+import React,{useState}from'react';import{createRoot}from'react-dom/client';import{OperationalHealth}from'./src/administration/operational-health';import{AppContext}from'./src/shared/ui';import{setCSRF}from'./src/shared/api';
 const config=window.operationalFixture;setCSRF('test');function Fixture(){const[ack,setAck]=useState(false);const unknown={state:'unknown',code:'not_measured'};const readiness={storage:{volumeProtection:unknown,serviceIdentity:unknown,environmentQualification:unknown},local:unknown,siteCopy:{...unknown,siteLossSurvival:unknown},cloud:{state:'disabled'},rpo:{...unknown,targetSeconds:900},rto:{...unknown,targetSeconds:7200}};const incident={code:'backup_failed',severity:'critical',ownerRole:'clinic-administrator',firstSeen:new Date().toISOString(),occurrences:3,escalatesAfterSeconds:3600,...(ack?{acknowledgedAt:new Date().toISOString(),acknowledgedBy:'operator',assigneeId:'operator'}:{})};return <AppContext.Provider value={{lang:config.lang,t:k=>k,actor:{id:'operator',portal:'staff',permissions:['*']},online:true,notify:()=>{},changed:()=>{}}}><OperationalHealth readiness={readiness} incidents={[incident]} reload={()=>setAck(true)} stale={false}/></AppContext.Provider>};createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,

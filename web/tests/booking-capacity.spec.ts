@@ -5,7 +5,7 @@ import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 const bundle = buildSync({
   stdin: {
-    contents: `import React from "react"; import { createRoot } from "react-dom/client"; import { Appointments, Queue } from "./src/operations"; import { AppContext } from "./src/ui"; import { dictionary } from "./src/i18n";
+    contents: `import React from "react"; import { createRoot } from "react-dom/client"; import { Appointments, Queue } from "./src/shared/operations"; import { AppContext } from "./src/shared/ui"; import { dictionary } from "./src/shared/i18n";
       const guardian=document.body.dataset.portal==="guardian", walkin=document.body.dataset.mode==="walkin";
       const context={lang:"en",t:key=>dictionary.en[key]||key,actor:{id:"synthetic-actor",portal:guardian?"guardian":"staff",permissions:["*"]},online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:{current:{}},receptionAccessPending:false,changed:()=>{},notify:(message,error=false)=>{const output=document.createElement("p"); output.dataset.notification=String(error); output.textContent=message; document.body.append(output);}};
       createRoot(document.getElementById("root")).render(<AppContext.Provider value={context}>{walkin?<Queue clinic={{visitTypes:[]}}/>:<Appointments guardian={guardian} clinic={{visitTypes:[{id:"examination",nameAr:"كشف",nameEn:"Examination",enabled:true,priceMinor:0}]}}/>}</AppContext.Provider>);`,

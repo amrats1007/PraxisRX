@@ -7,9 +7,9 @@ const code = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ReceptionDesk} from './src/reception-desk';
-import {AppContext} from './src/ui';
-import {dictionary} from './src/i18n';
+import {ReceptionDesk} from './src/reception/reception-desk';
+import {AppContext} from './src/shared/ui';
+import {dictionary} from './src/shared/i18n';
 const drafts={current:{}};window.legacyReceptionDrafts=drafts;
 const actor={id:'synthetic-reception',portal:'staff',permissions:document.body.dataset.queueonly==='true'?['patients.read','patients.register','queue.read','queue.manage']:['*']};
 const clinic={visitTypes:[{id:'exam',nameEn:'Examination',nameAr:'كشف',enabled:true,priceMinor:2500}]};

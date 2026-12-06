@@ -11,7 +11,7 @@ import {
   stylesheetOrder,
   stylesheetPlan,
 } from "./scripts/stylesheet-order.mjs";
-import { packGrowthData } from "./src/growth-data-codec.mjs";
+import { packGrowthData } from "./src/growth/growth-data-codec.mjs";
 
 const sourceDirectory = fileURLToPath(new URL("./src/", import.meta.url));
 const stylesheetModule = "virtual:praxisrx-stylesheets";
@@ -124,10 +124,10 @@ const packedGrowthData: Plugin = {
   },
   load(id) {
     if (!id.startsWith(growthDataPrefix)) return;
-    const file = resolve(sourceDirectory, `${id.slice(growthDataPrefix.length)}.json`);
+    const file = resolve(sourceDirectory, "growth", `${id.slice(growthDataPrefix.length)}.json`);
     this.addWatchFile(file);
     const data = packGrowthData(JSON.parse(readFileSync(file, "utf8")));
-    return `import { unpackGrowthData } from "/src/growth-data-codec.mjs";\nexport default unpackGrowthData(${JSON.stringify(data)});`;
+    return `import { unpackGrowthData } from "/src/growth/growth-data-codec.mjs";\nexport default unpackGrowthData(${JSON.stringify(data)});`;
   },
 };
 

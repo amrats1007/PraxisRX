@@ -1,7 +1,7 @@
 import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
-import { defaultPaymentMethods } from "../src/payment-methods-model";
+import { defaultPaymentMethods } from "../src/finance/payment-methods-model";
 
 test.use({ serviceWorkers: "block" });
 async function fixture(page: Page, lang = "en", level = 5, closed = false) {

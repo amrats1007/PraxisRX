@@ -8,7 +8,7 @@ const script = buildSync({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
-    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ExternalResultCard}from'./src/external-result-form';import{AppContext,useResource}from'./src/ui';import{Toast}from'./src/toast';import{dictionary}from'./src/i18n';import{setLanguage}from'./src/api';
+    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ExternalResultCard}from'./src/investigations/external-result-form';import{AppContext,useResource}from'./src/shared/ui';import{Toast}from'./src/shared/toast';import{dictionary}from'./src/shared/i18n';import{setLanguage}from'./src/shared/api';
 const lang=document.documentElement.lang;setLanguage(lang);function Results(){const results=useResource('/staff/external-results?patientId=original-patient');return <>{(results.data||[]).map(result=><ExternalResultCard key={result.id} id={result.id} clinical={document.body.dataset.clinical!=='false'}/>)}</>}function Fixture(){const[toast,setToast]=useState(null);const[refresh,setRefresh]=useState(0);const permissions=JSON.parse(document.body.dataset.permissions);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:(message,error=false)=>setToast({message,error}),changed:()=>setRefresh(v=>v+1)}}><div className={document.body.dataset.modal==="true"?"app-modal":undefined} id={document.body.dataset.modal==="true"?"reception-preparation-dialog":undefined}><main className="clinical-investigations"><section className="clinical-investigation-section"><div className="clinical-investigation-results clinical-external-results visit-test-groups"><Results/></div></section></main></div>{toast&&<Toast {...toast} onClose={()=>setToast(null)}/>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
@@ -20,14 +20,14 @@ const lang=document.documentElement.lang;setLanguage(lang);function Results(){co
 }).outputFiles[0].text;
 const styles = [
   "style.css",
-  "design-system.css",
-  "clinical-investigations.css",
-  "visit-results.css",
-  "modal.css",
-  "action-button.css",
-  "toast.css",
-  "result-attachment.css",
-  "reception-dialogs.css",
+  "shared/design-system.css",
+  "clinical/clinical-investigations.css",
+  "investigations/visit-results.css",
+  "shared/modal.css",
+  "shared/action-button.css",
+  "shared/toast.css",
+  "investigations/result-attachment.css",
+  "reception/reception-dialogs.css",
 ]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),

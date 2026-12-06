@@ -5,7 +5,7 @@ import {
   diagnosisMatchesStatus,
   diagnosisNeedsEnglishName,
   disabledDiagnosisParent,
-} from "../src/diagnosis-catalog-model";
+} from "../src/diagnoses/diagnosis-catalog-model";
 
 const catalog = [
   { id: "resp", nameAr: "أمراض تنفسية", nameEn: "Respiratory", code: "J00", enabled: true },

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
-import { observePWAUpdate, registerPWAUpdates } from "../src/pwa-install.ts";
+import { observePWAUpdate, registerPWAUpdates } from "../src/shared/pwa-install.ts";
 
 const settle = () => setImmediate();
 function activeRegistration() {

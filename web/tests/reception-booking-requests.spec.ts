@@ -1,7 +1,7 @@
 import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
-import { defaultRegistrationSources } from "../src/registration-sources-model";
+import { defaultRegistrationSources } from "../src/registration/registration-sources-model";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 
 test.use({ serviceWorkers: "block" });

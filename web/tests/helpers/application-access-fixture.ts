@@ -1,4 +1,4 @@
-import { administrationApplications } from "../../src/administration-model";
+import { administrationApplications } from "../../src/administration/administration-model";
 
 const edit: Record<string, string[]> = {};
 for (const id of [

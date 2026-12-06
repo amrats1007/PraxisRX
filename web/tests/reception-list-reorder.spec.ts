@@ -647,10 +647,10 @@ const recoveryCode = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {QueuePanel} from './src/reception-queue';
-import {AppContext,useResource} from './src/ui';
-import {sanitizeReceptionDrafts} from './src/reception-state';
-import {dictionary} from './src/i18n';
+import {QueuePanel} from './src/reception/reception-queue';
+import {AppContext,useResource} from './src/shared/ui';
+import {sanitizeReceptionDrafts} from './src/reception/reception-state';
+import {dictionary} from './src/shared/i18n';
 const drafts={current:{}};
 function List(){const r=useResource('/staff/reception/day?sort=queue','page');return r.data?<QueuePanel day={r.data} reorderFetching={r.fetching} reorderError={r.error} onReordered={r.reload}/>:<p>Loading current list</p>}
 function Fixture(){

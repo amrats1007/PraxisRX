@@ -8,7 +8,7 @@ const code = buildSync({
     loader: "tsx",
     contents: `
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
-import {AppContext,CommandForm} from './src/ui';import {dictionary} from './src/i18n';
+import {AppContext,CommandForm} from './src/shared/ui';import {dictionary} from './src/shared/i18n';
 function Fixture(){
  const lang=document.body.dataset.lang,[saved,setSaved]=useState(false),[value,setValue]=useState(''),[snapshot,setSnapshot]=useState(''),[writes,setWrites]=useState(0),[notice,setNotice]=useState('');
  return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'editor',portal:'staff',permissions:['settings.create','settings.manage']},online:true,accessRevision:0,epochs:{},changed:()=>{},notify:setNotice}}>

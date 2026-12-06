@@ -8,7 +8,7 @@ const script = buildSync({
     loader: "tsx",
     contents: `
     import React,{useState}from'react';import{createRoot}from'react-dom/client';
-    import{AppContext}from'./src/ui';import{PortalEntry}from'./src/portal-entry';import{Toast}from'./src/toast';import{dictionary}from'./src/i18n';import{setLanguage}from'./src/api';
+    import{AppContext}from'./src/shared/ui';import{PortalEntry}from'./src/shared/portal-entry';import{Toast}from'./src/shared/toast';import{dictionary}from'./src/shared/i18n';import{setLanguage}from'./src/shared/api';
     function Fixture(){const[toast,setToast]=useState(null),[session,setSession]=useState(null),lang=document.documentElement.lang;setLanguage(lang);
       return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:null,online:true,refresh:0,epochs:{},accessRevision:0,changed:()=>{},notify:(message,error)=>setToast({message,error})}}>
         {session?<output aria-label="Signed in">{session.actor.id}</output>:<PortalEntry portal={location.hash.slice(1)} clinic={{nameAr:'عيادة اختبار',nameEn:'Test clinic'}} onLogin={setSession} onRegister={()=>{}}/>}

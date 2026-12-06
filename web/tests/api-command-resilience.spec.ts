@@ -2,12 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import ts from "typescript";
 import { resolve } from "node:path";
-import { parseApiEnvelope } from "../src/api-contract";
+import { parseApiEnvelope } from "../src/shared/api-contract";
 
 const bundle = buildSync({
   stdin: {
     contents:
-      'import {api,setCSRF,setApplicationScope} from "./src/api"; import {commandAttempt} from "./src/reception-state"; import {runReceptionAttempt} from "./src/reception-command"; Object.assign(window,{api,setCSRF,setApplicationScope,commandAttempt,runReceptionAttempt});',
+      'import {api,setCSRF,setApplicationScope} from "./src/shared/api"; import {commandAttempt} from "./src/reception/reception-state"; import {runReceptionAttempt} from "./src/reception/reception-command"; Object.assign(window,{api,setCSRF,setApplicationScope,commandAttempt,runReceptionAttempt});',
     resolveDir: process.cwd(),
     loader: "ts",
   },

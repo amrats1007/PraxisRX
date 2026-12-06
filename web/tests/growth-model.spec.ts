@@ -6,7 +6,7 @@ import {
   percentileValue,
   measurementUpdate,
   validGrowthValue,
-} from "../src/growth-model";
+} from "../src/growth/growth-model";
 
 test("growth ages use the measurement date and exact calendar month boundaries", () => {
   expect(ageMonths("2024-01-01", "2025-07-01T08:55:00Z")).toBe(18);

@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import type { Actor } from "../src/api";
-import { resourceAccess } from "../src/permissions";
+import type { Actor } from "../src/shared/api";
+import { resourceAccess } from "../src/access/permissions";
 import {
   hasPermission,
   resolveWorkspaceLocation,
   workspaceNavigation,
-} from "../src/workspace-model";
+} from "../src/workspaces/workspace-model";
 
 const actor = (permission: string): Actor => ({
   id: "independent",

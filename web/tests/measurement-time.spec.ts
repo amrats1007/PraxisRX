@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { buildSync } from "esbuild";
-import { registrationMeasurements } from "../src/intake-measurements";
+import { registrationMeasurements } from "../src/measurements/intake-measurements";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 
 test.use({ serviceWorkers: "block" });
@@ -142,10 +142,10 @@ for (const lang of ["ar", "en"] as const) {
         stdin: {
           contents: `import React,{useState} from 'react';
           import {createRoot} from 'react-dom/client';
-          import {VisitIntake} from './src/visit-intake';
-          import {AppContext} from './src/ui';
+          import {VisitIntake} from './src/visits/visit-intake';
+          import {AppContext} from './src/shared/ui';
 
-          import {dictionary} from './src/i18n';
+          import {dictionary} from './src/shared/i18n';
           const drafts={current:{}};
           function Fixture(){const [saved,setSaved]=useState(false);return <AppContext.Provider value={{
             actor:{id:'measurement-user',portal:'staff',permissions:${JSON.stringify(permissions)}},

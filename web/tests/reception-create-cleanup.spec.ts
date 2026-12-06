@@ -11,9 +11,9 @@ const code = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {RegistrationDialog} from './src/registration-dialog';
-import {AppContext} from './src/ui';
-import {dictionary} from './src/i18n';
+import {RegistrationDialog} from './src/registration/registration-dialog';
+import {AppContext} from './src/shared/ui';
+import {dictionary} from './src/shared/i18n';
 const key=document.body.dataset.preselected==='true'?'registration:patient:child-a':'registration:new',childKey=key+':allocate:receipt-a';
 const preselectedPatient=document.body.dataset.preselected==='true'?{id:'child-a',name:'Synthetic child',dob:'2020-01-01',phone:'01000000001'}:undefined;
 const attempt=(path,body,result,status='confirmed')=>({path,method:'POST',body,result,status,idempotencyKey:path+'-original-key'});

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { eventScopes, resourceScope } from "../src/event-scopes";
+import { eventScopes, resourceScope } from "../src/shared/event-scopes";
 
 test("selected visit timelines refresh on every operational and clinical milestone", () => {
   const scope = resourceScope(

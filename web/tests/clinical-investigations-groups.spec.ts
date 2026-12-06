@@ -6,7 +6,7 @@ import { openApplicationStates } from "./helpers/application-access-fixture";
 test.use({ serviceWorkers: "block" });
 const script = buildSync({
   stdin: {
-    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ClinicalInvestigations}from'./src/clinical-investigations';import{AppContext,useResource}from'./src/ui';import{ApplicationScope}from'./src/application-access';import{dictionary}from'./src/i18n';
+    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{ClinicalInvestigations}from'./src/clinical/clinical-investigations';import{AppContext,useResource}from'./src/shared/ui';import{ApplicationScope}from'./src/access/application-access';import{dictionary}from'./src/shared/i18n';
 function Results(){const orders=useResource('/staff/test-orders?patientId=p');window.reloadTestOrders=orders.reload;return <ApplicationScope id="results"><ClinicalInvestigations patientId="p" visitId="current" orders={orders} visits={window.testVisits||[{id:'older',arrivedAt:'2026-10-18T08:00:00Z'},{id:'cancelled',createdAt:'2026-10-15T08:00:00Z'}]}/></ApplicationScope>}
 function Fixture(){const lang=document.documentElement.lang;const[refresh,setRefresh]=useState(0),[toast,setToast]=useState('');return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:window.testPermissions,applicationLevels:window.testApplicationLevels},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:message=>setToast(message),changed:()=>setRefresh(x=>x+1)}}><Results/>{toast&&<div className="toast" role="alert">{toast}</div>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
@@ -21,12 +21,12 @@ function Fixture(){const lang=document.documentElement.lang;const[refresh,setRef
 }).outputFiles[0].text;
 const styles = [
   "style.css",
-  "design-system.css",
-  "clinical-investigations.css",
-  "visit-results.css",
-  "modal.css",
-  "action-button.css",
-  "result-attachment.css",
+  "shared/design-system.css",
+  "clinical/clinical-investigations.css",
+  "investigations/visit-results.css",
+  "shared/modal.css",
+  "shared/action-button.css",
+  "investigations/result-attachment.css",
 ]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),

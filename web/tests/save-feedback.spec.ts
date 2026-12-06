@@ -52,10 +52,10 @@ async function feedbackFixture(page: Page, lang: "ar" | "en") {
       contents: `
         import React, {useState} from 'react';
         import {createRoot} from 'react-dom/client';
-        import {AppContext, Field} from './src/ui';
-        import {dictionary} from './src/i18n';
-        import {setLanguage} from './src/api';
-        import {PreparationForm} from './src/visit-preparation-form';
+        import {AppContext, Field} from './src/shared/ui';
+        import {dictionary} from './src/shared/i18n';
+        import {setLanguage} from './src/shared/api';
+        import {PreparationForm} from './src/visits/visit-preparation-form';
         const lang=${JSON.stringify(lang)};
         setLanguage(lang);
         const receptionDrafts={current:{}}, drafts={current:{}};

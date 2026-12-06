@@ -17,7 +17,7 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "web/src/growth-reference-data.json"
+OUTPUT = ROOT / "web/src/growth/growth-reference-data.json"
 CACHE = ROOT / ".local/growth-reference-sources"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 WHO = "https://www.who.int/"

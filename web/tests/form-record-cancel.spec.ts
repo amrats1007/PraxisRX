@@ -7,9 +7,9 @@ const code = buildSync({
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `
-import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';
-import {PatientDemographics} from './src/patient-demographics';import {VaccinationSettings} from './src/vaccination-settings';import {FormRecordStateProvider} from './src/form-record-state';import {hasSavedSetting} from './src/saved-setting';
-import {VaccineRevision} from './src/clinical-history';
+import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';import {AppContext} from './src/shared/ui';import {dictionary} from './src/shared/i18n';
+import {PatientDemographics} from './src/patients/patient-demographics';import {VaccinationSettings} from './src/vaccination/vaccination-settings';import {FormRecordStateProvider} from './src/shared/form-record-state';import {hasSavedSetting} from './src/administration/saved-setting';
+import {VaccineRevision} from './src/clinical/clinical-history';
 const patient={id:'p',version:1,name:'Child',temporary:true,gender:'male',phone:'01000000001',contacts:JSON.stringify([{name:'Saved guardian',phone:'01000000002',relationship:'Parent',address:'Home'}])};
 const values={_versions:{clinicalMasterData:3},clinicalMasterData:{vaccinationAdministrationFields:[{id:'vaccineName',nameAr:'التطعيم',nameEn:'Vaccine',type:'text',enabled:true}]}};
 if(document.body.dataset.kind==='vaccinations-saved')values.clinicalMasterData.vaccinationSchedule={nameAr:'جدول',nameEn:'Schedule',rows:[{id:'dose',nameAr:'تطعيم محفوظ',nameEn:'Saved vaccine',doseAr:'أولى',doseEn:'First',targetAge:{years:0,months:2,days:0},enabled:true}]};

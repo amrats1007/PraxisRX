@@ -6,7 +6,7 @@ const code = buildSync({
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `
-import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {ClinicalProfile} from './src/clinical-history';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';
+import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {ClinicalProfile} from './src/clinical/clinical-history';import {AppContext} from './src/shared/ui';import {dictionary} from './src/shared/i18n';
 const lang=document.body.dataset.lang;
 const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'physician',portal:'staff',permissions:JSON.parse(document.body.dataset.permissions||'null')||['clinical.create','clinical.write','clinical.read']},online:true,refresh:0,epochs:{},accessRevision:0,drafts:{current:{}},receptionDrafts:{current:{}},receptionAccessPending:false,notify:()=>{},changed:()=>{}};
 function Fixture(){const [revision,setRevision]=useState();window.replaceRevision=setRevision;return <AppContext.Provider value={app}><ClinicalProfile patientId="synthetic-child" visitId={document.body.dataset.visitId} revision={revision}/></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,

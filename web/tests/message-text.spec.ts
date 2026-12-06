@@ -26,9 +26,9 @@ const messages = {
 const bundle = buildSync({
   stdin: {
     contents: `import React from "react"; import { createRoot } from "react-dom/client";
-      import { api, download, preview, ApiError, setLanguage } from "./src/api";
-      import { AppContext, CommandForm, Action, State, useResource } from "./src/ui";
-      import { PortalEntry } from "./src/portal-entry"; import { dictionary } from "./src/i18n";
+      import { api, download, preview, ApiError, setLanguage } from "./src/shared/api";
+      import { AppContext, CommandForm, Action, State, useResource } from "./src/shared/ui";
+      import { PortalEntry } from "./src/shared/portal-entry"; import { dictionary } from "./src/shared/i18n";
       const lang=document.documentElement.lang; setLanguage(lang);
       window.messageAPI={api,download,preview,ApiError};
       const notify=(message,error=false)=>{const output=document.createElement("p"); output.setAttribute("role",error?"alert":"status");output.textContent=message;document.getElementById("notifications").append(output);};

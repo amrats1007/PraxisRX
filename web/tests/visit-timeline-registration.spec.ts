@@ -12,7 +12,7 @@ const bundle = buildSync({
     loader: "tsx",
     contents: `
 import React from 'react';import {createRoot} from 'react-dom/client';
-import {AppContext} from './src/ui';import {PatientVisitEventTimeline} from './src/patient-visit-event-timeline';
+import {AppContext} from './src/shared/ui';import {PatientVisitEventTimeline} from './src/patients/patient-visit-event-timeline';
 createRoot(document.getElementById('root')).render(<AppContext.Provider value={{lang:document.documentElement.lang,actor:{id:'test',portal:'staff',permissions:['*']},epochs:{},refresh:0,accessRevision:0,receptionAccessPending:false,t:k=>k,notify:()=>{}}}><PatientVisitEventTimeline patientId="patient" visitId="visit" clinic={{}}/></AppContext.Provider>);
 `,
   },

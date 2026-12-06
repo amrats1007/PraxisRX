@@ -1,0 +1,999 @@
+import { fileDate } from "../patients/patient-file-date";
+import { NumericDateInput } from "../shared/numeric-date-input";
+import { RequiredMark } from "../shared/required-mark";
+import { fieldPlaceholder } from "../shared/field-placeholder";
+import { toggleStateText } from "../shared/toggle-state-text";
+import { ToggleState } from "../shared/toggle-state";
+import { emptyDataText } from "../shared/i18n";
+import { useEffect, useState } from "react";
+import {
+  CalendarDays,
+  Check,
+  Info,
+  Minus,
+  Plus,
+  Settings2,
+  Trash2,
+} from "lucide-react";
+import { api, ApiError, type Row } from "../shared/api";
+import { useApplicationOperation } from "../access/application-access";
+import { hasOperation } from "../access/permissions";
+import { Card, CommandForm, date, day, State, useApp, useResource } from "../shared/ui";
+import {
+  AdministrationSection,
+  AdministrationStatus,
+} from "../administration/administration-design";
+import "./clinic-holiday-settings.css";
+
+type Action =
+  | "directVisit"
+  | "receptionBooking"
+  | "attendance"
+  | "guardianRequest"
+  | "followupBooking"
+  | "bookingApproval"
+  | "reschedule";
+type Rules = Record<Action, boolean>;
+type Override = "inherit" | "allow" | "deny";
+type Holiday = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  kind: "date" | "range" | "weekly";
+  startDate?: string;
+  endDate?: string;
+  weekdays?: number[];
+  annual?: boolean;
+  customized?: boolean;
+  overrides?: Partial<Record<Action, Override>>;
+};
+type HolidayCalendar = {
+  dayBasis: "workday" | "calendar";
+  defaults: Rules;
+  entries: Holiday[];
+};
+type PreviewDay = {
+  date: string;
+  holiday: boolean;
+  allowed: boolean;
+  holidayNames?: string[];
+  actions?: Rules;
+  bookingCount?: number;
+  appointments?: Row[];
+};
+type Availability = {
+  action: Action;
+  dayBasis: "workday" | "calendar";
+  workdayConfigured: boolean;
+  today: string;
+  operatingDay: string;
+  days: PreviewDay[];
+};
+const actions: {
+  key: Action;
+  label: [string, string];
+  allow: [string, string];
+}[] = [
+  {
+    key: "directVisit",
+    label: ["تسجيل زيارة مباشرة", "Direct Visit Registration"],
+    allow: ["السماح بتسجيل زيارة مباشرة", "Allow Direct Visit Registration"],
+  },
+  {
+    key: "receptionBooking",
+    label: ["الحجز من الاستقبال", "Reception Booking"],
+    allow: ["السماح بالحجز من الاستقبال", "Allow Reception Booking"],
+  },
+  {
+    key: "attendance",
+    label: ["تسجيل حضور حجز سابق", "Existing Booking Attendance"],
+    allow: ["السماح بتسجيل حضور حجز سابق", "Allow Existing Booking Attendance"],
+  },
+  {
+    key: "guardianRequest",
+    label: ["طلبات بوابة ولي الأمر", "Guardian Portal Requests"],
+    allow: ["السماح بطلبات بوابة ولي الأمر", "Allow Guardian Portal Requests"],
+  },
+  {
+    key: "followupBooking",
+    label: ["حجز متابعة الطبيب", "Doctor Follow-Up Booking"],
+    allow: ["السماح بحجز متابعة الطبيب", "Allow Doctor Follow-Up Booking"],
+  },
+  {
+    key: "bookingApproval",
+    label: ["تأكيد طلبات الحجز", "Booking Request Approval"],
+    allow: ["السماح بتأكيد طلبات الحجز", "Allow Booking Request Approval"],
+  },
+  {
+    key: "reschedule",
+    label: ["نقل حجز إلى يوم أجازة", "Rescheduling Onto a Holiday"],
+    allow: [
+      "السماح بنقل حجز إلى يوم أجازة",
+      "Allow Rescheduling Onto a Holiday",
+    ],
+  },
+];
+const weekdays = [
+  ["الأحد", "Sunday"],
+  ["الاثنين", "Monday"],
+  ["الثلاثاء", "Tuesday"],
+  ["الأربعاء", "Wednesday"],
+  ["الخميس", "Thursday"],
+  ["الجمعة", "Friday"],
+  ["السبت", "Saturday"],
+];
+const deniedRules = () =>
+  Object.fromEntries(actions.map(({ key }) => [key, false])) as Rules;
+function storedCalendar(schedule: Row): HolidayCalendar {
+  const stored = schedule.holidayCalendar;
+  return structuredClone(
+    stored
+      ? { ...stored, entries: stored.entries || [] }
+      : { dayBasis: "workday", defaults: deniedRules(), entries: [] },
+  );
+}
+function presetRules(preset: string): Rules {
+  return {
+    ...deniedRules(),
+    attendance: ["attendance", "followup"].includes(preset),
+    followupBooking: preset === "followup",
+  };
+}
+function Preset({
+  ar,
+  value = "manual",
+  onChange,
+  label,
+}: {
+  ar: boolean;
+  value?: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  return (
+    <label className="field holiday-preset">
+      <span>{label}</span>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="deny">
+          {ar ? "منع جميع الإجراءات" : "Block All Actions"}
+        </option>
+        <option value="attendance">
+          {ar
+            ? "السماح بحضور الحجوزات السابقة فقط"
+            : "Allow Existing Booking Attendance Only"}
+        </option>
+        <option value="followup">
+          {ar
+            ? "السماح بحجوزات المتابعة وحضور الحجوزات السابقة"
+            : "Allow follow-up bookings and existing booking attendance"}
+        </option>
+        <option value="manual">
+          {ar ? "تخصيص يدوي" : "Manual Customization"}
+        </option>
+      </select>
+    </label>
+  );
+}
+
+export function ClinicHolidaySettings({
+  values,
+  refreshing,
+  readError,
+  reload,
+}: {
+  values: Row;
+  refreshing: boolean;
+  readError: string;
+  reload: () => void;
+}) {
+  const { actor, lang, navigate } = useApp(),
+    ar = lang === "ar";
+  const incomingSchedule = values.schedule || {},
+    incomingVersion = values._versions?.schedule ?? 0;
+  const [snapshot, setSnapshot] = useState(() => ({
+    schedule: structuredClone(incomingSchedule),
+    calendar: storedCalendar(incomingSchedule),
+    version: incomingVersion,
+  }));
+  const [draft, setDraft] = useState<HolidayCalendar>(() =>
+    storedCalendar(incomingSchedule),
+  );
+  const [conflict, setConflict] = useState(false);
+  const [generalPreset, setGeneralPreset] = useState("manual");
+  const [entryPresets, setEntryPresets] = useState<Record<string, string>>({});
+  const dirty = JSON.stringify(draft) !== JSON.stringify(snapshot.calendar);
+  const stale = conflict || (incomingVersion > snapshot.version && dirty);
+  useEffect(() => {
+    if (incomingVersion > snapshot.version && !dirty && !conflict) {
+      setSnapshot({
+        schedule: structuredClone(incomingSchedule),
+        calendar: storedCalendar(incomingSchedule),
+        version: incomingVersion,
+      });
+      setDraft(storedCalendar(incomingSchedule));
+      setGeneralPreset("manual");
+      setEntryPresets({});
+    }
+  }, [incomingVersion, snapshot.version, dirty, conflict, incomingSchedule]);
+  const canAdd = useApplicationOperation("settings.create"),
+    canEdit = useApplicationOperation("settings.manage"),
+    canDelete = useApplicationOperation("settings.delete");
+  const hasCalendar = !!snapshot.schedule.holidayCalendar;
+  const canInitializeCalendar =
+    hasCalendar || (snapshot.version > 0 ? canEdit : canAdd);
+  const canChangeGeneral = snapshot.version > 0 ? canEdit : canAdd;
+  const canSave = canInitializeCalendar && (canAdd || canEdit || canDelete);
+  const update = (id: string, patch: Partial<Holiday>) =>
+    setDraft({
+      ...draft,
+      entries: draft.entries.map((entry) =>
+        entry.id === id ? { ...entry, ...patch } : entry,
+      ),
+    });
+  const adoptLatest = () => {
+    if (
+      refreshing ||
+      readError ||
+      (conflict && incomingVersion === snapshot.version)
+    ) {
+      reload();
+      return;
+    }
+    setSnapshot({
+      schedule: structuredClone(incomingSchedule),
+      calendar: storedCalendar(incomingSchedule),
+      version: incomingVersion,
+    });
+    setDraft(storedCalendar(incomingSchedule));
+    setConflict(false);
+    setGeneralPreset("manual");
+    setEntryPresets({});
+  };
+  return (
+    <div className="clinic-holiday-layout">
+      <Card className="clinic-holiday-settings">
+        <header className="holiday-intro">
+          <span className="holiday-intro-icon" aria-hidden="true">
+            <CalendarDays size={24} />
+          </span>
+          <div>
+            <h2>{ar ? "أجازات العيادة" : "Clinic Holidays"}</h2>
+            <p>
+              {ar
+                ? "نظّم أيام الأجازة وحدد قواعد الحجز والحضور خلالها."
+                : "Organize holidays and set booking and attendance rules for those days."}
+            </p>
+          </div>
+        </header>
+        <p className="holiday-policy-note">
+          <Info size={18} aria-hidden="true" />
+          <span>
+            {ar
+              ? "السماح هنا يرفع قيد الأجازة فقط؛ تبقى الصلاحيات وساعات الحجز والسعة وبقية شروط الإجراء سارية."
+              : "Permission here removes only the holiday restriction; user permissions, booking hours, capacity and other requirements still apply."}
+          </span>
+        </p>
+        {(stale || readError) && (
+          <div className="callout" role="alert">
+            <p>
+              {readError ||
+                (ar
+                  ? "تغيرت إعدادات الجدول من جهاز آخر. بقيت تعديلاتك مسودة؛ تحميل النسخة الأحدث يستبدل هذه المسودة قبل الحفظ."
+                  : "Schedule settings changed on another device. Your draft is retained; loading the latest version replaces this draft before saving.")}
+            </p>
+            <button type="button" disabled={refreshing} onClick={adoptLatest}>
+              {ar ? "تحميل النسخة الأحدث" : "Load Latest Version"}
+            </button>
+          </div>
+        )}
+        <CommandForm
+          editFirst={canEdit || canDelete || !canSave}
+          minimumLevel={canEdit || canDelete ? undefined : 2}
+          editKey={`holidayCalendar:${snapshot.version}`}
+          reset={false}
+          disabled={!canSave || refreshing || !!readError || stale}
+          onCancel={() => {
+            setDraft(structuredClone(snapshot.calendar));
+          }}
+          onSubmit={async () => {
+            const calendar = {
+              ...draft,
+              entries: draft.entries.map((entry) => ({
+                ...entry,
+                name: entry.name.trim(),
+              })),
+            };
+            if (
+              calendar.entries.some(
+                (entry) =>
+                  !entry.name ||
+                  (entry.kind === "weekly"
+                    ? !entry.weekdays?.length
+                    : !entry.startDate ||
+                      (entry.kind === "range" &&
+                        (!entry.endDate || entry.endDate < entry.startDate))),
+              )
+            )
+              throw new Error(
+                ar
+                  ? "أدخل اسم كل أجازة وتاريخًا أو فترة صحيحة، ويومًا واحدًا على الأقل للأجازة الأسبوعية."
+                  : "Enter each holiday name and valid date or range, with at least one weekday for weekly holidays.",
+              );
+            try {
+              const saved = await api<Row>("/staff/settings/schedule", "PUT", {
+                version: snapshot.version,
+                value: { ...snapshot.schedule, holidayCalendar: calendar },
+              });
+              const savedSchedule = saved.value || {
+                ...snapshot.schedule,
+                holidayCalendar: calendar,
+              };
+              setSnapshot({
+                schedule: structuredClone(savedSchedule),
+                calendar: storedCalendar(savedSchedule),
+                version: saved.version ?? snapshot.version + 1,
+              });
+              setDraft(storedCalendar(savedSchedule));
+              setConflict(false);
+              reload();
+            } catch (error) {
+              if (error instanceof ApiError && error.httpStatus === 409) {
+                setConflict(true);
+                reload();
+              }
+              throw error;
+            }
+          }}
+        >
+          <AdministrationSection
+            className="holiday-settings-section wide"
+            title={
+              <span className="holiday-section-title">
+                <Settings2 size={19} aria-hidden="true" />
+                {ar ? "القواعد العامة" : "General Rules"}
+              </span>
+            }
+            description={
+              ar
+                ? "قواعد تُطبّق على الأجازات ما لم تُخصص لها قواعد مستقلة."
+                : "Applies to holidays unless a holiday has its own custom rules."
+            }
+          >
+            <fieldset disabled={!canChangeGeneral}>
+              <div className="holiday-general-fields">
+                <div className="holiday-day-basis">
+                  <label className="field">
+                    <span>
+                      {ar ? "أساس احتساب يوم الأجازة" : "Holiday Day Basis"}
+                    </span>
+                    <select
+                      aria-label={
+                        ar ? "أساس احتساب يوم الأجازة" : "Holiday Day Basis"
+                      }
+                      value={draft.dayBasis || "workday"}
+                      aria-describedby="holiday-day-basis-help"
+                      onChange={(event) =>
+                        setDraft({
+                          ...draft,
+                          dayBasis: event.target
+                            .value as HolidayCalendar["dayBasis"],
+                        })
+                      }
+                    >
+                      <option value="workday">
+                        {ar ? "يوم تشغيل العيادة" : "Clinic Operating Day"}
+                      </option>
+                      <option value="calendar">
+                        {ar
+                          ? "اليوم التقويمي بتوقيت القاهرة"
+                          : "Calendar Day in Cairo Time"}
+                      </option>
+                    </select>
+                  </label>
+                  <p className="muted" id="holiday-day-basis-help">
+                    {draft.dayBasis !== "calendar"
+                      ? snapshot.schedule.workday
+                        ? ar
+                          ? "تعتمد الأجازة يوم التشغيل المحفوظ للعيادة، حتى لو امتد بعد منتصف الليل."
+                          : "Holidays follow the clinic's saved operating day, including its extension after midnight."
+                        : ar
+                          ? "لم يُفعّل تعريف يوم العمل؛ يستخدم النظام اليوم التقويمي بتوقيت القاهرة حتى تفعيله."
+                          : "The workday definition is not activated; the system uses the calendar day in Cairo time until it is activated."
+                      : ar
+                        ? "يُحسب اليوم من بداية التاريخ إلى بداية التاريخ التالي بتوقيت القاهرة، حتى لو استمر يوم تشغيل سابق."
+                        : "The day runs from the start of this calendar date to the next in Cairo time, even while a previous operating day continues."}
+                  </p>
+                </div>
+                <Preset
+                  ar={ar}
+                  value={generalPreset}
+                  label={ar ? "قالب القواعد العامة" : "General Rules Preset"}
+                  onChange={(value) => {
+                    setGeneralPreset(value);
+                    if (value !== "manual")
+                      setDraft({ ...draft, defaults: presetRules(value) });
+                  }}
+                />
+              </div>
+              <div className="holiday-default-rules">
+                {actions.map(({ key, allow }) => (
+                  <label className="check system-toggle" key={key}>
+                    <input
+                      type="checkbox"
+                      checked={!!draft.defaults?.[key]}
+                      onChange={(event) => {
+                        setDraft({
+                          ...draft,
+                          defaults: {
+                            ...draft.defaults,
+                            [key]: event.target.checked,
+                          },
+                        });
+                        setGeneralPreset("manual");
+                      }}
+                    />
+                    <span>{allow[ar ? 0 : 1]}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </AdministrationSection>
+          <AdministrationSection
+            className="holiday-settings-section wide"
+            title={
+              <span className="holiday-section-title">
+                <CalendarDays size={19} aria-hidden="true" />
+                {ar ? "الأجازات المسجلة" : "Registered Holidays"}
+                <span className="holiday-count">{draft.entries.length}</span>
+              </span>
+            }
+            description={
+              ar
+                ? "أضف يومًا محددًا أو فترة أو أجازة أسبوعية متكررة."
+                : "Add a single date, a date range or a recurring weekly holiday."
+            }
+            actions={
+              <button
+                type="button"
+                className="holiday-add"
+                disabled={!canAdd || !canInitializeCalendar}
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    entries: [
+                      ...draft.entries,
+                      {
+                        id: crypto.randomUUID(),
+                        name: "",
+                        enabled: true,
+                        kind: "date",
+                        startDate: day(),
+                        customized: false,
+                      },
+                    ],
+                  })
+                }
+              >
+                <Plus size={18} aria-hidden="true" />
+                {ar ? "إضافة أجازة" : "Add Holiday"}
+              </button>
+            }
+          >
+            {!draft.entries.length && (
+              <div data-empty-state="true" className="holiday-empty">
+                <CalendarDays size={30} aria-hidden="true" />
+                <p>{emptyDataText(ar, "registeredHolidays")}</p>
+                <span>
+                  {ar
+                    ? "ابدأ بإضافة أجازة وحدد موعدها والقواعد المناسبة لها."
+                    : "Add a holiday to choose its dates and applicable rules."}
+                </span>
+              </div>
+            )}
+            <div className="clinic-holiday-entries">
+              {draft.entries.map((entry) => {
+                const existing = snapshot.calendar.entries.some(
+                    (saved) => saved.id === entry.id,
+                  ),
+                  editable = existing ? canEdit : canAdd;
+                return (
+                  <section
+                    className="clinic-holiday-entry"
+                    key={entry.id}
+                    role="group"
+                    aria-labelledby={`holiday-entry-${entry.id}`}
+                  >
+                    <div className="holiday-entry-heading">
+                      <div className="holiday-entry-identity">
+                        <span className="holiday-entry-icon" aria-hidden="true">
+                          <CalendarDays size={20} />
+                        </span>
+                        <div>
+                          <h4 id={`holiday-entry-${entry.id}`}>
+                            {entry.name || (ar ? "أجازة جديدة" : "New Holiday")}
+                          </h4>
+                          <span className="holiday-entry-kind">
+                            {entry.kind === "weekly"
+                              ? ar
+                                ? "أجازة أسبوعية متكررة"
+                                : "Recurring Weekly Holiday"
+                              : entry.kind === "range"
+                                ? ar
+                                  ? "فترة شاملة"
+                                  : "Inclusive Date Range"
+                                : ar
+                                  ? "يوم محدد"
+                                  : "Single Date"}
+                          </span>
+                        </div>
+                      </div>
+                      <AdministrationStatus
+                        tone={entry.enabled ? "success" : "neutral"}
+                      >
+                        {toggleStateText(ar, !!entry.enabled, true)}
+                      </AdministrationStatus>
+                      <button
+                        data-action="delete"
+                        type="button"
+                        className="holiday-delete"
+                        disabled={existing ? !canDelete : !canAdd}
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            entries: draft.entries.filter(
+                              (item) => item.id !== entry.id,
+                            ),
+                          })
+                        }
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                        {ar ? "حذف الأجازة" : "Delete Holiday"}
+                      </button>
+                    </div>
+                    <fieldset disabled={!editable}>
+                      <div className="holiday-entry-fields">
+                        <label className="field">
+                          <span>
+                            {ar ? "اسم الأجازة" : "Holiday Name"}
+                            <RequiredMark />
+                          </span>
+                          <input
+                            placeholder={fieldPlaceholder(
+                              ar ? "اسم الأجازة" : "Holiday name",
+                              "text",
+                            )}
+                            aria-label={ar ? "اسم الأجازة" : "Holiday Name"}
+                            value={entry.name}
+                            maxLength={200}
+                            required
+                            onChange={(event) =>
+                              update(entry.id, { name: event.target.value })
+                            }
+                          />
+                        </label>
+                        <label className="field">
+                          <span>{ar ? "نوع الأجازة" : "Holiday Type"}</span>
+                          <select
+                            aria-label={ar ? "نوع الأجازة" : "Holiday Type"}
+                            value={entry.kind}
+                            onChange={(event) => {
+                              const kind = event.target
+                                .value as Holiday["kind"];
+                              update(entry.id, {
+                                kind,
+                                ...(kind === "weekly"
+                                  ? {
+                                      annual: false,
+                                      startDate: undefined,
+                                      endDate: undefined,
+                                      weekdays: entry.weekdays || [],
+                                    }
+                                  : {
+                                      weekdays: undefined,
+                                      startDate: entry.startDate || day(),
+                                      ...(kind === "date"
+                                        ? { endDate: undefined }
+                                        : {
+                                            endDate:
+                                              entry.endDate ||
+                                              entry.startDate ||
+                                              day(),
+                                          }),
+                                    }),
+                              });
+                            }}
+                          >
+                            <option value="date">
+                              {ar ? "يوم محدد" : "Single Date"}
+                            </option>
+                            <option value="range">
+                              {ar ? "فترة شاملة" : "Inclusive Date Range"}
+                            </option>
+                            <option value="weekly">
+                              {ar
+                                ? "أجازة أسبوعية متكررة"
+                                : "Recurring Weekly Holiday"}
+                            </option>
+                          </select>
+                        </label>
+                        {entry.kind !== "weekly" && (
+                          <label className="field">
+                            <span>
+                              {ar
+                                ? entry.kind === "range"
+                                  ? "من تاريخ"
+                                  : "تاريخ الأجازة"
+                                : entry.kind === "range"
+                                  ? "Start Date"
+                                  : "Holiday Date"}
+                              <RequiredMark />
+                            </span>
+                            <NumericDateInput
+                              aria-label={
+                                ar
+                                  ? entry.kind === "range"
+                                    ? "من تاريخ"
+                                    : "تاريخ الأجازة"
+                                  : entry.kind === "range"
+                                    ? "Start Date"
+                                    : "Holiday Date"
+                              }
+                              value={entry.startDate || ""}
+                              required
+                              onValue={(value) =>
+                                update(entry.id, {
+                                  startDate: value,
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                        {entry.kind === "range" && (
+                          <label className="field">
+                            <span>
+                              {ar ? "إلى تاريخ — شامل" : "End Date"}
+                              <RequiredMark />
+                            </span>
+                            <NumericDateInput
+                              aria-label={ar ? "إلى تاريخ — شامل" : "End Date"}
+                              value={entry.endDate || ""}
+                              min={entry.startDate}
+                              required
+                              onValue={(value) =>
+                                update(entry.id, {
+                                  endDate: value,
+                                })
+                              }
+                            />
+                          </label>
+                        )}
+                      </div>
+                      {entry.kind === "weekly" && (
+                        <fieldset
+                          className="holiday-weekdays"
+                          aria-label={ar ? "أيام الأسبوع" : "Weekdays"}
+                        >
+                          <legend>
+                            {ar ? "أيام الأسبوع" : "Weekdays"}
+                            <RequiredMark />
+                          </legend>
+                          {weekdays.map((label, index) => (
+                            <label className="check" key={index}>
+                              <input
+                                type="checkbox"
+                                checked={
+                                  entry.weekdays?.includes(index) || false
+                                }
+                                onChange={(event) =>
+                                  update(entry.id, {
+                                    weekdays: event.target.checked
+                                      ? [...(entry.weekdays || []), index].sort(
+                                          (a, b) => a - b,
+                                        )
+                                      : entry.weekdays?.filter(
+                                          (value) => value !== index,
+                                        ),
+                                  })
+                                }
+                              />
+                              <span>{label[ar ? 0 : 1]}</span>
+                            </label>
+                          ))}
+                        </fieldset>
+                      )}
+                      <div className="holiday-entry-toggles">
+                        <label className="check system-toggle">
+                          <input
+                            type="checkbox"
+                            checked={!!entry.enabled}
+                            onChange={(event) =>
+                              update(entry.id, {
+                                enabled: event.target.checked,
+                              })
+                            }
+                          />
+                          <ToggleState
+                            ar={ar}
+                            enabled={!!entry.enabled}
+                            feminine
+                          />
+                        </label>
+                        {entry.kind !== "weekly" && (
+                          <label className="check system-toggle">
+                            <input
+                              type="checkbox"
+                              checked={entry.annual || false}
+                              onChange={(event) =>
+                                update(entry.id, {
+                                  annual: event.target.checked,
+                                })
+                              }
+                            />
+                            <span>
+                              {ar
+                                ? "التكرار السنوي الميلادي"
+                                : "Repeat annually on the Gregorian date"}
+                            </span>
+                          </label>
+                        )}
+                        <label className="check system-toggle">
+                          <input
+                            type="checkbox"
+                            checked={entry.customized || false}
+                            onChange={(event) =>
+                              update(entry.id, {
+                                customized: event.target.checked,
+                              })
+                            }
+                          />
+                          <span>
+                            {ar
+                              ? "تخصيص قواعد هذه الأجازة"
+                              : "Customize This Holiday's Rules"}
+                          </span>
+                        </label>
+                      </div>
+                      {entry.annual && (
+                        <p className="muted holiday-annual-note">
+                          {ar
+                            ? "التكرار للتاريخ الميلادي المدخل. أجازة 29 فبراير المنفردة لا تطابق يومًا آخر في سنة غير كبيسة."
+                            : "Repeats the entered Gregorian date. A single February 29 holiday does not match another date in a non-leap year."}
+                        </p>
+                      )}
+                      {entry.customized ? (
+                        <div className="holiday-custom-rules">
+                          <Preset
+                            ar={ar}
+                            value={entryPresets[entry.id] || "manual"}
+                            label={ar ? "قالب الأجازة" : "Holiday Preset"}
+                            onChange={(value) => {
+                              setEntryPresets({
+                                ...entryPresets,
+                                [entry.id]: value,
+                              });
+                              if (value !== "manual") {
+                                const rules = presetRules(value);
+                                update(entry.id, {
+                                  overrides: Object.fromEntries(
+                                    actions.map(({ key }) => [
+                                      key,
+                                      rules[key] ? "allow" : "deny",
+                                    ]),
+                                  ),
+                                });
+                              }
+                            }}
+                          />
+                          <div className="holiday-override-rules">
+                            {actions.map(({ key, label }) => (
+                              <label className="field" key={key}>
+                                <span>{label[ar ? 0 : 1]}</span>
+                                <select
+                                  aria-label={label[ar ? 0 : 1]}
+                                  value={entry.overrides?.[key] || "inherit"}
+                                  onChange={(event) => {
+                                    update(entry.id, {
+                                      overrides: {
+                                        ...entry.overrides,
+                                        [key]: event.target.value as Override,
+                                      },
+                                    });
+                                    setEntryPresets({
+                                      ...entryPresets,
+                                      [entry.id]: "manual",
+                                    });
+                                  }}
+                                >
+                                  <option value="inherit">
+                                    {ar
+                                      ? "حسب القواعد العامة"
+                                      : "Use General Rule"}
+                                  </option>
+                                  <option value="allow">
+                                    {ar ? "سماح" : "Allow"}
+                                  </option>
+                                  <option value="deny">
+                                    {ar ? "منع" : "Block"}
+                                  </option>
+                                </select>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="holiday-inherited">
+                          <Settings2 size={16} aria-hidden="true" />
+                          {ar
+                            ? "اتباع القواعد العامة"
+                            : "Following General Rules"}
+                        </p>
+                      )}
+                    </fieldset>
+                  </section>
+                );
+              })}
+            </div>
+          </AdministrationSection>
+        </CommandForm>
+      </Card>
+      <HolidayPreview />
+    </div>
+  );
+}
+
+function HolidayPreview() {
+  const { actor, lang } = useApp(),
+    ar = lang === "ar";
+  const [selectedDay, setSelectedDay] = useState(day());
+  const resource = useResource<Availability>(
+    selectedDay
+      ? `/staff/holidays/availability?from=${selectedDay}&to=${selectedDay}&action=receptionBooking`
+      : null,
+  );
+  const today = resource.data?.today;
+  const [dateEdited, setDateEdited] = useState(false);
+  useEffect(() => {
+    if (today && !dateEdited) setSelectedDay(today);
+  }, [today, dateEdited]);
+  const preview = resource.data?.days.find((item) => item.date === selectedDay);
+  const canReadBookings =
+    hasOperation(actor, "appointments.manage") ||
+    hasOperation(actor, "appointments.read");
+  return (
+    <Card
+      className="clinic-holiday-preview"
+      title={ar ? "معاينة اليوم" : "Day Preview"}
+      subtitle={
+        ar
+          ? "تعرض المعاينة الإعدادات المحفوظة. احفظ تعديلاتك لتظهر هنا."
+          : "The preview uses saved settings. Save your changes to include them here."
+      }
+    >
+      <label className="field holiday-preview-date">
+        <span>{ar ? "تاريخ المعاينة" : "Preview Date"}</span>
+        <NumericDateInput
+          aria-label={ar ? "تاريخ المعاينة" : "Preview Date"}
+          value={selectedDay}
+          onValue={(value) => {
+            setDateEdited(true);
+            setSelectedDay(value);
+          }}
+        />
+      </label>
+      <State resource={resource}>
+        {preview && (
+          <div className="holiday-preview-content" aria-live="polite">
+            <div
+              className={`holiday-preview-status${preview.holiday ? " is-holiday" : ""}`}
+            >
+              <CalendarDays size={20} aria-hidden="true" />
+              <strong>
+                {preview.holiday
+                  ? ar
+                    ? "هذا اليوم أجازة"
+                    : "This day is a holiday"
+                  : ar
+                    ? "هذا اليوم ليس أجازة"
+                    : "This day is not a holiday"}
+              </strong>
+              <bdi dir="ltr">{fileDate(preview.date, lang)}</bdi>
+            </div>
+            {!!preview.holidayNames?.length && (
+              <p className="holiday-preview-names">
+                {preview.holidayNames.join(ar ? "، " : ", ")}
+              </p>
+            )}
+            {resource.data && (
+              <p className="muted">
+                {resource.data.dayBasis === "workday" &&
+                resource.data.workdayConfigured
+                  ? ar
+                    ? "الاحتساب حسب يوم تشغيل العيادة المحفوظ."
+                    : "Calculated using the clinic's saved operating day."
+                  : resource.data.dayBasis === "workday" &&
+                      !resource.data.workdayConfigured
+                    ? ar
+                      ? "لم يُفعّل يوم العمل؛ يُستخدم اليوم التقويمي بتوقيت القاهرة."
+                      : "The workday is not activated; the calendar day in Cairo time is used."
+                    : ar
+                      ? "الاحتساب حسب اليوم التقويمي بتوقيت القاهرة."
+                      : "Calculated using the calendar day in Cairo time."}
+              </p>
+            )}
+            {!!preview.actions && (
+              <div className="holiday-preview-rules">
+                {actions.map(({ key, label }) => (
+                  <div
+                    className="holiday-preview-rule"
+                    key={key}
+                    data-allowed={preview.actions![key]}
+                  >
+                    <span>{label[ar ? 0 : 1]}</span>
+                    <strong>
+                      {preview.actions![key] ? (
+                        <Check size={15} aria-hidden="true" />
+                      ) : (
+                        <Minus size={15} aria-hidden="true" />
+                      )}
+                      {preview.actions![key]
+                        ? ar
+                          ? "مسموح"
+                          : "Allowed"
+                        : ar
+                          ? "ممنوع"
+                          : "Blocked"}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            )}
+            {(preview.holidayNames?.length || 0) > 1 && (
+              <p className="callout">
+                {ar
+                  ? "تتداخل أكثر من أجازة في هذا اليوم. يُسمح بالإجراء فقط إذا سمحت به كل الأجازات المطابقة؛ أي منع يظل ساريًا."
+                  : "More than one holiday overlaps this day. An action is allowed only when every matching holiday allows it; any block still applies."}
+              </p>
+            )}
+            {preview.holiday &&
+              canReadBookings &&
+              typeof preview.bookingCount === "number" && (
+                <p className="holiday-booking-count">
+                  {ar ? "الحجوزات المتأثرة: " : "Affected Bookings: "}
+                  {preview.bookingCount}
+                </p>
+              )}
+            {preview.holiday &&
+              canReadBookings &&
+              !!preview.appointments?.length && (
+                <ul className="holiday-booking-details">
+                  {preview.appointments.map((appointment, index) => (
+                    <li key={appointment.id || index}>
+                      <strong>
+                        {appointment.patientName ||
+                          (ar ? "حجز قائم" : "Existing Booking")}
+                      </strong>
+                      {(appointment.bookingDay || appointment.startAt) && (
+                        <bdi dir="ltr">
+                          {appointment.bookingDay ||
+                            date(appointment.startAt, lang)}
+                        </bdi>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </div>
+        )}
+      </State>
+      <p className="callout">
+        {ar
+          ? "إضافة أجازة لا تلغي الحجوزات القائمة ولا تحذفها أو ترد أموالها تلقائيًا. يراجع النظام قواعد الأجازة عند تنفيذ الحضور أو التأكيد أو تعديل الموعد. توثيق المتابعة الطبية يظل متاحًا."
+          : "Adding a holiday does not cancel or delete existing bookings or refund them automatically. Holiday rules are checked when attendance, approval or rescheduling is performed. Medical follow-up documentation remains available."}
+      </p>
+    </Card>
+  );
+}

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { receptionAge } from "../src/reception-model";
-import { formatQuantity } from "../src/i18n";
+import { receptionAge } from "../src/reception/reception-model";
+import { formatQuantity } from "../src/shared/i18n";
 
 test("Arabic newborn ages use the counted form for zero, one, two, few and many days", () => {
   for (const [days, expected] of [

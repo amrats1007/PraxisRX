@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 test.use({ serviceWorkers: "block" });
 const script = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{VisitResults}from'./src/visit-results';import{AppContext}from'./src/ui';import{dictionary}from'./src/i18n';import Modal from './src/modal';import{observePlaceholderAlignment}from'./src/placeholder-alignment';observePlaceholderAlignment();
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{VisitResults}from'./src/investigations/visit-results';import{AppContext}from'./src/shared/ui';import{dictionary}from'./src/shared/i18n';import Modal from './src/shared/modal';import{observePlaceholderAlignment}from'./src/shared/placeholder-alignment';observePlaceholderAlignment();
 const drafts={current:{}};window.notices=[];function Fixture(){const lang=document.documentElement.lang;const[visitId,setVisitId]=useState('current');window.changeResultVisit=setVisitId;const[refresh,setRefresh]=useState(0);window.reloadTests=()=>setRefresh(x=>x+1);return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'operator',portal:'staff',permissions:window.testPermissions},online:true,refresh,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:drafts,drafts:{current:{}},notify:message=>window.notices.push(message),changed:()=>setRefresh(x=>x+1)}}><Modal title={lang==='ar'?'نتائج الفحوصات':'Test results'} closeLabel="Close" onClose={()=>{}}><VisitResults key={visitId} patientId="canonical" visitId={visitId} draftKey="results:canonical" compact/></Modal></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
@@ -20,15 +20,15 @@ const drafts={current:{}};window.notices=[];function Fixture(){const lang=docume
 }).outputFiles[0].text;
 const styles = [
   "style.css",
-  "design-system.css",
-  "system-theme.css",
-  "placeholder-alignment.css",
-  "modal.css",
-  "reception-dialogs.css",
-  "visit-preparation.css",
-  "clinical-investigations.css",
-  "visit-results.css",
-  "booking-test-results.css",
+  "shared/design-system.css",
+  "shared/system-theme.css",
+  "shared/placeholder-alignment.css",
+  "shared/modal.css",
+  "reception/reception-dialogs.css",
+  "visits/visit-preparation.css",
+  "clinical/clinical-investigations.css",
+  "investigations/visit-results.css",
+  "investigations/booking-test-results.css",
 ]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),

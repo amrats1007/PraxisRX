@@ -10,9 +10,9 @@ const script = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {AppContext} from './src/ui';
-import Modal from './src/modal';
-import {Toast} from './src/toast';
+import {AppContext} from './src/shared/ui';
+import Modal from './src/shared/modal';
+import {Toast} from './src/shared/toast';
 function Fixture(){
   const [toast,setToast]=useState(null),[open,setOpen]=useState(false),[nested,setNested]=useState(false);
   const lang=document.documentElement.lang;
@@ -42,11 +42,11 @@ createRoot(document.getElementById('root')).render(<Fixture/>);`,
 }).outputFiles[0].text;
 const styles = [
   "style.css",
-  "design-system.css",
-  "modal.css",
-  "action-button.css",
-  "toast.css",
-  "system-messages.css",
+  "shared/design-system.css",
+  "shared/modal.css",
+  "shared/action-button.css",
+  "shared/toast.css",
+  "shared/system-messages.css",
 ]
   .map((file) => readFileSync(`src/${file}`, "utf8"))
   .join("\n");

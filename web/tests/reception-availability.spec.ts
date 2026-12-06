@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
-import type { Actor } from "../src/api";
+import type { Actor } from "../src/shared/api";
 import {
   resolveWorkspaceLocation,
   workspaceNavigation,
-} from "../src/workspace-model";
+} from "../src/workspaces/workspace-model";
 import { receptionFixture } from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 

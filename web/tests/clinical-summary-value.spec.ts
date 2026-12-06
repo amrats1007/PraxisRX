@@ -8,9 +8,9 @@ const script = buildSync({
     loader: "tsx",
     contents: `import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ClinicalSummaryValue} from './src/clinical-summary-value';
-import {AppContext} from './src/ui';
-import {emptyDataText,dictionary} from './src/i18n';
+import {ClinicalSummaryValue} from './src/clinical/clinical-summary-value';
+import {AppContext} from './src/shared/ui';
+import {emptyDataText,dictionary} from './src/shared/i18n';
 const lang=document.documentElement.lang,ar=lang==='ar';
 const contexts=['clinicalAllergyDetails','clinicalChronicConditionDetails','clinicalPatientDiagnosis','clinicalPatientTreatmentPlan','clinicalDoctorNote','clinicalChiefComplaint','clinicalVisitMeasurements','clinicalLatestVaccination'];
 const recorded='Recorded clinical detail. '.repeat(20);
@@ -47,11 +47,11 @@ createRoot(document.getElementById('root')).render(
 }).outputFiles[0].text;
 const styles = [
   "style.css",
-  "design-system.css",
-  "clinical-overview.css",
-  "modal.css",
-  "clinical-details-modal.css",
-  "action-button.css",
+  "shared/design-system.css",
+  "clinical/clinical-overview.css",
+  "shared/modal.css",
+  "clinical/clinical-details-modal.css",
+  "shared/action-button.css",
 ]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),

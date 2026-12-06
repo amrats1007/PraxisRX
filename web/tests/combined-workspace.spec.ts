@@ -1,15 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { receptionFixture } from "./helpers/reception-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
-import type { Actor } from "../src/api";
-import { accountStatus } from "../src/account-status";
-import { projectApplicationActor } from "../src/permissions";
+import type { Actor } from "../src/shared/api";
+import { accountStatus } from "../src/accounts/account-status";
+import { projectApplicationActor } from "../src/access/permissions";
 import {
   applicationScopeLevel,
   applicationScopeResources,
   seedApplicationScopes,
   uniformApplicationScope,
-} from "../src/system-role-permission-groups";
+} from "../src/access/system-role-permission-groups";
 import {
   activeWorkspaceRole,
   administratorWorkspaces,
@@ -21,7 +21,7 @@ import {
   workspaceNavigation,
   workspacePath,
   workspaceTitle,
-} from "../src/workspace-model";
+} from "../src/workspaces/workspace-model";
 
 // Accounts keep their doctor or reception role; the combined workflow opens
 // the clinic workspace, whose applications come from the role's clinic grants.

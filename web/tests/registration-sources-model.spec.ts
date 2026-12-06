@@ -3,7 +3,7 @@ import {
   defaultRegistrationSources,
   registrationSourceOptions,
   registrationSourceName,
-} from "../src/registration-sources-model";
+} from "../src/registration/registration-sources-model";
 
 test("source options respect configured order, disabled sources and historical values", () => {
   const catalog = defaultRegistrationSources();

@@ -12,11 +12,11 @@ const bundle = buildSync({
   stdin: {
     contents: `
 import React from "react"; import {createRoot} from "react-dom/client";
-import {DraftRecovery} from "./src/draft-recovery";
-import {AppContext} from "./src/ui";
-import * as store from "./src/draft-recovery-store";
-import {runReceptionAttempt} from "./src/reception-command";
-import {setCSRF,setLanguage} from "./src/api";
+import {DraftRecovery} from "./src/drafts/draft-recovery";
+import {AppContext} from "./src/shared/ui";
+import * as store from "./src/drafts/draft-recovery-store";
+import {runReceptionAttempt} from "./src/reception/reception-command";
+import {setCSRF,setLanguage} from "./src/shared/api";
 const clinical={current:{}},reception={current:{}};
 const root=createRoot(document.getElementById("root"));
 const actor={id:"owner",name:"Synthetic",portal:"staff",permissions:["*"],mustChangePassword:false};
@@ -199,11 +199,11 @@ test("recovery cards separate the uncertain save from the actions in both layout
   );
   const css = await Promise.all(
     [
-      "design-system.css",
+      "shared/design-system.css",
       "style.css",
-      "modal.css",
-      "action-button.css",
-      "draft-recovery.css",
+      "shared/modal.css",
+      "shared/action-button.css",
+      "drafts/draft-recovery.css",
     ].map((file) =>
       readFile(new URL(`../src/${file}`, import.meta.url), "utf8"),
     ),

@@ -1,5 +1,5 @@
-import { numericDate, parseNumericDate } from "../src/clinic-date";
-import { fileDate } from "../src/patient-file-date";
+import { numericDate, parseNumericDate } from "../src/clinic-settings/clinic-date";
+import { fileDate } from "../src/patients/patient-file-date";
 import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
@@ -15,9 +15,9 @@ const script = buildSync({
     loader: "tsx",
     contents: `
     import React,{useState} from 'react';import{createRoot}from'react-dom/client';
-    import{AppContext,Field,CommandForm}from'./src/ui';import{dictionary}from'./src/i18n';
-    import{PatientBirthFields,patientBirthDate}from'./src/patient-birth';import{LocalizedDateTime}from'./src/localized-date-time';import{PatientSearchResult}from'./src/patient-search';import{Reports}from'./src/reports';
-    import{HolidayDateField}from'./src/holiday-availability';import{ReceptionBookingRequests}from'./src/reception-booking-requests';import{BookingReview}from'./src/booking-review';
+    import{AppContext,Field,CommandForm}from'./src/shared/ui';import{dictionary}from'./src/shared/i18n';
+    import{PatientBirthFields,patientBirthDate}from'./src/patients/patient-birth';import{LocalizedDateTime}from'./src/shared/localized-date-time';import{PatientSearchResult}from'./src/patients/patient-search';import{Reports}from'./src/reports/reports';
+    import{HolidayDateField}from'./src/scheduling/holiday-availability';import{ReceptionBookingRequests}from'./src/reception/reception-booking-requests';import{BookingReview}from'./src/scheduling/booking-review';
     function Fixture(){const[lang,setLang]=useState(document.documentElement.lang),[birth,setBirth]=useState({dob:'2026-11-07'}),[controlled,setControlled]=useState('');
     const context={lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions:['*']},online:true,epochs:{},refresh:0,accessRevision:0,notify:()=>{},changed:()=>{}};
     return <AppContext.Provider value={context}><button onClick={()=>setLang(l=>l==='ar'?'en':'ar')}>Language</button>

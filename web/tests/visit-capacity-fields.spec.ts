@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
 
 const require = createRequire(import.meta.url);
-const modulePath = "src/visit-capacity-fields.tsx";
+const modulePath = "src/visits/visit-capacity-fields.tsx";
 const types = [
   { id: "consult", nameAr: "كشف", nameEn: "Consultation", enabled: true },
   { id: "followup", nameAr: "متابعة", nameEn: "Follow-Up", enabled: true },
@@ -22,7 +22,7 @@ function capacityExports() {
   if (!existsSync(modulePath)) return {} as any;
   const bundle = buildSync({
     stdin: {
-      contents: 'export * from "./src/visit-capacity-fields";',
+      contents: 'export * from "./src/visits/visit-capacity-fields";',
       resolveDir: process.cwd(),
       loader: "tsx",
     },
@@ -150,10 +150,10 @@ function browserBundle(lang: "ar" | "en") {
       contents: `
         import React, {useState} from "react";
         import {createRoot} from "react-dom/client";
-        import {Settings} from "./src/settings";
-        import {AppContext} from "./src/ui";
-        import {dictionary} from "./src/i18n";
-        import {setLanguage} from "./src/api";
+        import {Settings} from "./src/administration/settings";
+        import {AppContext} from "./src/shared/ui";
+        import {dictionary} from "./src/shared/i18n";
+        import {setLanguage} from "./src/shared/api";
         const lang = ${JSON.stringify(lang)};
         setLanguage(lang);
         function Harness() {
@@ -181,9 +181,9 @@ function browserBundle(lang: "ar" | "en") {
 
 async function loadBrowserApp(page: Page, bundle: string, lang: "ar" | "en") {
   await page.goto("http://localhost:31893/");
-  if (existsSync("src/visit-capacity-fields.css"))
+  if (existsSync("src/visits/visit-capacity-fields.css"))
     await page.addStyleTag({
-      content: readFileSync("src/visit-capacity-fields.css", "utf8"),
+      content: readFileSync("src/visits/visit-capacity-fields.css", "utf8"),
     });
   await page.addScriptTag({ content: bundle });
   await page

@@ -15,7 +15,7 @@ async function fixture(page: Page, lang: "ar" | "en") {
     stdin: {
       contents: `
 import React,{useEffect,useState} from 'react'; import {createRoot} from 'react-dom/client';
-import {Toast} from './src/toast'; import {AppContext} from './src/ui'; import {installValidationToasts} from './src/validation-toast';
+import {Toast} from './src/shared/toast'; import {AppContext} from './src/shared/ui'; import {installValidationToasts} from './src/shared/validation-toast';
 function Fixture(){
   const [toast,setToast]=useState(null);
   useEffect(()=>installValidationToasts(m=>setToast({message:m,error:true})),[]);
@@ -95,7 +95,7 @@ test("Arabic toasts keep numbers, units and Latin text in reading order", async 
     stdin: {
       contents: `
 import React from 'react'; import {createRoot} from 'react-dom/client';
-import {Toast} from './src/toast'; import {AppContext} from './src/ui';
+import {Toast} from './src/shared/toast'; import {AppContext} from './src/shared/ui';
 createRoot(document.getElementById('root')).render(
   <AppContext.Provider value={{lang:'ar'}}>
     <Toast message="أدخل درجة حرارة من 25 إلى 45 °C. راجع PraxisRX 2.0 أو https://example.test/help." error onClose={()=>{}}/>

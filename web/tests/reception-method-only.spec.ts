@@ -9,10 +9,10 @@ const bundle = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {AppContext} from './src/ui';
-import {dictionary} from './src/i18n';
-import {QueuePanel} from './src/reception-queue';
-import {VisitPreparation} from './src/visit-preparation';
+import {AppContext} from './src/shared/ui';
+import {dictionary} from './src/shared/i18n';
+import {QueuePanel} from './src/reception/reception-queue';
+import {VisitPreparation} from './src/visits/visit-preparation';
 
 const row={id:'visit-a',kind:'visit',visitId:'visit-a',appointmentId:'booking-a',patientId:'child-a',canonicalPatientId:'child-a',patientName:'Synthetic child',dob:'2022-01-01',version:1,status:document.body.dataset.status,operatingDay:'2030-01-15',queueOrder:1,visitType:'exam',priority:'normal',source:'staff',notes:'',slotAt:'2030-01-15T09:00:00Z',paymentMode:'later',readiness:{paymentStatus:'unpaid',preparationStatus:'complete'}};
 const drafts={current:{}};

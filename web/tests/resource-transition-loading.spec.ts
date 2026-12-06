@@ -6,10 +6,10 @@ const code = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {AppContext,useResource,State} from './src/ui';
-import {ResourceTransitionBoundary} from './src/resource-transition';
-import {DataLoadingIndicator} from './src/data-loading-indicator';
-import {pendingDataLoads} from './src/data-loading';
+import {AppContext,useResource,State} from './src/shared/ui';
+import {ResourceTransitionBoundary} from './src/shared/resource-transition';
+import {DataLoadingIndicator} from './src/shared/data-loading-indicator';
+import {pendingDataLoads} from './src/shared/data-loading';
 function Workspace(){const r=useResource('/probe/prepared');return <State resource={r}><output>{r.data?.name}</output></State>}
 function Fixture(){const [open,setOpen]=useState(false);const context={lang:'en',online:true,t:key=>key==='loading'?'Loading data...':key,actor:{id:'staff',portal:'staff',permissions:['*']},refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><DataLoadingIndicator/><button onClick={()=>setOpen(true)}>Open workspace</button>{open&&<ResourceTransitionBoundary><Workspace/></ResourceTransitionBoundary>}</AppContext.Provider>}
 window.pendingPreparedReads=pendingDataLoads;

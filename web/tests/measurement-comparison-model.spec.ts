@@ -4,7 +4,7 @@ import {
   comparisonColumns,
   comparisonCell,
   comparisonSeries,
-} from "../src/measurement-comparison-model";
+} from "../src/measurements/measurement-comparison-model";
 
 test("saved versions replace a whole visit and keep merged-patient and same-time visits distinct", () => {
   const visits = comparisonVisits(

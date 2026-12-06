@@ -1,4 +1,4 @@
-import { numericDate } from "../../src/clinic-date";
+import { numericDate } from "../../src/clinic-settings/clinic-date";
 // Existing workflow fixtures have no configured holidays. Keep their API
 // contracts complete; holiday-specific tests supply their own denied days.
 import type { Locator } from "@playwright/test";

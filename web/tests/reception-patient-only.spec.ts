@@ -8,11 +8,11 @@ const code = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {RegistrationDialog} from './src/registration-dialog';
-import {AppContext} from './src/ui';
+import {RegistrationDialog} from './src/registration/registration-dialog';
+import {AppContext} from './src/shared/ui';
 
-import {dictionary} from './src/i18n';
-import {sanitizeReceptionDrafts} from './src/reception-state';
+import {dictionary} from './src/shared/i18n';
+import {sanitizeReceptionDrafts} from './src/reception/reception-state';
 const drafts={current:{}};
 function Fixture(){
   const lang=document.body.dataset.lang;

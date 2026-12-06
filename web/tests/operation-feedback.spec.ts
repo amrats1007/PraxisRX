@@ -7,7 +7,7 @@ const script = buildSync({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
-    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext,CommandForm}from'./src/ui';import{useOperationFeedback,useOperationNotice}from'./src/operation-feedback';import{dictionary}from'./src/i18n';import{Toast}from'./src/toast';import Modal from'./src/modal';
+    contents: `import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext,CommandForm}from'./src/shared/ui';import{useOperationFeedback,useOperationNotice}from'./src/shared/operation-feedback';import{dictionary}from'./src/shared/i18n';import{Toast}from'./src/shared/toast';import Modal from'./src/shared/modal';
 function Editor(){const[error,setError,reportError,inlineError]=useOperationFeedback(),notice=useOperationNotice();return <section aria-label="Editor"><button onClick={()=>reportError(new Error('Operation failed'))}>Fail operation</button><button onClick={()=>setError('Required value')}>Invalid field</button><button onClick={()=>setError('')}>Clear</button><button onClick={()=>notice('Saved')}>Success</button><button disabled={!!error}>Guard</button>{inlineError&&<p role="alert">{inlineError}</p>}<CommandForm onSubmit={async()=>{const failure=new Error('Save failed');reportError(failure);throw failure;}}><input name="name" defaultValue="Draft value"/></CommandForm></section>}
 function Fixture(){const[toast,setToast]=useState(null),[count,setCount]=useState(0),[open,setOpen]=useState(false),lang=document.documentElement.lang;return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'editor',portal:'staff',permissions:['settings.manage']},online:true,accessRevision:0,epochs:{},changed:()=>{},notify:(message,error)=>{setToast({message,error});setCount(n=>n+1)}}}><output aria-label="Notifications">{count}</output><Editor/><button onClick={()=>setOpen(true)}>Open dialog</button>{open&&<Modal title="Details" closeLabel="Dismiss details" onClose={()=>setOpen(false)}><button onClick={()=>setToast({message:'Dialog failed',error:true})}>Fail in dialog</button><button onClick={()=>{setOpen(false);setToast({message:'Dialog closed',error:false})}}>Close dialog</button></Modal>}{toast&&<Toast message={toast.message} error={!!toast.error} onClose={()=>setToast(null)}/>} </AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
@@ -36,11 +36,11 @@ for (const lang of ["ar", "en"])
     await page.addStyleTag({
       content: [
         "style.css",
-        "design-system.css",
-        "modal.css",
-        "action-button.css",
-        "toast.css",
-        "system-messages.css",
+        "shared/design-system.css",
+        "shared/modal.css",
+        "shared/action-button.css",
+        "shared/toast.css",
+        "shared/system-messages.css",
       ]
         .map((file) => readFileSync(`src/${file}`, "utf8"))
         .join("\n"),

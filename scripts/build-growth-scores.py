@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "internal/growth/data/score-sources"
-OUTPUT = ROOT / "web/src/growth-score-data.json"
+OUTPUT = ROOT / "web/src/growth/growth-score-data.json"
 
 
 def build():

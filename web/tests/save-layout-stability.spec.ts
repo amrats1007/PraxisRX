@@ -14,8 +14,8 @@ const code = buildSync({
     contents: `
       import React,{useState} from 'react';
       import {createRoot} from 'react-dom/client';
-      import {AppContext,State} from './src/ui';
-      import Modal from './src/modal';
+      import {AppContext,State} from './src/shared/ui';
+      import Modal from './src/shared/modal';
       function Fixture(){
         const [loading,setLoading]=useState(false);
         window.loadingPhase=(pending)=>setLoading(pending);
@@ -35,7 +35,7 @@ const code = buildSync({
   write: false,
 }).outputFiles[0].text;
 
-const styles = ["style.css", "modal.css", "data-loading.css"]
+const styles = ["style.css", "shared/modal.css", "shared/data-loading.css"]
   .map((name) =>
     readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8"),
   )

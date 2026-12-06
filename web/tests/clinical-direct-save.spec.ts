@@ -10,8 +10,8 @@ const bundle = buildSync({
     loader: "tsx",
     contents: `
 import React,{useEffect,useRef,useState} from 'react';import {createRoot} from 'react-dom/client';
-import {ClinicalTestOrder} from './src/clinical-test-order';import {FinishConsultation} from './src/finish-consultation';
-import {ApplicationScope} from './src/application-access';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';import {api} from './src/api';
+import {ClinicalTestOrder} from './src/clinical/clinical-test-order';import {FinishConsultation} from './src/clinical/finish-consultation';
+import {ApplicationScope} from './src/access/application-access';import {AppContext} from './src/shared/ui';import {dictionary} from './src/shared/i18n';import {api} from './src/shared/api';
 function Fixture(){const lang=document.body.dataset.lang;const mode=document.body.dataset.mode;
 const [row,setRow]=useState(JSON.parse(document.body.dataset.row));const [refresh,setRefresh]=useState(0);const drafts=useRef({});const receptionDrafts=useRef({});
 const path=mode==='finish'?'/staff/visits/visit-a':'/staff/test-orders/order-a';

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
-import { defaultReceptionPreferences } from "../src/reception-model";
+import { defaultReceptionPreferences } from "../src/reception/reception-model";
 import {
   startLayoutSampling,
   finishLayoutSampling,

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { preparationFixture, row } from "./reception-preparation-fixture";
-import { registrationMeasurements } from "../src/intake-measurements";
+import { registrationMeasurements } from "../src/measurements/intake-measurements";
 
 test.use({ serviceWorkers: "block" });
 const height = { key: "height", unit: "cm", type: "number" };

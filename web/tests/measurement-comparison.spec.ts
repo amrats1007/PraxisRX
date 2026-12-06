@@ -2,13 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import type { Row } from "../src/api";
+import type { Row } from "../src/shared/api";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 const code = buildSync({
   stdin: {
     contents:
-      "import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{MeasurementComparison}from'./src/measurement-comparison';function Fixture(){const[patient,setPatient]=useState('p1'),[visit,setVisit]=useState('v1'),[permissions,setPermissions]=useState(['clinical.read']),[revision,setRevision]=useState(0),[value,setValue]=useState('10');const drafts=React.useRef({});window.changePatient=setPatient;window.changeVisit=setVisit;window.revoke=()=>setPermissions([]);window.refreshSaved=()=>setRevision(x=>x+1);const context={lang:window.fixtureLang||'en',t:key=>key,actor:{id:'doctor',portal:'staff',permissions},receptionDrafts:drafts,refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><MeasurementComparison patientId={patient} visit={{id:visit,version:1,arrivedAt:'2026-10-01T10:00:00Z',observations:{weight:{value:10,unit:'kg'}}}} draftKey={'draft:'+patient} revision={revision}>{action=><><label>Draft weight<input aria-label='Draft weight' value={value} onChange={e=>{setValue(e.target.value);drafts.current['draft:'+patient]={versions:{'dirty:intake':1},attempts:{}}}}/></label>{action}</>}</MeasurementComparison></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);",
+      "import React,{useState}from'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/shared/ui';import{MeasurementComparison}from'./src/measurements/measurement-comparison';function Fixture(){const[patient,setPatient]=useState('p1'),[visit,setVisit]=useState('v1'),[permissions,setPermissions]=useState(['clinical.read']),[revision,setRevision]=useState(0),[value,setValue]=useState('10');const drafts=React.useRef({});window.changePatient=setPatient;window.changeVisit=setVisit;window.revoke=()=>setPermissions([]);window.refreshSaved=()=>setRevision(x=>x+1);const context={lang:window.fixtureLang||'en',t:key=>key,actor:{id:'doctor',portal:'staff',permissions},receptionDrafts:drafts,refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}><MeasurementComparison patientId={patient} visit={{id:visit,version:1,arrivedAt:'2026-10-01T10:00:00Z',observations:{weight:{value:10,unit:'kg'}}}} draftKey={'draft:'+patient} revision={revision}>{action=><><label>Draft weight<input aria-label='Draft weight' value={value} onChange={e=>{setValue(e.target.value);drafts.current['draft:'+patient]={versions:{'dirty:intake':1},attempts:{}}}}/></label>{action}</>}</MeasurementComparison></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);",
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -207,7 +207,7 @@ test("comparison columns fit their contents and scroll inside the table on phone
     ],
   });
   await page.addStyleTag({
-    path: resolve(process.cwd(), "src/measurement-comparison.css"),
+    path: resolve(process.cwd(), "src/measurements/measurement-comparison.css"),
   });
   await open(page);
   const content = page.locator(".measurement-comparison-content");
@@ -248,7 +248,7 @@ test("comparison panel lists every visit at full height beside the chart", async
     content:
       ":root{--border:#ddd;--surface:white}" +
       readFileSync(
-        resolve(process.cwd(), "src/measurement-comparison.css"),
+        resolve(process.cwd(), "src/measurements/measurement-comparison.css"),
         "utf8",
       ),
   });
@@ -301,7 +301,7 @@ for (const delayed of ["history", "definitions"] as const)
       content:
         ":root{--border:#ddd;--surface:white}" +
         readFileSync(
-          resolve(process.cwd(), "src/measurement-comparison.css"),
+          resolve(process.cwd(), "src/measurements/measurement-comparison.css"),
           "utf8",
         ),
     });

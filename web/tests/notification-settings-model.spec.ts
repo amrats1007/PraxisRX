@@ -3,7 +3,7 @@ import {
   inheritedNotificationValues,
   type NotificationPolicy,
   type NotificationRule,
-} from "../src/notification-settings-model";
+} from "../src/notifications/notification-settings-model";
 
 const catalog = [
   {

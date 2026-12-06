@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
-import type { ApplicationDefinition } from "../src/application-levels";
+import type { ApplicationDefinition } from "../src/access/application-levels";
 import applicationDefinitions from "../../internal/core/application_manifest.json" with { type: "json" };
 
 test.use({ serviceWorkers: "block" });

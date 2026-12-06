@@ -6,9 +6,9 @@ const code = buildSync({
     contents: `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {PatientIdentity} from './src/patient-search';
-import {receptionPatientReference} from './src/reception-model';
-import {AppContext} from './src/ui';
+import {PatientIdentity} from './src/patients/patient-search';
+import {receptionPatientReference} from './src/reception/reception-model';
+import {AppContext} from './src/shared/ui';
 window.patientReference = receptionPatientReference;
 window.showPatientIdentity = patient => createRoot(document.getElementById('root')).render(
   <AppContext.Provider value={{lang:'ar'}}><PatientIdentity patient={patient}/></AppContext.Provider>

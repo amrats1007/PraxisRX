@@ -8,11 +8,11 @@ const script = build({
     resolveDir: process.cwd(),
     loader: "tsx",
     contents: `import React from 'react';import{createRoot}from'react-dom/client';
-import{RecordComposer}from'./src/clinical';import{ProfileForm}from'./src/clinical-history';
-import{RegistrationDialog}from'./src/registration-dialog';
-import{DraftRecovery}from'./src/draft-recovery';import{AppContext}from'./src/ui';
-import{dictionary}from'./src/i18n';
-import{setCSRF,setLanguage}from'./src/api';import{storedDrafts}from'./src/draft-recovery-store';
+import{RecordComposer}from'./src/clinical/clinical';import{ProfileForm}from'./src/clinical/clinical-history';
+import{RegistrationDialog}from'./src/registration/registration-dialog';
+import{DraftRecovery}from'./src/drafts/draft-recovery';import{AppContext}from'./src/shared/ui';
+import{dictionary}from'./src/shared/i18n';
+import{setCSRF,setLanguage}from'./src/shared/api';import{storedDrafts}from'./src/drafts/draft-recovery-store';
 const clinical={current:{}},reception={current:{}};const actor={id:'owner',portal:'staff',permissions:['*']};
 const context={actor,lang:'en',t:k=>dictionary.en[k]||k,activeWorkspaceRole:'doctor',online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:clinical,receptionDrafts:reception,notify:()=>{},changed:()=>{}};
 setCSRF('test');setLanguage('en');Object.assign(window,{clinical,reception,storedDrafts});

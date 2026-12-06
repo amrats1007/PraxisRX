@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { investigationCategories } from "../src/investigation-categories";
+import { investigationCategories } from "../src/investigations/investigation-categories";
 
 test("Other stays last after configured, catalog and current investigation categories", () => {
   expect(investigationCategories()).toEqual(["laboratory", "imaging", "other"]);

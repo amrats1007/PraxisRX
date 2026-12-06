@@ -15,7 +15,7 @@ test("all preview font containers match verified source/output hashes and CSS us
   assert.equal(manifest.version, 1);
   assert.equal(manifest.fonts.length, 7);
   const css = await readFile(
-    resolve(root, "web/src/prescription-fonts.css"),
+    resolve(root, "web/src/prescriptions/prescription-fonts.css"),
     "utf8",
   );
   assert.doesNotMatch(css, /truetype|\.ttf|https?:/i);
@@ -39,7 +39,7 @@ test("all preview font containers match verified source/output hashes and CSS us
     assert.equal(output.subarray(0, 4).toString("ascii"), "wOF2");
     assert.ok(
       urls.some(
-        (url) => resolve(root, "web/src", url) === resolve(root, font.output),
+        (url) => resolve(root, "web/src/prescriptions", url) === resolve(root, font.output),
       ),
     );
   }

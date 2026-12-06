@@ -4,7 +4,7 @@ import {
   growthTables,
   percentileValue,
   type GrowthTable,
-} from "../src/growth-model";
+} from "../src/growth/growth-model";
 import {
   availableGrowthReferences,
   cloneGrowthReference,
@@ -14,7 +14,7 @@ import {
   type GrowthCustomReference,
   type GrowthCustomTable,
   type GrowthStandards,
-} from "../src/growth-standards-model";
+} from "../src/growth/growth-standards-model";
 
 function table(id = "table-1", start = 0, end = 12): GrowthCustomTable {
   return {

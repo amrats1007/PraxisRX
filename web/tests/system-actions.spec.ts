@@ -5,14 +5,19 @@ import { join } from "node:path";
 
 test.use({ serviceWorkers: "block" });
 
+// Feature folders do not change the order: stylesheets sort by file name.
+const fileName = (file: string) => file.replace(/^.*\//, "");
 const styles = [
   "style.css",
-  "design-system.css",
-  ...readdirSync("src").filter(
-    (file) =>
-      file.endsWith(".css") &&
-      !["style.css", "design-system.css"].includes(file),
-  ),
+  "shared/design-system.css",
+  ...readdirSync("src", { recursive: true, encoding: "utf8" })
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter(
+      (file) =>
+        file.endsWith(".css") &&
+        !["style.css", "shared/design-system.css"].includes(file),
+    )
+    .sort((a, b) => (fileName(a) < fileName(b) ? -1 : fileName(a) > fileName(b) ? 1 : 0)),
 ]
   .map((file) => readFileSync(join("src", file), "utf8"))
   .join("\n");
@@ -23,10 +28,10 @@ const code = buildSync({
     loader: "tsx",
     contents: `
 import React from 'react';import {createRoot} from 'react-dom/client';
-import {AppContext,CommandForm,Action} from './src/ui';
+import {AppContext,CommandForm,Action} from './src/shared/ui';
 import {Trash2} from 'lucide-react';
-import Modal from './src/modal';import {dictionary} from './src/i18n';
-import {ActionButton} from './src/action-button';import {AdministrationDesignScope} from './src/administration-design';
+import Modal from './src/shared/modal';import {dictionary} from './src/shared/i18n';
+import {ActionButton} from './src/shared/action-button';import {AdministrationDesignScope} from './src/administration/administration-design';
 function Fixture(){
  const lang=document.documentElement.lang;
  const wrappers=['baseline','administration-design admin-panel','app-shell','patient-file','registration-design'];

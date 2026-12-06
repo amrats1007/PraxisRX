@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import type { Actor } from "../src/api";
+import type { Actor } from "../src/shared/api";
 import {
   applicationMutationPermissions,
   hasOperation,
-} from "../src/permissions";
-import { applicationScopeResources } from "../src/system-role-permission-groups";
-import { eventScopes } from "../src/event-scopes";
-import { sanitizeReceptionDrafts } from "../src/reception-state";
+} from "../src/access/permissions";
+import { applicationScopeResources } from "../src/access/system-role-permission-groups";
+import { eventScopes } from "../src/shared/event-scopes";
+import { sanitizeReceptionDrafts } from "../src/reception/reception-state";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 

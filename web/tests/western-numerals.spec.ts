@@ -3,13 +3,13 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
-import { dictionary, type Lang } from "../src/i18n";
+import { dictionary, type Lang } from "../src/shared/i18n";
 
 const require = createRequire(import.meta.url);
 const bundle = buildSync({
   stdin: {
     contents:
-      'export { AppContext, Field, money, date } from "./src/ui"; export { ReceptionPagination } from "./src/reception-pagination"; export { AdministrationHome } from "./src/administration-home"; export { GrowthPlot } from "./src/growth"; export { ClinicPhones } from "./src/clinic-presentation";',
+      'export { AppContext, Field, money, date } from "./src/shared/ui"; export { ReceptionPagination } from "./src/reception/reception-pagination"; export { AdministrationHome } from "./src/administration/administration-home"; export { GrowthPlot } from "./src/growth/growth"; export { ClinicPhones } from "./src/clinic-settings/clinic-presentation";',
     resolveDir: process.cwd(),
     loader: "tsx",
   },

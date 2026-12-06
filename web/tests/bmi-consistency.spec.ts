@@ -3,7 +3,7 @@ import {
   BMI_REVIEW_TOLERANCE,
   bmiMismatch,
   bmiMismatchText,
-} from "../src/intake-measurements";
+} from "../src/measurements/intake-measurements";
 
 test("BMI matching weight and height within rounding raises no review prompt", () => {
   // 12.3 kg, 87 cm -> 16.25 kg/m²; recorded values rounded either way agree.

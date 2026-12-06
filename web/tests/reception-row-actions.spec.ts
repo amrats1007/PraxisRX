@@ -198,7 +198,7 @@ async function queueFixture(
   await page.goto("https://queue-actions.praxisrx.invalid");
   const code = buildSync({
     stdin: {
-      contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {QueuePanel} from './src/reception-queue';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';
+      contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {QueuePanel} from './src/reception/reception-queue';import {AppContext} from './src/shared/ui';import {dictionary} from './src/shared/i18n';
 const base={kind:'visit',patientId:'source-child',canonicalPatientId:'source-child',patientNumber:'1234',patientName:'Current child',dob:'2020-01-01',version:3,status:'waiting',slotAt:'2030-01-14T09:00:00Z',operatingDay:'2030-01-14',queueOrder:1,visitType:'exam',priority:'normal',source:'staff',notes:'',...${JSON.stringify(entryReadiness ? { readiness: entryReadiness } : {})}};
 const rows=[{...base,id:'current',visitId:'current'}, {...base,id:'previous',visitId:'previous',patientId:'previous-child',canonicalPatientId:'previous-child',patientName:'Previous child',operatingDay:'2030-01-13'}, {...base,id:'room',visitId:'room',patientName:'Room child',status:'in_room'}, {...base,id:'expected',kind:'expected',visitId:undefined,appointmentId:'expected',patientName:'Expected child',status:'expected'}, {...base,id:'finished',visitId:'finished',patientName:'Finished child',status:'completed'}];
 window.rowActionCalls=[];window.rowSelectionCalls=[];

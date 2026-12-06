@@ -5,7 +5,7 @@ import {
   paymentSubmethodOptions,
   visitPaymentLabel,
   isPaidVisitChoice,
-} from "../src/payment-methods-model";
+} from "../src/finance/payment-methods-model";
 
 test("method choices allow parent-only payment and retain only an exact recorded inactive choice", () => {
   const catalog = defaultPaymentMethods();

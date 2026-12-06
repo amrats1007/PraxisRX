@@ -4,8 +4,8 @@ import {
   measurementUnitLabel,
   measurementUnitOptionLabel,
   measurementUnitOptions,
-} from "../src/measurement-units";
-import { formattedMeasurementResult } from "../src/intake-measurements";
+} from "../src/measurements/measurement-units";
+import { formattedMeasurementResult } from "../src/measurements/intake-measurements";
 
 test("the measurement unit list includes every system unit and has unique stored codes", () => {
   const codes = measurementUnits.map(([code]) => code);

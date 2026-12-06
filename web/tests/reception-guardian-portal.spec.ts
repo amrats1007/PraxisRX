@@ -1,11 +1,11 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
-import type { Actor } from "../src/api";
-import { hasOperation, projectApplicationActor } from "../src/permissions";
-import { applicationScopeResources } from "../src/system-role-permission-groups";
+import type { Actor } from "../src/shared/api";
+import { hasOperation, projectApplicationActor } from "../src/access/permissions";
+import { applicationScopeResources } from "../src/access/system-role-permission-groups";
 import {
   workspaceApplicationScope,
   workspaceNavigation,
-} from "../src/workspace-model";
+} from "../src/workspaces/workspace-model";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 

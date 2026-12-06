@@ -3,7 +3,7 @@ import { buildSync } from "esbuild";
 const bundle = buildSync({
   stdin: {
     contents:
-      'import {sanitizeReceptionDrafts,receptionCommandPermissions} from "./src/reception-state"; import {applicationMutationPermissions} from "./src/permissions"; window.sanitizeReceptionDrafts=sanitizeReceptionDrafts; window.receptionCommandPermissions=receptionCommandPermissions; window.applicationMutationPermissions=applicationMutationPermissions;',
+      'import {sanitizeReceptionDrafts,receptionCommandPermissions} from "./src/reception/reception-state"; import {applicationMutationPermissions} from "./src/access/permissions"; window.sanitizeReceptionDrafts=sanitizeReceptionDrafts; window.receptionCommandPermissions=receptionCommandPermissions; window.applicationMutationPermissions=applicationMutationPermissions;',
     resolveDir: process.cwd(),
     loader: "ts",
   },

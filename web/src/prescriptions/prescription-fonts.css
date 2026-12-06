@@ -1,0 +1,35 @@
+@font-face {
+  font-family: "Prescription Amiri";
+  src: url("../assets/document-fonts/Amiri-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Prescription Noto Sans";
+  src: url("../assets/document-fonts/NotoSans.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Prescription Noto Sans Arabic";
+  src: url("../assets/document-fonts/NotoSansArabic.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Prescription Cairo";
+  src: url("../assets/document-fonts/Cairo.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Prescription Almarai";
+  src: url("../assets/document-fonts/Almarai-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Prescription Tajawal";
+  src: url("../assets/document-fonts/Tajawal-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Prescription Noto Naskh Arabic";
+  src: url("../assets/document-fonts/NotoNaskhArabic.woff2") format("woff2");
+  font-display: swap;
+}

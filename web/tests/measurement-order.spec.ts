@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { summaryMeasurements } from "../src/clinical-summary-history-model";
+import { summaryMeasurements } from "../src/clinical/clinical-summary-history-model";
 import {
   clinicalHistorySummary,
   historyMeasurements,
-} from "../src/clinical-tab-history-model";
-import { comparisonColumns } from "../src/measurement-comparison-model";
-import { measurementLinkedDetails } from "../src/intake-measurements";
+} from "../src/clinical/clinical-tab-history-model";
+import { comparisonColumns } from "../src/measurements/measurement-comparison-model";
+import { measurementLinkedDetails } from "../src/measurements/intake-measurements";
 import { buildSync } from "esbuild";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { registrationDesignFixture } from "./helpers/registration-design-fixture";
-import { growthMetrics } from "../src/growth-model";
+import { growthMetrics } from "../src/growth/growth-model";
 
 const fields = [
   { key: "customZ", nameEn: "First custom" },
@@ -160,11 +160,11 @@ for (const lang of ["ar", "en"] as const) {
         loader: "tsx",
         contents: `
         import React from 'react'; import {createRoot} from 'react-dom/client';
-        import {AppContext} from './src/ui'; import {dictionary} from './src/i18n';
+        import {AppContext} from './src/shared/ui'; import {dictionary} from './src/shared/i18n';
 
-        import {VitalsSettings} from './src/vitals-settings'; import {VisitIntake} from './src/visit-intake';
-        import {HistoricalMeasurements} from './src/clinical-tab-history'; import {PatientDirectoryVisits} from './src/patient-directory-visits';
-        import {ClinicalPatientSummary} from './src/clinical-patient-summary';
+        import {VitalsSettings} from './src/measurements/vitals-settings'; import {VisitIntake} from './src/visits/visit-intake';
+        import {HistoricalMeasurements} from './src/clinical/clinical-tab-history'; import {PatientDirectoryVisits} from './src/patients/patient-directory-visits';
+        import {ClinicalPatientSummary} from './src/clinical/clinical-patient-summary';
         const fields=${JSON.stringify(definitions)}, visit=${JSON.stringify(saved)}, lang=${JSON.stringify(lang)};
         const context={actor:{id:'reader',portal:'staff',workspaceRole:'doctor',permissions:['*']},lang,t:key=>dictionary[lang][key]||key,online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},changed:()=>{},notify:()=>{}};
         createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}>

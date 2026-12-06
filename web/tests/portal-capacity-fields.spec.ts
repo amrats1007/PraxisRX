@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
 
 const require = createRequire(import.meta.url);
-const modulePath = "src/portal-capacity-fields.tsx";
+const modulePath = "src/scheduling/portal-capacity-fields.tsx";
 const visitTypes = [
   { id: "consult", nameAr: "كشف", nameEn: "Consultation", enabled: true },
   { id: "followup", nameAr: "متابعة", nameEn: "Follow-Up", enabled: true },
@@ -15,7 +15,7 @@ function portalExports() {
   if (!existsSync(modulePath)) return {} as any;
   const bundle = buildSync({
     stdin: {
-      contents: 'export * from "./src/portal-capacity-fields";',
+      contents: 'export * from "./src/scheduling/portal-capacity-fields";',
       resolveDir: process.cwd(),
       loader: "tsx",
     },
@@ -128,8 +128,8 @@ for (const lang of ["ar", "en"] as const) {
         contents: `
           import React, {useState} from "react";
           import {createRoot} from "react-dom/client";
-          import {PortalCapacityEditor, portalCapacityDrafts, portalCapacityValue} from "./src/portal-capacity-fields";
-          import {AppContext} from "./src/ui";
+          import {PortalCapacityEditor, portalCapacityDrafts, portalCapacityValue} from "./src/scheduling/portal-capacity-fields";
+          import {AppContext} from "./src/shared/ui";
           function Harness() {
             const [draft,setDraft] = useState(portalCapacityDrafts({portalLimits:{total:20,visitTypes:[{visitType:"disabled",daily:2}]}}));
             const visitTypes = ${JSON.stringify(visitTypes)};
@@ -156,7 +156,7 @@ for (const lang of ["ar", "en"] as const) {
     );
     await page.addStyleTag({ content: readFileSync("src/style.css", "utf8") });
     await page.addStyleTag({
-      content: readFileSync("src/portal-capacity-fields.css", "utf8"),
+      content: readFileSync("src/scheduling/portal-capacity-fields.css", "utf8"),
     });
     await page.addScriptTag({ content: bundle });
     if (lang === "ar") {

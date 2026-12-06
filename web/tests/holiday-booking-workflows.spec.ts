@@ -2,11 +2,11 @@ import { test, expect, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
-import { defaultRegistrationSources } from "../src/registration-sources-model";
+import { defaultRegistrationSources } from "../src/registration/registration-sources-model";
 
 const code = buildSync({
   stdin: {
-    contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {AppContext} from './src/ui';import {RegistrationDialog} from './src/registration-dialog';import {dictionary} from './src/i18n';
+    contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {AppContext} from './src/shared/ui';import {RegistrationDialog} from './src/registration/registration-dialog';import {dictionary} from './src/shared/i18n';
 const patient={id:'child',name:'Synthetic child',dob:'2022-01-01',gender:'female',phone:'01000000000'};const request={id:'request',patientId:'child',patientName:patient.name,guardianId:'guardian',guardianName:'Synthetic guardian',startAt:'2030-01-15T09:00:00Z',visitType:'exam',priority:'normal',chiefComplaint:'Synthetic complaint',notes:'Original guardian note',status:'pending',effectiveStatus:'pending',version:1};const clinic={visitTypes:[{id:'exam',nameEn:'Examination',nameAr:'كشف',enabled:true,priceMinor:2500}]};const drafts={current:{}};window.drafts=drafts;window.request=request;const context={lang:'en',t:key=>dictionary.en[key]||key,actor:{id:'staff',portal:'staff',permissions:['*']},online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:false,changed:()=>{},notify:message=>{const toast=document.createElement('div');toast.setAttribute('role','alert');toast.textContent=message;document.body.append(toast);}};createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}>{location.search.includes('approval')?<RegistrationDialog clinic={clinic} patient={patient} bookingRequest={request} initialMode="booking" onClose={()=>{}} onSaved={value=>window.saved=value}/>:<RegistrationDialog clinic={clinic} patient={patient} initialMode="booking" onClose={()=>{}} onSaved={value=>window.saved=value}/>}</AppContext.Provider>);`,
     resolveDir: process.cwd(),
     loader: "tsx",

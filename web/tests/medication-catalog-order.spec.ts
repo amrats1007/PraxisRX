@@ -11,11 +11,11 @@ const code = buildSync({
     loader: "tsx",
     contents: `
 import React,{useState,useRef} from 'react';import {createRoot} from 'react-dom/client';
-import {MedicationSettings} from './src/medication-settings';import {PrescriptionComposer} from './src/prescription-composer';
-import {AppContext,useResource,State} from './src/ui';
-import {AdministrationDesignScope} from './src/administration-design';
-import {dictionary} from './src/i18n';import {setLanguage} from './src/api';
-import {Toast} from './src/toast';
+import {MedicationSettings} from './src/clinical/medication-settings';import {PrescriptionComposer} from './src/prescriptions/prescription-composer';
+import {AppContext,useResource,State} from './src/shared/ui';
+import {AdministrationDesignScope} from './src/administration/administration-design';
+import {dictionary} from './src/shared/i18n';import {setLanguage} from './src/shared/api';
+import {Toast} from './src/shared/toast';
 const config=JSON.parse(document.body.dataset.config);setLanguage(config.lang);
 function Surface(){const [doctor,setDoctor]=useState(false);const r=useResource('/staff/settings');return <><button onClick={()=>setDoctor(!doctor)}>Switch workspace</button>{doctor?<PrescriptionComposer patientId="p1" visitId="v1"/>:<State resource={r}>{r.data&&<div className="administration-design"><AdministrationDesignScope><MedicationSettings values={r.data}/></AdministrationDesignScope></div>}</State>}</>}
 function Fixture(){const [refresh,setRefresh]=useState(0),[notice,setNotice]=useState(null);const drafts=useRef({});const app={lang:config.lang,t:k=>dictionary[config.lang][k]||k,actor:{id:'admin',portal:'staff',permissions:config.permissions},online:config.online!==false,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:(message,error=false)=>setNotice({message,error}),changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}>{notice&&<Toast {...notice} onClose={()=>setNotice(null)}/>}<Surface/></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,

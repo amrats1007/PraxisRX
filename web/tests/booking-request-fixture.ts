@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { BookingTestResult } from "../src/reception-model";
+import type { BookingTestResult } from "../src/reception/reception-model";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 export async function bookingRequestFixture(
   page: Page,

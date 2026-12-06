@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fileDate } from "../src/patient-file-date";
+import { fileDate } from "../src/patients/patient-file-date";
 import {
   clinicalHistoryEntries,
   clinicalHistoryRecordedAt,
@@ -7,7 +7,7 @@ import {
   clinicalHistorySummaryFields,
   currentHistoryRecords,
   historyMeasurements,
-} from "../src/clinical-tab-history-model";
+} from "../src/clinical/clinical-tab-history-model";
 
 const currentVisit = { id: "current", arrivedAt: "2026-10-20T09:00:00Z" };
 

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
-import { fieldPlaceholder } from "../src/field-placeholder";
+import { fieldPlaceholder } from "../src/shared/field-placeholder";
 
 test.use({ serviceWorkers: "block" });
 const script = buildSync({
@@ -9,14 +9,14 @@ const script = buildSync({
     contents: `
       import React,{useState} from 'react';
       import {createRoot} from 'react-dom/client';
-      import {AppContext,Field} from './src/ui';
-      import {ExaminationInput} from './src/examination-fields';
-      import {MeasurementFieldInput} from './src/measurement-input-group';
-      import {ClinicalNoteField} from './src/clinical-note-field';
-      import {PatientSearch} from './src/patient-search';
+      import {AppContext,Field} from './src/shared/ui';
+      import {ExaminationInput} from './src/clinical/examination-fields';
+      import {MeasurementFieldInput} from './src/measurements/measurement-input-group';
+      import {ClinicalNoteField} from './src/clinical/clinical-note-field';
+      import {PatientSearch} from './src/patients/patient-search';
       import {FileText} from 'lucide-react';
-      import {dictionary} from './src/i18n';
-      import {observePlaceholderAlignment} from './src/placeholder-alignment';
+      import {dictionary} from './src/shared/i18n';
+      import {observePlaceholderAlignment} from './src/shared/placeholder-alignment';
       function Fixture(){
         const [lang,setLang]=useState(location.hash.slice(1));
         const [nativeDate,setNativeDate]=useState('');
@@ -69,10 +69,10 @@ const script = buildSync({
 }).outputFiles[0].text;
 const styles = [
   "style.css",
-  "design-system.css",
-  "registration-design.css",
-  "system-theme.css",
-  "placeholder-alignment.css",
+  "shared/design-system.css",
+  "registration/registration-design.css",
+  "shared/system-theme.css",
+  "shared/placeholder-alignment.css",
 ]
   .map((name) =>
     readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8"),

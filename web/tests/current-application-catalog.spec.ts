@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import {
   administrationApplications,
   administrationApplicationPermissionIds,
-} from "../src/administration-model";
-import { systemRolePermissionGroups } from "../src/system-role-permission-groups";
+} from "../src/administration/administration-model";
+import { systemRolePermissionGroups } from "../src/access/system-role-permission-groups";
 import definitions from "../../internal/core/application_manifest.json" with { type: "json" };
 
 test("frontend administration registry matches the backend role catalog", () => {

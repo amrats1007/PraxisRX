@@ -4,8 +4,8 @@ import {
   calendarDays,
   currentHolidayDay,
   holidaySelection,
-} from "../src/holiday-calendar-model";
-import { eventScopes, resourceScope } from "../src/event-scopes";
+} from "../src/scheduling/holiday-calendar-model";
+import { eventScopes, resourceScope } from "../src/shared/event-scopes";
 
 test("calendar includes six complete Monday-first weeks across month and year boundaries", () => {
   const days = calendarDays("2027-01-15");

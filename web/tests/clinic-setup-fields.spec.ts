@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
-import { dictionary, type Lang } from "../src/i18n";
+import { dictionary, type Lang } from "../src/shared/i18n";
 
 const require = createRequire(import.meta.url);
 // Playwright transforms imported JSX for its own component fixtures, so compile
@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const bundle = buildSync({
   stdin: {
     contents:
-      'export { Setup } from "./src/clinic-setup"; export { AppContext } from "./src/ui"; export { ClinicContactFields, clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } from "./src/clinic-setup-fields";',
+      'export { Setup } from "./src/clinic-settings/clinic-setup"; export { AppContext } from "./src/shared/ui"; export { ClinicContactFields, clinicPhones, workingDays, clinicContactValue, weeklyScheduleValue } from "./src/clinic-settings/clinic-setup-fields";',
     resolveDir: process.cwd(),
     loader: "tsx",
   },

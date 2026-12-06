@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { roomDuration, roomWaitDuration } from "../src/room-duration";
+import { roomDuration, roomWaitDuration } from "../src/reception/room-duration";
 
 const now = Date.parse("2026-10-23T10:00:00Z");
 const first = {

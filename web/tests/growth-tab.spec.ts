@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { receptionFixture } from "./helpers/reception-fixture";
-import { cloneGrowthReference } from "../src/growth-standards-model";
+import { cloneGrowthReference } from "../src/growth/growth-standards-model";
 
 test.use({ serviceWorkers: "block" });
 

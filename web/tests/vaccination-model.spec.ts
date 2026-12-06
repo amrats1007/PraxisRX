@@ -3,8 +3,8 @@ import {
   vaccinationTargetDate,
   vaccinationTemplateAnswer,
   configuredVaccinationFields,
-} from "../src/vaccination-model";
-import * as vaccinationModel from "../src/vaccination-model";
+} from "../src/vaccination/vaccination-model";
+import * as vaccinationModel from "../src/vaccination/vaccination-model";
 
 test("latest recorded vaccination uses registration time, saved snapshots and actual answers", () => {
   const records = [

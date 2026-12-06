@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { Actor } from "../src/api";
+import type { Actor } from "../src/shared/api";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 
 test.use({ serviceWorkers: "block" });

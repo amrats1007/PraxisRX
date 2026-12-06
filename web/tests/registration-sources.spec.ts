@@ -4,7 +4,7 @@ import {
   registrationDesignFixture,
 } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
-import { defaultRegistrationSources } from "../src/registration-sources-model";
+import { defaultRegistrationSources } from "../src/registration/registration-sources-model";
 
 test.use({ serviceWorkers: "block" });
 async function settingsFixture(

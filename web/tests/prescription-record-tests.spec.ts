@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 test.use({ serviceWorkers: "block" });
 const script = buildSync({
   stdin: {
-    contents: `import React from 'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{dictionary}from'./src/i18n';import{PatientRecordBody,PatientRecordCard}from'./src/patient-record-card';import{ClinicalVisitDetails}from'./src/clinical-tab-history';import Modal from './src/modal';
+    contents: `import React from 'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/shared/ui';import{dictionary}from'./src/shared/i18n';import{PatientRecordBody,PatientRecordCard}from'./src/patients/patient-record-card';import{ClinicalVisitDetails}from'./src/clinical/clinical-tab-history';import Modal from './src/shared/modal';
 const c=window.fixtureConfig;const resource={data:[],loading:false,error:'',hasMore:false,reload:()=>{}};const entry={id:'visit',visitId:'visit',date:'2026-11-01',visit:{id:'visit',patientId:'patient'},records:[c.record],orders:[]};createRoot(document.getElementById('root')).render(<AppContext.Provider value={{lang:c.lang,t:k=>dictionary[c.lang][k]||k,actor:{id:'reader',portal:c.portal,permissions:c.permissions},online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts:{current:{}},receptionDrafts:{current:{}},notify:()=>{},changed:()=>{}}}>{c.surface==='history'?<ClinicalVisitDetails entry={entry} patientId="patient" tab="prescription" onClose={()=>{}}/>:c.surface==='file'?<PatientRecordCard record={c.record} presentation="file" artifacts={[]} readOnly/>:<Modal title="Prescription details" closeLabel="Close" onClose={()=>{}}><PatientRecordBody record={c.record} legacy/></Modal>}</AppContext.Provider>);`,
     loader: "tsx",
     resolveDir: process.cwd(),
@@ -19,11 +19,11 @@ const c=window.fixtureConfig;const resource={data:[],loading:false,error:'',hasM
 }).outputFiles[0].text;
 const css = [
   "style.css",
-  "design-system.css",
-  "system-theme.css",
-  "modal.css",
-  "prescription-record-body.css",
-  "clinical-tab-history.css",
+  "shared/design-system.css",
+  "shared/system-theme.css",
+  "shared/modal.css",
+  "prescriptions/prescription-record-body.css",
+  "clinical/clinical-tab-history.css",
 ]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),

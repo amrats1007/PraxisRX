@@ -1,21 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
-import * as permissions from "../src/permissions";
-import * as transport from "../src/api";
-import * as workspaces from "../src/workspace-model";
+import * as permissions from "../src/access/permissions";
+import * as transport from "../src/shared/api";
+import * as workspaces from "../src/workspaces/workspace-model";
 import {
   canUseAdministration,
   workspaceNavigation,
-} from "../src/workspace-model";
-import type { Actor } from "../src/api";
+} from "../src/workspaces/workspace-model";
+import type { Actor } from "../src/shared/api";
 import {
   applicationScopeResources,
   seedApplicationScopes,
-} from "../src/system-role-permission-groups";
+} from "../src/access/system-role-permission-groups";
 import {
   administrationApplications,
   administrationApplicationAllowed,
   administrationApplicationPermissionIds,
-} from "../src/administration-model";
+} from "../src/administration/administration-model";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 

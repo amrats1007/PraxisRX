@@ -9,7 +9,7 @@ test.use({ serviceWorkers: "block" });
 // A dialog must not enter the top layer until its initial forms and reads settle.
 const code = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import Modal from './src/modal';import {AppContext,State,useResource} from './src/ui';import {api} from './src/api';
+    contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import Modal from './src/shared/modal';import {AppContext,State,useResource} from './src/shared/ui';import {api} from './src/shared/api';
 function Last(){const r=useResource('/opening/last');return <State resource={r}>{r.data&&<textarea aria-label="Notes" defaultValue={r.data.name}/>}</State>}
 function Content(){const r=useResource('/opening/first');return <><button onClick={r.reload}>Refresh</button><State resource={r}>{r.data&&<><p>{r.data.name}</p><Last/></>}</State></>}
 function Fixture(){const [open,setOpen]=useState(false);const scenario=location.hash.slice(1);const parent=useResource(open&&scenario==='parent'?'/opening/parent':null);return <><button onClick={()=>setOpen(true)}>Open</button><button onClick={()=>setOpen(false)}>Stop opening</button><button onClick={()=>api('/opening/unrelated','GET',undefined,undefined,undefined,{background:true})}>Background read</button>{open&&<Modal title="Complete window" closeLabel="Close" onClose={()=>setOpen(false)} loading={parent.loading} footer={<footer><button>Save</button></footer>}>{scenario==='local'?<textarea aria-label="Notes" defaultValue="Local value"/>:(!parent.loading&&<Content/>)}</Modal>}</>}
@@ -24,7 +24,7 @@ const context={online:true,lang:document.documentElement.lang,t:k=>k==='loading'
   loader: { ".css": "empty" },
   write: false,
 }).outputFiles[0].text;
-const styles = ["modal.css", "data-loading.css"]
+const styles = ["shared/modal.css", "shared/data-loading.css"]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),
   )

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const code = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {AppContext,useResource,State} from './src/ui';import {api} from './src/api';import Modal from './src/modal';import {DataLoadingIndicator} from './src/data-loading-indicator';import {ResourceLoadingText} from './src/resource-loading-boundary';
+    contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {AppContext,useResource,State} from './src/shared/ui';import {api} from './src/shared/api';import Modal from './src/shared/modal';import {DataLoadingIndicator} from './src/shared/data-loading-indicator';import {ResourceLoadingText} from './src/shared/resource-loading-boundary';
 function Content(){const [manual,setManual]=useState(false);const [path,setPath]=useState('/probe/one'),[message,setMessage]=useState(''),[error,setError]=useState('');const resource=useResource(path);return <><button onClick={()=>setManual(value=>!value)}>Manual wait</button>{manual&&<><ResourceLoadingText>Loading data...</ResourceLoadingText><ResourceLoadingText>Loading data...</ResourceLoadingText></>}<button onClick={()=>api('/probe/foreground','POST',{}).then(()=>setMessage('Save complete'))}>Save</button><button onClick={()=>api('/probe/background','GET',undefined,undefined,undefined,{background:true}).catch(e=>setError(e.message))}>Background read</button><button onClick={resource.reload}>Refresh record</button><button onClick={()=>setPath('/probe/two')}>Other record</button><State resource={resource}><output>{Array.isArray(resource.data)?resource.data.map(row=>row.name).join(', '):resource.data?.name}</output></State><textarea aria-label="Notes" defaultValue="Keep draft"/><p>{message}</p><p role="alert">{error}</p></>}
 function Fixture(){const standalone=location.hash==='#standalone';const [open,setOpen]=useState(true);const context={online:true,lang:'en',t:key=>key==='loading'?'Loading data...':key,actor:{id:'staff',portal:'staff',permissions:['*']},refresh:0,epochs:{},accessRevision:0};return <AppContext.Provider value={context}>{!standalone&&<DataLoadingIndicator/>}{standalone?<Content/>:open&&<Modal title="Loading verification" closeLabel="Close" onClose={()=>setOpen(false)}><Content/></Modal>}</AppContext.Provider>};createRoot(document.getElementById('root')).render(<Fixture/>);`,
     resolveDir: process.cwd(),
@@ -17,7 +17,7 @@ function Fixture(){const standalone=location.hash==='#standalone';const [open,se
   loader: { ".css": "empty" },
   write: false,
 }).outputFiles[0].text;
-const styles = ["modal.css", "data-loading.css"]
+const styles = ["shared/modal.css", "shared/data-loading.css"]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),
   )

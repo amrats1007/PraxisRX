@@ -6,7 +6,7 @@ import {
   activeExaminationFields,
   examinationConditionProblem,
   visibleExaminationFields,
-} from "../src/examination-values";
+} from "../src/clinical/examination-values";
 
 test.use({ serviceWorkers: "block" });
 

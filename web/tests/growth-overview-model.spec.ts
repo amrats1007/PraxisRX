@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
-import type { Row } from "../src/api";
-import { growthAgeText, growthOverview } from "../src/growth-overview-model";
+import type { Row } from "../src/shared/api";
+import { growthAgeText, growthOverview } from "../src/growth/growth-overview-model";
 
 const dob = "2024-01-01";
 const visit = (id: string, observations: Row, extra: Row = {}): Row => ({

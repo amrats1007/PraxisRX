@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { clinicalHistoryAssessment } from "../src/clinical-history-summary-model";
+import { clinicalHistoryAssessment } from "../src/clinical/clinical-history-summary-model";
 
 const record = (id: string, visitId: string, profile: object, extra = {}) => ({
   id,

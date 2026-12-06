@@ -3,7 +3,7 @@ import {
   currentSummaryRecords,
   summaryMeasurements,
   summaryVisits,
-} from "../src/clinical-summary-history-model";
+} from "../src/clinical/clinical-summary-history-model";
 
 test("patient summaries use current record revisions and sort by recording time across visits", () => {
   const record = (id: string, date: string, extra = {}) => ({

@@ -5,7 +5,7 @@ import {
   defaultPaymentMethods,
   type PaymentMethods,
   type VisitPaymentValue,
-} from "../src/payment-methods-model";
+} from "../src/finance/payment-methods-model";
 
 const bundle = buildSync({
   absWorkingDir: resolve(import.meta.dirname, ".."),
@@ -21,9 +21,9 @@ const bundle = buildSync({
     contents: `
     import React, {useState} from 'react';
     import {createRoot} from 'react-dom/client';
-    import {AppContext} from './src/ui';
-    import {PaymentMethodsProvider, usePaymentMethods} from './src/payment-methods';
-    import {VisitPaymentChoice} from './src/visit-payment-choice';
+    import {AppContext} from './src/shared/ui';
+    import {PaymentMethodsProvider, usePaymentMethods} from './src/finance/payment-methods';
+    import {VisitPaymentChoice} from './src/finance/visit-payment-choice';
     function Choice() {
       const [value,setValue] = useState(window.initial || {paymentMode:'later',transferType:''});
       const source = usePaymentMethods();

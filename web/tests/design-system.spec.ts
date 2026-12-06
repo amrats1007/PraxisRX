@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { administrationApplications } from "../src/administration-model";
+import { administrationApplications } from "../src/administration/administration-model";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import {
   registrationDesignFixture,

@@ -12,7 +12,7 @@ const definitions = JSON.parse(
 );
 const result = buildSync({
   absWorkingDir: web,
-  entryPoints: ["src/administration-catalog.ts"],
+  entryPoints: ["src/administration/administration-catalog.ts"],
   bundle: true,
   platform: "node",
   format: "cjs",

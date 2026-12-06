@@ -4,7 +4,7 @@ import {
   initialConnectivityStatus,
   updateConnectivityStatus,
   connectivityPresentation,
-} from "../src/connectivity-status.ts";
+} from "../src/shared/connectivity-status.ts";
 
 test("browser link hints never establish server or WAN availability", () => {
   let state = initialConnectivityStatus(true);

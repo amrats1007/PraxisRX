@@ -1,15 +1,15 @@
 import { test, expect } from "@playwright/test";
-import type { Actor } from "../src/api";
+import type { Actor } from "../src/shared/api";
 import {
   applicationMutationPermissions,
   hasOperation,
   resourceAccess,
   expandedPreset,
   isRetiredPermission,
-} from "../src/permissions";
-import { receptionCapabilities } from "../src/reception-model";
-import { receptionCommandPermissions } from "../src/reception-state";
-import { visibleAdministrationApplications } from "../src/administration-model";
+} from "../src/access/permissions";
+import { receptionCapabilities } from "../src/reception/reception-model";
+import { receptionCommandPermissions } from "../src/reception/reception-state";
+import { visibleAdministrationApplications } from "../src/administration/administration-model";
 
 const actor = (permissions: string[]): Actor => ({
   id: "reader",

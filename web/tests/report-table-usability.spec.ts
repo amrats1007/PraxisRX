@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const code = buildSync({
   stdin: {
-    contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {ReportTable} from './src/report-table';
+    contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {ReportTable} from './src/reports/report-table';
 const ar=document.documentElement.lang==='ar';createRoot(document.getElementById('root')).render(<ReportTable title="Visits" ar={ar} columns={[{key:'name',title:'Patient'},{key:'notes',title:'Notes'}]} rows={Array.from({length:15},(_,i)=>({name:'Patient '+i,notes:'Long clinical notes '.repeat(20)}))}/>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
@@ -16,7 +16,7 @@ const ar=document.documentElement.lang==='ar';createRoot(document.getElementById
   loader: { ".css": "empty" },
   write: false,
 }).outputFiles[0].text;
-const styles = ["style.css", "reports.css"]
+const styles = ["style.css", "reports/reports.css"]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),
   )

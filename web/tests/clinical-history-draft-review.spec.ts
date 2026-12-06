@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 test.use({ serviceWorkers: "block" });
 const script = build({
   stdin: {
-    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{dictionary}from'./src/i18n';import{ProfileForm}from'./src/clinical-history';import{setCSRF,setLanguage}from'./src/api';
+    contents: `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/shared/ui';import{dictionary}from'./src/shared/i18n';import{ProfileForm}from'./src/clinical/clinical-history';import{setCSRF,setLanguage}from'./src/shared/api';
 const c=window.historyFixture;const drafts={current:c.drafts||{}};const root=createRoot(document.getElementById('root'));setCSRF('test');setLanguage(c.lang);
 function Harness(){const[current,setCurrent]=useState(c.record);window.updateHistoryRecord=setCurrent;return <AppContext.Provider value={{lang:c.lang,t:k=>dictionary[c.lang][k]||k,actor:{id:'doctor',portal:'staff',permissions:['*']},online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,drafts,receptionDrafts:{current:{}},notify:()=>{},changed:()=>{}}}><ProfileForm patientId="patient" current={current} profile={current?.body?.profile||{}} definitions={c.definitions} settingsVersion={c.settingsVersion||2} onReloadSettings={()=>{}}/></AppContext.Provider>};window.historyDrafts=drafts;root.render(<Harness/>);`,
     loader: "tsx",

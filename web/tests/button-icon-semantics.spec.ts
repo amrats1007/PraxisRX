@@ -27,7 +27,7 @@ const code = buildSync({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
-    contents: `import React from'react';import{createRoot}from'react-dom/client';import{AppContext,CommandForm}from'./src/ui';import{ActionButton}from'./src/action-button';import{dictionary}from'./src/i18n';
+    contents: `import React from'react';import{createRoot}from'react-dom/client';import{AppContext,CommandForm}from'./src/shared/ui';import{ActionButton}from'./src/shared/action-button';import{dictionary}from'./src/shared/i18n';
 const actions=${JSON.stringify(Object.keys(actions))};function Fixture(){const lang=document.documentElement.lang;return <AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor:{id:'editor',portal:'staff',permissions:['settings.manage']},online:true,epochs:{},accessRevision:0,changed:()=>{},notify:()=>{}}}>{actions.map(action=><CommandForm key={action} ariaLabel={'Submit '+action} submitAction={action} submitLabel={'Submit '+action} onSubmit={async()=>{}}><input name="value" defaultValue="Draft"/></CommandForm>)}<ActionButton action="open">Open visit</ActionButton><ActionButton action="close">Dismiss preview</ActionButton></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
@@ -37,7 +37,7 @@ const actions=${JSON.stringify(Object.keys(actions))};function Fixture(){const l
   loader: { ".css": "empty" },
   write: false,
 }).outputFiles[0].text;
-const styles = ["style.css", "design-system.css", "action-button.css"]
+const styles = ["style.css", "shared/design-system.css", "shared/action-button.css"]
   .map((file) => readFileSync(`src/${file}`, "utf8"))
   .join("\n");
 

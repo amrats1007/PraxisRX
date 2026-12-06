@@ -4,7 +4,7 @@ import {
   scheduleWithVisitType,
   visitTypeDraft,
   visitTypeValue,
-} from "../src/visit-type-settings-model";
+} from "../src/visits/visit-type-settings-model";
 
 const type = {
   id: "consult",

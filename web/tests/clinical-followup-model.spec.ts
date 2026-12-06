@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { previousClinicalVisit } from "../src/clinical-overview-model";
+import { previousClinicalVisit } from "../src/clinical/clinical-overview-model";
 
 test("previous visit uses attendance instants and keeps same-day visits distinct", () => {
   const current = { id: "current", arrivedAt: "2026-10-21T10:00:00+03:00" };

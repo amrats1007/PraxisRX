@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loadNotificationRecipientLabels } from "../src/notification-settings-recipients";
+import { loadNotificationRecipientLabels } from "../src/notifications/notification-settings-recipients";
 
 for (const count of [31, 101, 2000])
   test(`selected-account hydration resolves all ${count} safe labels with explicit bounded lookup pages`, async () => {

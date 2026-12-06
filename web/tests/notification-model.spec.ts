@@ -3,7 +3,7 @@ import {
   normalizeNotificationFeed,
   notificationTitle,
   presentationCandidates,
-} from "../src/notification-model";
+} from "../src/notifications/notification-model";
 
 const now = "2026-10-23T12:00:00Z";
 const event = (

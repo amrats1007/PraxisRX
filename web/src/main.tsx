@@ -1,21 +1,21 @@
 // Install shared stylesheets in cascade order before the page modules load.
 import "virtual:praxisrx-stylesheets";
-import { lazyPage } from "./page-module-retry";
-import { useStartupHandoff } from "./startup-handoff";
-import { confirmLeaveSettings, hasUnsavedSettings } from "./unsaved-settings";
-import { UnsavedSettingsDialog } from "./unsaved-settings-dialog";
-import { DraftRecovery } from "./draft-recovery";
+import { lazyPage } from "./shared/page-module-retry";
+import { useStartupHandoff } from "./shared/startup-handoff";
+import { confirmLeaveSettings, hasUnsavedSettings } from "./administration/unsaved-settings";
+import { UnsavedSettingsDialog } from "./administration/unsaved-settings-dialog";
+import { DraftRecovery } from "./drafts/draft-recovery";
 import {
   hasClinicalDraftWork,
   hasReceptionDraftWork,
-} from "./draft-recovery-content";
+} from "./drafts/draft-recovery-content";
 import {
   initialConnectivityStatus,
   updateConnectivityStatus,
   connectivityPresentation,
-} from "./connectivity-status";
-import "./draft-recovery.css";
-import { ActionButton } from "./action-button";
+} from "./shared/connectivity-status";
+import "./drafts/draft-recovery.css";
+import { ActionButton } from "./shared/action-button";
 import React, {
   useEffect,
   useLayoutEffect,
@@ -23,13 +23,13 @@ import React, {
   useRef,
   useTransition,
 } from "react";
-import { PageModuleLoading, PageModuleBoundary } from "./page-module-boundary";
-import { Toast } from "./toast";
-import { installValidationToasts } from "./validation-toast";
-import { useLive, Notifications } from "./live";
+import { PageModuleLoading, PageModuleBoundary } from "./shared/page-module-boundary";
+import { Toast } from "./shared/toast";
+import { installValidationToasts } from "./shared/validation-toast";
+import { useLive, Notifications } from "./shared/live";
 import { createRoot } from "react-dom/client";
-import { SystemTooltips } from "./system-tooltips";
-import { observePlaceholderAlignment } from "./placeholder-alignment";
+import { SystemTooltips } from "./shared/system-tooltips";
+import { observePlaceholderAlignment } from "./shared/placeholder-alignment";
 import {
   AlertCircle,
   Check,
@@ -50,7 +50,7 @@ import {
   HeartPulse,
   KeyRound,
 } from "lucide-react";
-import "./fonts.css";
+import "./shared/fonts.css";
 import {
   api,
   ApiError,
@@ -61,48 +61,48 @@ import {
   setApplicationScope,
   type Actor,
   type Row,
-} from "./api";
+} from "./shared/api";
 import {
   clearSessionSnapshot,
   readSessionSnapshot,
   saveSessionSnapshot,
-} from "./session-snapshot";
-import { clearMessageFileCache } from "./message-file-cache";
-import { dictionary, displayLocale, type Lang } from "./i18n";
-import { AppContext, State, day, useApp, useResource } from "./ui";
-import { ApplicationBoundary, ApplicationScope } from "./application-access";
-import { Login, PasswordChange, PolicyAcknowledgement } from "./auth";
+} from "./shared/session-snapshot";
+import { clearMessageFileCache } from "./messages/message-file-cache";
+import { dictionary, displayLocale, type Lang } from "./shared/i18n";
+import { AppContext, State, day, useApp, useResource } from "./shared/ui";
+import { ApplicationBoundary, ApplicationScope } from "./access/application-access";
+import { Login, PasswordChange, PolicyAcknowledgement } from "./shared/auth";
 import {
   PageHeading,
   PageHeadingScope,
   WorkspaceHeadingDate,
   workspacePageDescription,
-} from "./page-heading";
-import { guardianPageDescription } from "./guardian-page-description";
-import { SystemBrand } from "./system-brand";
-import { SystemHeader } from "./system-header";
-import { WorkspaceSwitcher } from "./workspace-switcher";
+} from "./shared/page-heading";
+import { guardianPageDescription } from "./guardian/guardian-page-description";
+import { SystemBrand } from "./shared/system-brand";
+import { SystemHeader } from "./shared/system-header";
+import { WorkspaceSwitcher } from "./workspaces/workspace-switcher";
 import {
   getPWAInstallState,
   subscribePWAInstallState,
   takePWAInstallPrompt,
   registerPWAUpdates,
   type PWAUpdateState,
-} from "./pwa-install";
-import Modal from "./modal";
-import { DataLoadingIndicator } from "./data-loading-indicator";
+} from "./shared/pwa-install";
+import Modal from "./shared/modal";
+import { DataLoadingIndicator } from "./shared/data-loading-indicator";
 import { version as systemVersion } from "../package.json";
-import { Landing } from "./landing";
-import { GuardianPortalUnavailable } from "./portal-entry";
-import { AdministrationHome } from "./administration-home";
-import { ReceptionShell } from "./reception-shell";
-import { RegistrationSourcesProvider } from "./registration-sources";
-import { PaymentMethodsProvider } from "./payment-methods";
-import { receptionAliases } from "./reception-model";
+import { Landing } from "./guardian/landing";
+import { GuardianPortalUnavailable } from "./shared/portal-entry";
+import { AdministrationHome } from "./administration/administration-home";
+import { ReceptionShell } from "./reception/reception-shell";
+import { RegistrationSourcesProvider } from "./registration/registration-sources";
+import { PaymentMethodsProvider } from "./finance/payment-methods";
+import { receptionAliases } from "./reception/reception-model";
 import {
   sanitizeReceptionDrafts,
   type ReceptionDraft,
-} from "./reception-state";
+} from "./reception/reception-state";
 import {
   activeWorkspaceRole,
   administratorWorkspaces,
@@ -120,127 +120,127 @@ import {
   workspaceApplicationScope,
   type WorkspaceLocation,
   type StaffWorkspaceRole,
-} from "./workspace-model";
+} from "./workspaces/workspace-model";
 import "./style.css";
-import "./landing.css";
-import "./workspace-shell.css";
-import "./family-workspace.css";
-import { FamilyMenuClinic, FamilyMenuToday } from "./family-menu";
-import "./system-header.css";
-import "./design-system.css";
-import "./patient-directory.css";
-import "./system-theme.css";
-import "./page-heading.css";
-import "./system-messages.css";
-import "./placeholder-alignment.css";
-import "./empty-states.css";
-import "./scrollbars.css";
-import "./system-toggle.css";
-import { useActiveWorkspaceRole } from "./active-workspace";
-import { useLineSeparators } from "./line-separators";
-import { projectApplicationActor } from "./permissions";
-import { useDeviceClass } from "./device-class";
+import "./guardian/landing.css";
+import "./workspaces/workspace-shell.css";
+import "./guardian/family-workspace.css";
+import { FamilyMenuClinic, FamilyMenuToday } from "./guardian/family-menu";
+import "./shared/system-header.css";
+import "./shared/design-system.css";
+import "./patients/patient-directory.css";
+import "./shared/system-theme.css";
+import "./shared/page-heading.css";
+import "./shared/system-messages.css";
+import "./shared/placeholder-alignment.css";
+import "./shared/empty-states.css";
+import "./shared/scrollbars.css";
+import "./shared/system-toggle.css";
+import { useActiveWorkspaceRole } from "./workspaces/active-workspace";
+import { useLineSeparators } from "./shared/line-separators";
+import { projectApplicationActor } from "./access/permissions";
+import { useDeviceClass } from "./shared/device-class";
 import {
   TouchBackButton,
   TouchNavigation,
   adminTouchTabs,
   pinTouchItems,
   type TouchMoreAction,
-} from "./touch-shell";
-import { installTouchTables } from "./touch-tables";
-import { MessagesNavBadge } from "./messages-badge";
-import { guardianFeatureAccess, guardianPageAccess } from "./guardian-permissions";
-import { GuardianSelectionEmpty } from "./guardian-patient-context";
+} from "./touch/touch-shell";
+import { installTouchTables } from "./touch/touch-tables";
+import { MessagesNavBadge } from "./messages/messages-badge";
+import { guardianFeatureAccess, guardianPageAccess } from "./guardian/guardian-permissions";
+import { GuardianSelectionEmpty } from "./guardian/guardian-patient-context";
 
 // Declare at module scope so navigation preserves component identities and drafts.
 // First-run setup is shown once per installation, so it stays out of the
 // initial bundle that every sign-in and page load pays for.
 const Setup = lazyPage("clinic-setup", "Setup", () =>
-  import("./clinic-setup").then((m) => ({ default: m.Setup })),
+  import("./clinic-settings/clinic-setup").then((m) => ({ default: m.Setup })),
 );
 const StaffHome = lazyPage("staff-home", "StaffHome", () =>
-  import("./staff-home").then((m) => ({ default: m.StaffHome })),
+  import("./workspaces/staff-home").then((m) => ({ default: m.StaffHome })),
 );
 const ReceptionHome = lazyPage("reception-home", "ReceptionHome", () =>
-  import("./reception-home").then((m) => ({ default: m.ReceptionHome })),
+  import("./reception/reception-home").then((m) => ({ default: m.ReceptionHome })),
 );
 const AccountProfile = lazyPage("account-profile", "AccountProfile", () =>
-  import("./account-profile").then((m) => ({ default: m.AccountProfile })),
+  import("./accounts/account-profile").then((m) => ({ default: m.AccountProfile })),
 );
 const Appointments = lazyPage("operations", "Appointments", () =>
-  import("./operations").then((m) => ({ default: m.Appointments })),
+  import("./shared/operations").then((m) => ({ default: m.Appointments })),
 );
 const GuardianBookingRequests = lazyPage(
   "guardian-booking-requests",
   "GuardianBookingRequests",
   () =>
-    import("./guardian-booking-requests").then((m) => ({
+    import("./guardian/guardian-booking-requests").then((m) => ({
       default: m.GuardianBookingRequests,
     })),
 );
 const Patients = lazyPage("operations", "Patients", () =>
-  import("./operations").then((m) => ({ default: m.Patients })),
+  import("./shared/operations").then((m) => ({ default: m.Patients })),
 );
 const Queue = lazyPage("operations", "Queue", () =>
-  import("./operations").then((m) => ({ default: m.Queue })),
+  import("./shared/operations").then((m) => ({ default: m.Queue })),
 );
 const PatientFile = lazyPage("patient-file", "PatientFile", () =>
-  import("./patient-file").then((m) => ({ default: m.PatientFile })),
+  import("./patients/patient-file").then((m) => ({ default: m.PatientFile })),
 );
 const PatientMerge = lazyPage("patient-merge", "PatientMerge", () =>
-  import("./patient-merge").then((m) => ({ default: m.PatientMerge })),
+  import("./patients/patient-merge").then((m) => ({ default: m.PatientMerge })),
 );
 const Clinical = lazyPage("clinical", "Clinical", () =>
-  import("./clinical").then((m) => ({ default: m.Clinical })),
+  import("./clinical/clinical").then((m) => ({ default: m.Clinical })),
 );
 const CombinedClinical = lazyPage("combined-clinical", "CombinedClinical", () =>
-  import("./combined-clinical").then((m) => ({ default: m.CombinedClinical })),
+  import("./clinical/combined-clinical").then((m) => ({ default: m.CombinedClinical })),
 );
 const Results = lazyPage("clinical", "Results", () =>
-  import("./clinical").then((m) => ({ default: m.Results })),
+  import("./clinical/clinical").then((m) => ({ default: m.Results })),
 );
 const GuardianDocuments = lazyPage(
   "guardian-documents",
   "GuardianDocuments",
   () =>
-    import("./guardian-documents").then((m) => ({
+    import("./guardian/guardian-documents").then((m) => ({
       default: m.GuardianDocuments,
     })),
 );
 const Finance = lazyPage("finance", "Finance", () =>
-  import("./finance").then((m) => ({ default: m.Finance })),
+  import("./finance/finance").then((m) => ({ default: m.Finance })),
 );
 const Profile = lazyPage("communication", "Profile", () =>
-  import("./communication").then((m) => ({ default: m.Profile })),
+  import("./messages/communication").then((m) => ({ default: m.Profile })),
 );
 const Reports = lazyPage("reports", "Reports", () =>
-  import("./reports").then((m) => ({ default: m.Reports })),
+  import("./reports/reports").then((m) => ({ default: m.Reports })),
 );
 const GuardianVisits = lazyPage("guardian-visits", "GuardianVisits", () =>
-  import("./guardian-visits").then((m) => ({ default: m.GuardianVisits })),
+  import("./guardian/guardian-visits").then((m) => ({ default: m.GuardianVisits })),
 );
 const GuardianChildren = lazyPage("guardian-children", "GuardianChildren", () =>
-  import("./guardian-children").then((m) => ({ default: m.GuardianChildren })),
+  import("./guardian/guardian-children").then((m) => ({ default: m.GuardianChildren })),
 );
 const Settings = lazyPage("settings", "Settings", () =>
-  import("./settings").then((m) => ({ default: m.Settings })),
+  import("./administration/settings").then((m) => ({ default: m.Settings })),
 );
 const AdministrationApplication = lazyPage(
   "administration-application",
   "AdministrationApplication",
   () =>
-    import("./administration-application").then((m) => ({
+    import("./administration/administration-application").then((m) => ({
       default: m.AdministrationApplication,
     })),
 );
 const ReceptionDesk = lazyPage("reception-desk", "ReceptionDesk", () =>
-  import("./reception-desk").then((m) => ({ default: m.ReceptionDesk })),
+  import("./reception/reception-desk").then((m) => ({ default: m.ReceptionDesk })),
 );
 const ReceptionBookingRequests = lazyPage(
   "reception-booking-requests",
   "ReceptionBookingRequests",
   () =>
-    import("./reception-booking-requests").then((m) => ({
+    import("./reception/reception-booking-requests").then((m) => ({
       default: m.ReceptionBookingRequests,
     })),
 );
@@ -248,15 +248,15 @@ const ReceptionGuardianPortal = lazyPage(
   "reception-guardian-portal",
   "ReceptionGuardianPortal",
   () =>
-    import("./reception-guardian-portal").then((m) => ({
+    import("./reception/reception-guardian-portal").then((m) => ({
       default: m.ReceptionGuardianPortal,
     })),
 );
 const GuardianHome = lazyPage("guardian-home", "GuardianHome", () =>
-  import("./guardian-home").then((m) => ({ default: m.GuardianHome })),
+  import("./guardian/guardian-home").then((m) => ({ default: m.GuardianHome })),
 );
 const Messages = lazyPage("messages", "Messages", () =>
-  import("./messages").then((m) => ({ default: m.Messages })),
+  import("./messages/messages").then((m) => ({ default: m.Messages })),
 );
 // The header shows the account name written in the interface language and
 // falls back to the other language only when that name is empty.
@@ -365,7 +365,7 @@ function App() {
     surface: "work",
     page: "dashboard",
   });
-  const drafts = useRef<Record<string, import("./ui").ClinicalDraft>>({});
+  const drafts = useRef<Record<string, import("./shared/ui").ClinicalDraft>>({});
   const receptionDrafts = useRef<Record<string, ReceptionDraft>>({});
   const [receptionAccessPending, setReceptionAccessPending] = useState(false);
   useEffect(() => {

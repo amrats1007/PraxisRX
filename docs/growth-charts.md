@@ -14,7 +14,7 @@ also shows both scores, reference edition and unavailable reasons. Draft
 scores are explicitly marked **Unsaved preview**, recompute while editing and
 revert on cancellation. Switching references never changes observations.
 
-`web/src/growth-score-data.json` is a separate exact-age package with 20 tables.
+`web/src/growth/growth-score-data.json` is a separate exact-age package with 20 tables.
 Original publisher bytes and a source manifest are retained under
 `internal/growth/data/score-sources/`; Git does not normalize those CSV/SAS
 files. Each source has its URL and SHA-256. WHO source/program acquisition time
@@ -81,7 +81,7 @@ Primary algorithm references: [CDC LMS data and published example](https://www.c
 
 ## Offline references
 
-`web/src/growth-reference-data.json` contains 30 sex-specific LMS tables from
+`web/src/growth/growth-reference-data.json` contains 30 sex-specific LMS tables from
 WHO 2006, WHO 2007 and CDC 2000. Every table records its official source URL,
 SHA-256, age limits in months and length/height posture. No remote requests are
 made when the chart is used. Reference lines are P3, P10, P50, P90 and P97,

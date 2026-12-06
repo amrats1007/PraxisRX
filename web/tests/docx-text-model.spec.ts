@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { deflateRawSync } from "node:zlib";
-import { DocxTextError, docxPlanDocument, readDocx } from "../src/docx-text";
+import { DocxTextError, docxPlanDocument, readDocx } from "../src/shared/docx-text";
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;

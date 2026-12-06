@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { registrationDesignFixture } from "./helpers/registration-design-fixture";
 import { openReceptionFilters } from "./helpers/reception-fixture";
-import { numericDate } from "../src/clinic-date";
+import { numericDate } from "../src/clinic-settings/clinic-date";
 
 test.use({ serviceWorkers: "block", baseURL: "http://127.0.0.1:8080" });
 

@@ -6,7 +6,7 @@ import {
   catalogWithoutInvestigation,
   filteredInvestigations,
   investigationSettingsSnapshot,
-} from "../src/investigation-settings-model";
+} from "../src/investigations/investigation-settings-model";
 
 test("confirmed absent documents use version zero but partial or malformed settings cannot discard a draft", () => {
   expect(investigationSettingsSnapshot({ _versions: {} }, "en")).toEqual({

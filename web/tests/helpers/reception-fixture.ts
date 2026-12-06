@@ -1,8 +1,8 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { openApplicationStates } from "./application-access-fixture";
 import { allAllowedHolidayAvailability } from "./holiday-availability-fixture";
-import { defaultRegistrationSources } from "../../src/registration-sources-model";
-import { defaultPaymentMethods } from "../../src/payment-methods-model";
+import { defaultRegistrationSources } from "../../src/registration/registration-sources-model";
+import { defaultPaymentMethods } from "../../src/finance/payment-methods-model";
 export const defaultIntakeSettings = {
   fields: [
     {

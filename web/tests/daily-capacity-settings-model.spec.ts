@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { scheduleWithDailyCapacity } from "../src/daily-capacity-settings-model";
+import { scheduleWithDailyCapacity } from "../src/scheduling/daily-capacity-settings-model";
 
 const schedule = {
   weeklyHours: [{ day: 0, opens: "09:00", closes: "17:00" }],

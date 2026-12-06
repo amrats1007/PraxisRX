@@ -1,8 +1,8 @@
-import { contractCommand } from "../../src/api";
+import { contractCommand } from "../../src/shared/api";
 import type {
   ApiCommandContract,
   CommandOutcome,
-} from "../../src/api-contract";
+} from "../../src/shared/api-contract";
 
 const contract = {} as ApiCommandContract<
   { version: number; enabled?: boolean },

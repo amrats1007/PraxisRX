@@ -4,7 +4,7 @@ import {
   reportPresetPeriod,
   reportToday,
   reportSearchText,
-} from "../src/report-model";
+} from "../src/reports/report-model";
 
 test("report presets follow Cairo's date and Saturday week without timezone drift", () => {
   expect(reportToday(new Date("2026-10-05T21:30:00Z"))).toBe("2026-10-06");

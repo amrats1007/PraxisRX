@@ -9,9 +9,9 @@ const script = buildSync({
     contents: `
       import React,{useState} from 'react';
       import {createRoot} from 'react-dom/client';
-      import {AppContext,Field,values} from './src/ui';
-      import {PhoneInput} from './src/contact-phone-input';
-      import {dictionary} from './src/i18n';
+      import {AppContext,Field,values} from './src/shared/ui';
+      import {PhoneInput} from './src/shared/contact-phone-input';
+      import {dictionary} from './src/shared/i18n';
       function Fixture(){
         const lang=location.hash.slice(1);
         const [controlled,setControlled]=useState('');
@@ -45,9 +45,9 @@ const script = buildSync({
 }).outputFiles[0].text;
 const styles = [
   "style.css",
-  "design-system.css",
-  "system-theme.css",
-  "phone-input.css",
+  "shared/design-system.css",
+  "shared/system-theme.css",
+  "shared/phone-input.css",
 ]
   .map((name) =>
     readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8"),

@@ -5,7 +5,7 @@ test.use({ serviceWorkers: "block", timezoneId: "America/Los_Angeles" });
 
 const code = buildSync({
   stdin: {
-    contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {RegistrationDialog} from './src/registration-dialog';import {AppContext} from './src/ui';import {dictionary} from './src/i18n';
+    contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {RegistrationDialog} from './src/registration/registration-dialog';import {AppContext} from './src/shared/ui';import {dictionary} from './src/shared/i18n';
 const drafts={current:{}};function Fixture(){const lang=document.body.dataset.lang;const [open,setOpen]=useState(false);const actor={id:'age-registration',portal:'staff',permissions:['patients.register']};return <AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor,online:true,refresh:0,epochs:{},accessRevision:0,clinicalContext:null,drafts:{current:{}},receptionDrafts:drafts,receptionAccessPending:false,changed:()=>{},notify:()=>{}}}><button onClick={()=>setOpen(true)}>Open registration</button>{open&&<RegistrationDialog clinic={{}} newPatient patientOnly initialMode="arrival" onClose={()=>setOpen(false)} onSaved={()=>setOpen(false)}/>}</AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);window.ageRegistrationDrafts=drafts;`,
     resolveDir: process.cwd(),
     loader: "tsx",
@@ -353,7 +353,7 @@ test("shared patient editor preserves estimated birth dates on unrelated edits a
   await page.goto("https://patient-age-edit.praxisrx.invalid/");
   const editorCode = buildSync({
     stdin: {
-      contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {PatientDemographics} from './src/patient-demographics';import {AppContext} from './src/ui';import {api} from './src/api';import {dictionary} from './src/i18n';
+      contents: `import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {PatientDemographics} from './src/patients/patient-demographics';import {AppContext} from './src/shared/ui';import {api} from './src/shared/api';import {dictionary} from './src/shared/i18n';
 function Fixture(){const [patient,setPatient]=useState({id:'estimated-child',name:'Synthetic estimated child',dob:'2027-10-11',dobEstimated:true,gender:'female',phone:'01000000001',address:'Synthetic home',version:4,guardians:[],contacts:[],temporary:false});return <AppContext.Provider value={{lang:'en',t:key=>dictionary.en[key]||key,actor:{id:'editor',portal:'staff',permissions:['patients.register']},online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false,receptionDrafts:{current:{}},drafts:{current:{}},changed:()=>{},notify:()=>{}}}><PatientDemographics key={patient.version} patient={patient} hideIdentityStatus submitLabel="Save Changes" onSubmit={async values=>setPatient(await api('/staff/patients/'+patient.id,'PUT',{...values,version:patient.version}))}/><output aria-label="Saved patient version">{patient.version}</output></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
       resolveDir: process.cwd(),
       loader: "tsx",

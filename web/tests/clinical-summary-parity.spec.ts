@@ -10,11 +10,11 @@ const script = buildSync({
     loader: "tsx",
     contents: `import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ClinicalPatientSummary} from './src/clinical-patient-summary';
-import {AppContext} from './src/ui';
-import {dictionary} from './src/i18n';
-import {setLanguage} from './src/api';
-import {pendingDataLoads} from './src/data-loading';
+import {ClinicalPatientSummary} from './src/clinical/clinical-patient-summary';
+import {AppContext} from './src/shared/ui';
+import {dictionary} from './src/shared/i18n';
+import {setLanguage} from './src/shared/api';
+import {pendingDataLoads} from './src/shared/data-loading';
 const config=JSON.parse(document.getElementById('fixture-data').textContent);
 const lang=document.documentElement.lang;setLanguage(lang);
 window.summaryPendingDataLoads=pendingDataLoads;
@@ -38,15 +38,15 @@ createRoot(document.getElementById('root')).render(<Fixture/>);`,
 
 const styles = [
   "style.css",
-  "design-system.css",
-  "clinical-overview.css",
-  "clinical-history-summary.css",
-  "clinical-details-modal.css",
-  "clinical-tab-history.css",
-  "clinical-history-test-card.css",
-  "clinical-investigations.css",
-  "modal.css",
-  "action-button.css",
+  "shared/design-system.css",
+  "clinical/clinical-overview.css",
+  "clinical/clinical-history-summary.css",
+  "clinical/clinical-details-modal.css",
+  "clinical/clinical-tab-history.css",
+  "clinical/clinical-history-test-card.css",
+  "clinical/clinical-investigations.css",
+  "shared/modal.css",
+  "shared/action-button.css",
 ]
   .map((file) =>
     readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"),

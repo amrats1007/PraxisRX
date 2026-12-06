@@ -4,8 +4,8 @@ import {
   lmsZScore,
   normalPercentile,
   interpolateLMS,
-} from "../src/growth-score-model";
-import scoreData from "../src/growth-score-data.json" with { type: "json" };
+} from "../src/growth/growth-score-model";
+import scoreData from "../src/growth/growth-score-data.json" with { type: "json" };
 
 const input = {
   reference: "who",

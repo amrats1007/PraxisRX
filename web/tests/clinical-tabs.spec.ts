@@ -5,7 +5,7 @@ import { examinationSettingsFixture } from "./helpers/examination-settings-fixtu
 import {
   resolveClinicalTabs,
   initialClinicalTab,
-} from "../src/clinical-tabs-model";
+} from "../src/clinical/clinical-tabs-model";
 
 test.use({ serviceWorkers: "block" });
 

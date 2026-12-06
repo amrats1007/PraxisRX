@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { buildSync } from "esbuild";
-import { visitDateValue } from "../src/visit-date";
-import { fileDate } from "../src/patient-file-date";
+import { visitDateValue } from "../src/visits/visit-date";
+import { fileDate } from "../src/patients/patient-file-date";
 
 const cases = [
   {
@@ -69,7 +69,7 @@ const script = buildSync({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
-    contents: `import React from 'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/ui';import{dictionary}from'./src/i18n';import{fileVisitDate}from'./src/patient-file-visits';import{PatientVisitHistory}from'./src/patient-visit-history';import{PatientVisitDetails}from'./src/patient-visit-details';
+    contents: `import React from 'react';import{createRoot}from'react-dom/client';import{AppContext}from'./src/shared/ui';import{dictionary}from'./src/shared/i18n';import{fileVisitDate}from'./src/patients/patient-file-visits';import{PatientVisitHistory}from'./src/patients/patient-visit-history';import{PatientVisitDetails}from'./src/patients/patient-visit-details';
 const lang=document.documentElement.lang;const visits=window.dateVisits;const context={lang,t:k=>dictionary[lang][k]||k,actor:{id:'reader',portal:'staff',permissions:['clinical.read']},online:true,refresh:0,epochs:{},accessRevision:0,receptionAccessPending:false};
 createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}><PatientVisitHistory patientId="p" onVisit={()=>{}}/>{visits.map(visit=><section key={visit.id} data-date-case={visit.id}><output>{fileVisitDate(visit,lang)}</output><PatientVisitDetails visit={visit} clinic={{}} showMeasurements={false} now={0}/></section>)}</AppContext.Provider>);`,
   },

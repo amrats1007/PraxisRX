@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import ts from "typescript";
-import { dictionary } from "../src/i18n";
-import { emptyMessages } from "../src/empty-messages";
+import { dictionary } from "../src/shared/i18n";
+import { emptyMessages } from "../src/shared/empty-messages";
 
 test("Arabic and English dictionaries have the same nonempty translations", () => {
   expect(Object.keys(dictionary.en).sort()).toEqual(

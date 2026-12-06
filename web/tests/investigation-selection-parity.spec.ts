@@ -9,10 +9,10 @@ const script = buildSync({
     contents: `
       import React from 'react';
       import {createRoot} from 'react-dom/client';
-      import {TestRequestForm} from './src/clinical-investigations';
-      import {AppContext} from './src/ui';
-      import {ApplicationScope} from './src/application-access';
-      import {dictionary} from './src/i18n';
+      import {TestRequestForm} from './src/clinical/clinical-investigations';
+      import {AppContext} from './src/shared/ui';
+      import {ApplicationScope} from './src/access/application-access';
+      import {dictionary} from './src/shared/i18n';
       const lang=document.documentElement.lang;
       const actor={id:'doctor',portal:'staff',permissions:['clinical.create']};
       createRoot(document.getElementById('root')).render(

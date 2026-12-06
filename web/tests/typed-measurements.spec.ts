@@ -5,7 +5,7 @@ import {
   initialLinkedMeasurementValues,
   measurementLinkedDetails,
   registrationMeasurements,
-} from "../src/intake-measurements";
+} from "../src/measurements/intake-measurements";
 
 const fields = [
   { key: "chiefComplaint", type: "textarea" },

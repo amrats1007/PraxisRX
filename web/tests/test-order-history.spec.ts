@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import {
   groupTestOrdersByVisit,
   pendingVisitTestGroups,
-} from "../src/test-order-history";
-import { clinicalHistoryEntries } from "../src/clinical-tab-history-model";
-import { fileDate } from "../src/patient-file-date";
+} from "../src/investigations/test-order-history";
+import { clinicalHistoryEntries } from "../src/clinical/clinical-tab-history-model";
+import { fileDate } from "../src/patients/patient-file-date";
 
 test("test result visit headings agree with history strips across midnight and late registration", () => {
   const visits = [

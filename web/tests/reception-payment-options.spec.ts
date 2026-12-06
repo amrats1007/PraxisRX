@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
-import { defaultPaymentMethods } from "../src/payment-methods-model";
+import { defaultPaymentMethods } from "../src/finance/payment-methods-model";
 
 test.use({ serviceWorkers: "block" });
 const code = buildSync({
@@ -10,11 +10,11 @@ const code = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {RegistrationDialog} from './src/registration-dialog';
-import {AppContext} from './src/ui';
+import {RegistrationDialog} from './src/registration/registration-dialog';
+import {AppContext} from './src/shared/ui';
 
-import {PaymentMethodsProvider} from './src/payment-methods';
-import {dictionary} from './src/i18n';
+import {PaymentMethodsProvider} from './src/finance/payment-methods';
+import {dictionary} from './src/shared/i18n';
 const drafts={current:{}};
 const patient={id:'child-a',name:'Synthetic child',dob:'2022-02-15',gender:'female',phone:'01000000001',version:1};
 const clinic={visitTypes:[{id:'exam',nameAr:'\u0643\u0634\u0641',nameEn:'Examination',enabled:true,priceMinor:2500}]};

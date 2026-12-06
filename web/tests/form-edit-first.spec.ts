@@ -7,8 +7,8 @@ const code = buildSync({
     contents: `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {CommandForm,AppContext} from './src/ui';
-import {dictionary} from './src/i18n';
+import {CommandForm,AppContext} from './src/shared/ui';
+import {dictionary} from './src/shared/i18n';
 function Fixture(){
   const [record,setRecord]=useState('a'),[access,setAccess]=useState(0),[online,setOnline]=useState(true),[permission,setPermission]=useState(true),[writes,setWrites]=useState([]),[error,setError]=useState('');
   const lang=document.body.dataset.lang;
