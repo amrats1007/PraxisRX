@@ -1,5 +1,4 @@
 import { useOperationFeedback } from "./operation-feedback";
-import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
@@ -34,7 +33,7 @@ import { maxPlanDocumentBytes } from "./plan-document";
 import { PlanDocumentEditor } from "./plan-document-editor";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
-import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import { ItemEditActions, useItemEditMode } from "./form-edit-mode";
 import "./examination-settings.css";
 import "./medication-settings.css";
 import "./treatment-plan-settings.css";
@@ -80,9 +79,10 @@ function TreatmentPlanSettingsEditor({
     [, setError, reportError, inlineError] = useOperationFeedback();
   const saving = useRef(false),
     version = snapshot.version;
-  const edit = useFormEditMode(
+  const edit = useItemEditMode(
     canEdit && original.length > 0,
     JSON.stringify([actor?.id, accessRevision, version]),
+    selected,
   );
   const disabled = busy || edit.locked || !online || !applicationWritable,
     plan = plans.find((p) => p.id === selected);
@@ -98,21 +98,77 @@ function TreatmentPlanSettingsEditor({
     setPlans((all) =>
       all.map((p) => (p.id === selected ? { ...p, [key]: value } : p)),
     );
+  // Order is not one plan's setting: it saves as soon as it changes, and
+  // waits while a plan is being edited.
+  const canReorder =
+    !busy &&
+    online &&
+    applicationWritable &&
+    canEdit &&
+    !edit.active &&
+    !list.filtering;
+  const persist = async (next: Row[], previous: Row[], message: string) => {
+    if (saving.current) return false;
+    saving.current = true;
+    setBusy(true);
+    setError("");
+    setPlans(next);
+    try {
+      const result = await api<Row>(
+        "/staff/settings/clinicalMasterData",
+        "PUT",
+        { version, value: { ...snapshot.value, treatmentPlans: next } },
+      );
+      setSnapshot({ value: result.value, version: result.version });
+      setPlans(result.value.treatmentPlans || []);
+      edit.end();
+      setAnnouncement("");
+      notify(message);
+      changed();
+      return true;
+    } catch (e) {
+      setPlans(previous);
+      reportError(e);
+      return false;
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
   const move = (id: string, offset: number) => {
-    if (disabled || !canEdit || list.filtering) return;
-    setPlans((all) => {
-      const index = all.findIndex((p) => p.id === id),
-        target = index + offset;
-      if (index < 0 || target < 0 || target >= all.length) return all;
-      const next = [...all];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-    setAnnouncement(
-      ar
-        ? "تم تغيير ترتيب خطط العلاج. اضغط حفظ لاعتماد الترتيب."
-        : "Treatment plan order changed. Save to apply the order.",
+    if (!canReorder) return;
+    const index = plans.findIndex((p) => p.id === id),
+      target = index + offset;
+    if (index < 0 || target < 0 || target >= plans.length) return;
+    const next = [...plans];
+    [next[index], next[target]] = [next[target], next[index]];
+    void persist(
+      next,
+      plans,
+      ar ? "تم حفظ ترتيب خطط العلاج" : "Treatment plan order saved",
     );
+  };
+  const cancel = () => {
+    setPlans(original);
+    setSelected((id) =>
+      original.some((item) => item.id === id) ? id : undefined,
+    );
+    setAnnouncement("");
+    setError("");
+    edit.end();
+  };
+  // Deleting a saved plan saves at once; an unsaved one is only dropped.
+  const remove = async () => {
+    if (!savedPlan) return cancel();
+    const next = original.filter((p) => p.id !== selected);
+    if (
+      await persist(
+        next,
+        original,
+        ar ? "تم حذف خطة العلاج" : "Treatment plan deleted",
+      )
+    )
+      setSelected(undefined);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -130,27 +186,11 @@ function TreatmentPlanSettingsEditor({
       );
       return;
     }
-    saving.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api<Row>(
-        "/staff/settings/clinicalMasterData",
-        "PUT",
-        { version, value: { ...snapshot.value, treatmentPlans: plans } },
-      );
-      setSnapshot({ value: result.value, version: result.version });
-      setPlans(result.value.treatmentPlans || []);
-      edit.end();
-      setAnnouncement("");
-      notify(ar ? "تم حفظ خطط العلاج الجاهزة" : "Ready treatment plans saved");
-      changed();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      saving.current = false;
-      setBusy(false);
-    }
+    await persist(
+      plans,
+      plans,
+      ar ? "تم حفظ خطة العلاج" : "Treatment plan saved",
+    );
   };
   const [importing, setImporting] = useState(false);
   // Copies a Word document's text into the selected plan; names left empty
@@ -266,7 +306,7 @@ function TreatmentPlanSettingsEditor({
               rowLabel={planName}
               rowSelectClassName="treatment-plan-select"
               onSelect={(item) => setSelected(item.id)}
-              selectionDisabled={busy}
+              selectionDisabled={busy || edit.active}
               emptyContext={
                 list.filtering
                   ? "administrationRecordSearch"
@@ -296,10 +336,10 @@ function TreatmentPlanSettingsEditor({
                     !online ||
                     !canAdd ||
                     !applicationWritable ||
+                    edit.active ||
                     plans.length >= 2000
                   }
                   onClick={() => {
-                    edit.begin();
                     list.reset();
                     const p = {
                       id: crypto.randomUUID(),
@@ -310,6 +350,7 @@ function TreatmentPlanSettingsEditor({
                     };
                     setPlans((all) => [...all, p]);
                     setSelected(p.id);
+                    edit.begin(p.id);
                   }}
                 >
                   <Plus size={17} aria-hidden="true" />
@@ -345,9 +386,7 @@ function TreatmentPlanSettingsEditor({
                               aria-label={label}
                               data-tooltip={label}
                               disabled={
-                                disabled ||
-                                !canEdit ||
-                                list.filtering ||
+                                !canReorder ||
                                 index + offset < 0 ||
                                 index + offset >= plans.length
                               }
@@ -500,15 +539,21 @@ function TreatmentPlanSettingsEditor({
                   data-action="delete"
                   type="button"
                   disabled={disabled || (!canDelete && savedPlan)}
-                  onClick={() => {
-                    setPlans((all) => all.filter((p) => p.id !== selected));
-                    setSelected(undefined);
-                  }}
+                  onClick={() => void remove()}
                 >
                   <Trash2 size={17} />
                   {ar ? "حذف" : "Delete"}
                 </button>
               </div>
+              <ItemEditActions
+                lang={lang}
+                edit={edit}
+                busy={busy}
+                disabled={!online || !applicationWritable}
+                canEdit={canEdit}
+                onBegin={() => setError("")}
+                onCancel={cancel}
+              />
             </Card>
           ) : (
             <AdministrationRecordPrompt
@@ -524,49 +569,6 @@ function TreatmentPlanSettingsEditor({
             </AdministrationRecordPrompt>
           )}
         </AdministrationEditorLayout>
-        <div className="form-actions admin-form-actions medication-form-actions">
-          <div className="medication-edit-actions">
-            {edit.locked ? (
-              <FormEditButton
-                lang={lang}
-                disabled={busy || !online}
-                onClick={edit.begin}
-              />
-            ) : (
-              <>
-                <ActionButton
-                  action="save"
-                  className="primary"
-                  disabled={disabled}
-                  type="submit"
-                >
-                  {ar ? "حفظ" : "Save"}
-                </ActionButton>
-                {edit.saved && (
-                  <ActionButton
-                    action="cancel"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setPlans(original);
-                      setSelected((id) =>
-                        original.some((item) => item.id === id)
-                          ? id
-                          : undefined,
-                      );
-                      list.reset();
-                      setAnnouncement("");
-                      setError("");
-                      edit.end();
-                    }}
-                  >
-                    {ar ? "إلغاء" : "Cancel"}
-                  </ActionButton>
-                )}
-              </>
-            )}
-          </div>
-        </div>
       </form>
     </div>
   );

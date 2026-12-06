@@ -1,5 +1,4 @@
 import { useOperationFeedback } from "./operation-feedback";
-import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import {
@@ -25,7 +24,7 @@ import { useState, useRef, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, Pill } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
-import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import { ItemEditActions, useItemEditMode } from "./form-edit-mode";
 import "./examination-settings.css";
 import "./prescription.css";
 import "./medication-settings.css";
@@ -104,38 +103,15 @@ function MedicationSettingsEditor({
     [announcement, setAnnouncement] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError, reportError, inlineError] = useOperationFeedback();
-  const [individualDraft, setIndividualDraft] = useState<Row | null>(null);
   const saving = useRef(false),
     version = snapshot.version;
-  const savedMedicine = original.find((m) => m.id === selected);
-  const edit = useFormEditMode(
+  const edit = useItemEditMode(
     canEdit && (version > 0 || original.length > 0),
-    JSON.stringify([
-      actor?.id,
-      accessRevision,
-      version,
-    ]),
+    JSON.stringify([actor?.id, accessRevision, version]),
+    selected,
   );
-  const individualEdit = useFormEditMode(
-    true,
-    JSON.stringify([
-      actor?.id,
-      accessRevision,
-      version,
-      selected,
-    ]),
-    undefined,
-    false,
-  );
-  const individualEditing = individualEdit.editing && edit.locked && canEdit;
-  const disabled =
-      busy ||
-      (edit.locked && !individualEditing) ||
-      !online ||
-      !applicationWritable,
-    medicine = individualEditing
-      ? individualDraft
-      : medicines.find((m) => m.id === selected);
+  const disabled = busy || edit.locked || !online || !applicationWritable,
+    medicine = medicines.find((m) => m.id === selected);
   const mayEditMedicine = canEdit || !original.some((m) => m.id === selected);
   const label = (item: Row, fallback: string) =>
     item[ar ? "nameAr" : "nameEn"] ||
@@ -148,24 +124,57 @@ function MedicationSettingsEditor({
     (total, m) => total + (m.doses?.length || 0),
     0,
   );
-  const dirty =
-    JSON.stringify(medicines) !== JSON.stringify(original) ||
-    (individualEditing &&
-      JSON.stringify(individualDraft) !== JSON.stringify(savedMedicine));
+  const dirty = JSON.stringify(medicines) !== JSON.stringify(original);
+  // Order is not one medicine's setting: it saves as soon as it changes,
+  // and waits while a medicine is being edited.
+  const canReorder =
+    !busy &&
+    online &&
+    applicationWritable &&
+    canEdit &&
+    !edit.active &&
+    !list.filtering;
+  const persist = async (next: Row[], previous: Row[], message: string) => {
+    if (saving.current) return false;
+    saving.current = true;
+    setBusy(true);
+    setError("");
+    setMedicines(next);
+    try {
+      const result = await api<Row>(
+        "/staff/settings/clinicalMasterData",
+        "PUT",
+        { version, value: { ...snapshot.value, medications: next } },
+      );
+      setSnapshot({ value: result.value, version: result.version });
+      setMedicines(result.value.medications || []);
+      edit.end();
+      notify(message);
+      changed();
+      return true;
+    } catch (e) {
+      setMedicines(previous);
+      reportError(e);
+      return false;
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
   const moveMedicine = (id: string, offset: number) => {
-    if (disabled || individualEditing || !canEdit || list.filtering) return;
-    setMedicines((all) => {
-      const index = all.findIndex((m) => m.id === id),
-        target = index + offset;
-      if (index < 0 || target < 0 || target >= all.length) return all;
-      const next = [...all];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    if (!canReorder) return;
+    const index = medicines.findIndex((m) => m.id === id),
+      target = index + offset;
+    if (index < 0 || target < 0 || target >= medicines.length) return;
+    const next = [...medicines];
+    [next[index], next[target]] = [next[target], next[index]];
     setAnnouncement(
-      ar
-        ? "تم تغيير ترتيب الأدوية. اضغط حفظ لاعتماد الترتيب."
-        : "Medicine order changed. Save to apply the order.",
+      ar ? "تم تغيير ترتيب الأدوية." : "Medicine order changed.",
+    );
+    void persist(
+      next,
+      medicines,
+      ar ? "تم حفظ ترتيب الأدوية" : "Medicine order saved",
     );
   };
   const moveDose = (index: number, offset: number) => {
@@ -181,15 +190,10 @@ function MedicationSettingsEditor({
         : "Dose order changed. Save to apply the order.",
     );
   };
-  const update = (key: string, value: any) => {
-    if (individualEditing) {
-      setIndividualDraft((draft) => draft && { ...draft, [key]: value });
-    } else {
-      setMedicines((all) =>
-        all.map((m) => (m.id === selected ? { ...m, [key]: value } : m)),
-      );
-    }
-  };
+  const update = (key: string, value: any) =>
+    setMedicines((all) =>
+      all.map((m) => (m.id === selected ? { ...m, [key]: value } : m)),
+    );
   const updateDose = (index: number, key: string, value: any) =>
     update(
       "doses",
@@ -197,13 +201,32 @@ function MedicationSettingsEditor({
         i === index ? { ...d, [key]: value } : d,
       ),
     );
+  const cancel = () => {
+    setMedicines(original);
+    setSelected((id) =>
+      original.some((item) => item.id === id) ? id : undefined,
+    );
+    setAnnouncement("");
+    setError("");
+    edit.end();
+  };
+  // Deleting a saved medicine saves at once; an unsaved one is only dropped.
+  const remove = async () => {
+    if (!original.some((m) => m.id === selected)) return cancel();
+    const next = original.filter((m) => m.id !== selected);
+    if (
+      await persist(
+        next,
+        original,
+        ar ? "تم حذف الدواء" : "Medicine deleted",
+      )
+    )
+      setSelected(undefined);
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (disabled || saving.current) return;
-    const nextMedicines = individualEditing
-      ? original.map((item) => (item.id === selected ? medicine! : item))
-      : medicines;
-    const invalid = (individualEditing ? [medicine!] : nextMedicines).find(
+    const invalid = medicines.find(
       (m) =>
         !m.nameAr?.trim() ||
         !m.nameEn?.trim() ||
@@ -221,39 +244,11 @@ function MedicationSettingsEditor({
       );
       return;
     }
-    saving.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api<Row>(
-        "/staff/settings/clinicalMasterData",
-        "PUT",
-        {
-          version,
-          value: { ...snapshot.value, medications: nextMedicines },
-        },
-      );
-      setSnapshot({ value: result.value, version: result.version });
-      setMedicines(result.value.medications || []);
-      setIndividualDraft(null);
-      individualEdit.end();
-      edit.end();
-      notify(
-        individualEditing
-          ? ar
-            ? "تم حفظ الدواء وجرعاته"
-            : "Medicine and doses saved"
-          : ar
-            ? "تم حفظ الأدوية والجرعات"
-            : "Medicines and doses saved",
-      );
-      changed();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      saving.current = false;
-      setBusy(false);
-    }
+    await persist(
+      medicines,
+      medicines,
+      ar ? "تم حفظ الدواء وجرعاته" : "Medicine and doses saved",
+    );
   };
   const labels: Record<string, [string, string]> = {
     nameAr: ["الاسم بالعربية", "Arabic Name"],
@@ -303,7 +298,7 @@ function MedicationSettingsEditor({
               rowLabel={medicineName}
               rowSelectClassName="medication-select"
               onSelect={(item) => setSelected(item.id)}
-              selectionDisabled={busy || individualEditing}
+              selectionDisabled={busy || edit.active}
               emptyContext={
                 list.filtering
                   ? "administrationRecordSearch"
@@ -331,11 +326,10 @@ function MedicationSettingsEditor({
                     !online ||
                     !canAdd ||
                     !applicationWritable ||
-                    individualEditing ||
+                    edit.active ||
                     medicines.length >= 2000
                   }
                   onClick={() => {
-                    edit.begin();
                     list.reset();
                     const m = {
                       id: crypto.randomUUID(),
@@ -346,6 +340,7 @@ function MedicationSettingsEditor({
                     };
                     setMedicines((all) => [...all, m]);
                     setSelected(m.id);
+                    edit.begin(m.id);
                   }}
                 >
                   <Plus size={17} aria-hidden="true" />
@@ -374,12 +369,7 @@ function MedicationSettingsEditor({
                       name={medicineName(item)}
                       index={medicines.indexOf(item)}
                       count={medicines.length}
-                      disabled={
-                        disabled ||
-                        individualEditing ||
-                        !canEdit ||
-                        list.filtering
-                      }
+                      disabled={!canReorder}
                       onMove={(offset) => moveMedicine(item.id, offset)}
                     />
                   ),
@@ -454,69 +444,14 @@ function MedicationSettingsEditor({
                   </span>
                 </label>
                 <div className="medication-item-actions">
-                  {savedMedicine &&
-                    canEdit &&
-                    edit.locked &&
-                    (individualEditing ? (
-                      <>
-                        <ActionButton
-                          action="save"
-                          type="submit"
-                          className="primary"
-                          aria-label={ar ? "حفظ الدواء" : "Save Medicine"}
-                          disabled={disabled}
-                        >
-                          {ar ? "حفظ" : "Save"}
-                        </ActionButton>
-                        <ActionButton
-                          action="cancel"
-                          type="button"
-                          aria-label={
-                            ar ? "إلغاء تعديل الدواء" : "Cancel Medicine Edit"
-                          }
-                          disabled={busy}
-                          onClick={() => {
-                            setIndividualDraft(null);
-                            setError("");
-                            setAnnouncement("");
-                            individualEdit.end();
-                          }}
-                        >
-                          {ar ? "إلغاء" : "Cancel"}
-                        </ActionButton>
-                      </>
-                    ) : (
-                      <ActionButton
-                        action="edit"
-                        type="button"
-                        aria-label={ar ? "تعديل الدواء" : "Edit Medicine"}
-                        disabled={
-                          busy ||
-                          !online ||
-                          !applicationWritable
-                        }
-                        onClick={() => {
-                          setIndividualDraft(structuredClone(savedMedicine));
-                          setError("");
-                          individualEdit.begin();
-                        }}
-                      >
-                        {ar ? "تعديل" : "Edit"}
-                      </ActionButton>
-                    ))}
                   <button
                     data-action="delete"
                     type="button"
                     disabled={
                       disabled ||
-                      individualEditing ||
                       (!canDelete && original.some((m) => m.id === selected))
                     }
-                    onClick={() => {
-                      const all = medicines.filter((m) => m.id !== selected);
-                      setMedicines(all);
-                      setSelected(undefined);
-                    }}
+                    onClick={() => void remove()}
                   >
                     <Trash2 size={17} />
                     {ar ? "حذف" : "Delete"}
@@ -680,6 +615,28 @@ function MedicationSettingsEditor({
                   </button>
                 </div>
               </fieldset>
+              <ItemEditActions
+                lang={lang}
+                edit={edit}
+                busy={busy}
+                disabled={!online || !applicationWritable}
+                canEdit={canEdit}
+                onBegin={() => setError("")}
+                onCancel={cancel}
+                labels={
+                  ar
+                    ? {
+                        edit: "تعديل الدواء",
+                        save: "حفظ الدواء",
+                        cancel: "إلغاء تعديل الدواء",
+                      }
+                    : {
+                        edit: "Edit Medicine",
+                        save: "Save Medicine",
+                        cancel: "Cancel Medicine Edit",
+                      }
+                }
+              />
             </Card>
           ) : (
             <AdministrationRecordPrompt
@@ -693,51 +650,6 @@ function MedicationSettingsEditor({
             </AdministrationRecordPrompt>
           )}
         </AdministrationEditorLayout>
-        {!individualEditing && (
-          <div className="form-actions admin-form-actions medication-form-actions">
-            <div className="medication-edit-actions">
-              {edit.locked ? (
-                <FormEditButton
-                  lang={lang}
-                  disabled={busy || !online}
-                  onClick={edit.begin}
-                />
-              ) : (
-                <>
-                  <ActionButton
-                    action="save"
-                    className="primary"
-                    disabled={disabled}
-                    type="submit"
-                  >
-                    {ar ? "حفظ" : "Save"}
-                  </ActionButton>
-                  {edit.saved && (
-                    <ActionButton
-                      action="cancel"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setMedicines(original);
-                        setSelected((id) =>
-                          original.some((item) => item.id === id)
-                            ? id
-                            : undefined,
-                        );
-                        list.reset();
-                        setAnnouncement("");
-                        setError("");
-                        edit.end();
-                      }}
-                    >
-                      {ar ? "إلغاء" : "Cancel"}
-                    </ActionButton>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        )}
       </form>
     </div>
   );

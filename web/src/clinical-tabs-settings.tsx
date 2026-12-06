@@ -9,11 +9,10 @@ import {
 } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
-import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { toggleStateText } from "./toggle-state-text";
-import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import { ItemEditActions, useItemEditMode } from "./form-edit-mode";
 import { useOperationFeedback } from "./operation-feedback";
 import {
   useApplicationMutation,
@@ -140,9 +139,10 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
     [error, setError, reportError, inlineError] = useOperationFeedback();
   const submitting = useRef(false),
     version = values._versions?.clinicalMasterData || 0;
-  const edit = useFormEditMode(
+  const edit = useItemEditMode(
     canEdit && version > 0,
     JSON.stringify([actor?.id, accessRevision, version]),
+    selected,
   );
   const disabled = busy || edit.locked || !online || !applicationWritable;
   const tab = tabs.find((item) => item.id === selected);
@@ -162,7 +162,15 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
   );
   const visibleLabel = ar ? "ظاهرة" : "Visible";
   const hiddenLabel = ar ? "مخفية" : "Hidden";
-  const canReorder = !disabled && canEdit && !list.filtering;
+  // Order is not one tab's setting: it saves as soon as it changes, and
+  // waits while a tab is being edited.
+  const canReorder =
+    !busy &&
+    online &&
+    applicationWritable &&
+    canEdit &&
+    !edit.active &&
+    !list.filtering;
   const update = (key: keyof ClinicalTabSetting, value: any) =>
     setTabs((previous) =>
       previous.map((item) =>
@@ -171,18 +179,15 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
     );
   const move = (id: string, offset: number) => {
     if (!canReorder) return;
-    setTabs((previous) => {
-      const index = previous.findIndex((item) => item.id === id);
-      if (index < 0 || index + offset < 0 || index + offset >= previous.length)
-        return previous;
-      const next = [...previous];
-      [next[index], next[index + offset]] = [next[index + offset], next[index]];
-      return next;
-    });
+    const index = tabs.findIndex((item) => item.id === id);
+    if (index < 0 || index + offset < 0 || index + offset >= tabs.length)
+      return;
+    const next = [...tabs];
+    [next[index], next[index + offset]] = [next[index + offset], next[index]];
+    void persist(next, defaultTab, tabs);
   };
   const addTab = () => {
-    if (!canAdd) return;
-    edit.begin();
+    if (!canAdd || edit.active) return;
     const item: ClinicalTabSetting = {
       id: newCustomClinicalTabId(),
       custom: true,
@@ -205,13 +210,63 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
     setTabs((all) => [...all, item]);
     list.reset();
     setSelected(item.id);
+    edit.begin(item.id);
   };
-  const removeTab = () => {
+  const cancel = () => {
+    setTabs(original);
+    setDefaultTab(saved?.defaultTab || "");
+    if (isNew(selected)) setSelected(undefined);
+    setError("");
+    edit.end();
+  };
+  // Deleting a saved tab saves at once; an unsaved one is only dropped.
+  const removeTab = async () => {
     if (!tab?.custom) return;
-    const next = tabs.filter((item) => item.id !== tab.id);
+    if (isNew(tab.id)) return cancel();
+    const next = original.filter((item) => item.id !== tab.id);
+    const nextDefault =
+      (saved?.defaultTab || "") === tab.id ? "" : saved?.defaultTab || "";
+    if (await persist(next, nextDefault, original)) setSelected(undefined);
+  };
+  const persist = async (
+    next: ClinicalTabSetting[],
+    nextDefault: string,
+    previous: ClinicalTabSetting[],
+  ) => {
+    if (submitting.current) return false;
+    const preferred = next.find((item) => item.id === nextDefault);
+    submitting.current = true;
+    setBusy(true);
+    setError("");
     setTabs(next);
-    if (defaultTab === tab.id) setDefaultTab("");
-    setSelected(undefined);
+    setDefaultTab(nextDefault);
+    try {
+      await api("/staff/settings/clinicalMasterData", "PUT", {
+        version,
+        value: {
+          ...values.clinicalMasterData,
+          clinicalTabs: {
+            ...(preferred?.enabled ? { defaultTab: nextDefault } : {}),
+            tabs: compactTabs(next),
+          },
+        },
+      });
+      edit.end();
+      notify(
+        ar
+          ? "تم حفظ عناصر الكشف على المرضى"
+          : "Patient examination items saved",
+      );
+      changed();
+      return true;
+    } catch (e) {
+      setTabs(previous);
+      reportError(e);
+      return false;
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   };
   const enabledCount = tabs.filter((item) => item.enabled).length;
   const submit = async (event: FormEvent) => {
@@ -265,34 +320,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
         return;
       }
     }
-    const preferred = tabs.find((item) => item.id === defaultTab);
-    submitting.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      await api("/staff/settings/clinicalMasterData", "PUT", {
-        version,
-        value: {
-          ...values.clinicalMasterData,
-          clinicalTabs: {
-            ...(preferred?.enabled ? { defaultTab } : {}),
-            tabs: compactTabs(tabs),
-          },
-        },
-      });
-      edit.end();
-      notify(
-        ar
-          ? "تم حفظ عناصر الكشف على المرضى"
-          : "Patient examination items saved",
-      );
-      changed();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
+    await persist(tabs, defaultTab, tabs);
   };
   const builtin = builtinClinicalTabs.find((item) => item.id === tab?.id);
   return (
@@ -356,7 +384,7 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
               selectedId={selected}
               rowLabel={({ item }) => label(item)}
               onSelect={({ id }) => setSelected(id)}
-              selectionDisabled={busy}
+              selectionDisabled={busy || edit.active}
               emptyContext="administrationRecordSearch"
               filters={
                 <>
@@ -398,10 +426,11 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
                     return (
                       <span className="admin-record-name">
                         <strong className="clinical-tab-row-name">
-                          <Icon size={16} aria-hidden="true" />
-                          <span>
-                            <bdi>{index + 1}.</bdi> <bdi>{label(item)}</bdi>
+                          <span className="clinical-tab-row-order">
+                            {index + 1}
                           </span>
+                          <Icon size={16} aria-hidden="true" />
+                          <bdi>{label(item)}</bdi>
                         </strong>
                         <small>
                           {item.custom
@@ -654,6 +683,14 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
                   </div>
                 </AdministrationSection>
               )}
+              <ItemEditActions
+                lang={lang}
+                edit={edit}
+                busy={busy}
+                disabled={!online || !applicationWritable}
+                canEdit={canEdit}
+                onCancel={cancel}
+              />
             </Card>
           ) : (
             <AdministrationRecordPrompt
@@ -667,42 +704,6 @@ export function ClinicalTabsSettings({ values }: { values: Row }) {
             </AdministrationRecordPrompt>
           )}
         </AdministrationEditorLayout>
-        <div className="form-actions admin-form-actions">
-          {edit.locked ? (
-            <FormEditButton
-              lang={lang}
-              onClick={edit.begin}
-              disabled={busy || !online}
-            />
-          ) : (
-            <>
-              <ActionButton
-                action="save"
-                className="primary"
-                type="submit"
-                disabled={disabled}
-              >
-                {ar ? "حفظ" : "Save"}
-              </ActionButton>
-              {edit.saved && (
-                <ActionButton
-                  action="cancel"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setTabs(original);
-                    setDefaultTab(saved?.defaultTab || "");
-                    if (isNew(selected)) setSelected(undefined);
-                    setError("");
-                    edit.end();
-                  }}
-                >
-                  {ar ? "إلغاء" : "Cancel"}
-                </ActionButton>
-              )}
-            </>
-          )}
-        </div>
       </form>
     </Card>
   );

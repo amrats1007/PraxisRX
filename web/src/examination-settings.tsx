@@ -1,5 +1,4 @@
 import { useOperationFeedback } from "./operation-feedback";
-import { ActionButton } from "./action-button";
 import { RequiredMark } from "./required-mark";
 import { fieldPlaceholder } from "./field-placeholder";
 import { toggleStateText } from "./toggle-state-text";
@@ -34,7 +33,7 @@ import {
 } from "lucide-react";
 import { api, type Row } from "./api";
 import { Card, useApp } from "./ui";
-import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import { ItemEditActions, useItemEditMode } from "./form-edit-mode";
 import {
   ExaminationInput,
   examinationLabel,
@@ -147,9 +146,10 @@ function ExaminationSettingsEditor({
     [error, setError, reportError, inlineError] = useOperationFeedback();
   const submitting = useRef(false),
     version = values._versions?.clinicalMasterData || 0;
-  const edit = useFormEditMode(
+  const edit = useItemEditMode(
     canEdit && (version > 0 || original.length > 0),
     JSON.stringify([actor?.id, accessRevision, version]),
+    selected,
   );
   const disabled = busy || edit.locked || !online || !applicationWritable;
   const list = useAdministrationCatalogSearch(fields);
@@ -166,20 +166,81 @@ function ExaminationSettingsEditor({
     setFields((previous) =>
       previous.map((f) => (f.id === selected ? { ...f, [key]: value } : f)),
     );
+  // Order is not one field's setting: it saves as soon as it changes, and
+  // waits while a field is being edited.
+  const canReorder =
+    !busy &&
+    online &&
+    applicationWritable &&
+    canEdit &&
+    !edit.active &&
+    !list.filtering;
   const move = (id: string, offset: number) => {
-    if (disabled || !canEdit || list.filtering) return;
-    setFields((previous) => {
-      const index = previous.findIndex((f) => f.id === id);
-      if (index < 0 || index + offset < 0 || index + offset >= previous.length)
-        return previous;
-      const next = [...previous];
-      [next[index], next[index + offset]] = [next[index + offset], next[index]];
-      return next;
-    });
+    if (!canReorder) return;
+    const index = fields.findIndex((f) => f.id === id);
+    if (index < 0 || index + offset < 0 || index + offset >= fields.length)
+      return;
+    const next = [...fields];
+    [next[index], next[index + offset]] = [next[index + offset], next[index]];
+    void persist(next, fields);
+  };
+  const cancel = () => {
+    setFields(original);
+    setSelected((id) =>
+      original.some((item) => item.id === id) ? id : undefined,
+    );
+    setError("");
+    edit.end();
+  };
+  // Deleting a saved field saves at once; an unsaved one is only dropped.
+  const remove = async () => {
+    if (!original.some((f) => f.id === selected)) return cancel();
+    const next = original.filter((f) => f.id !== selected);
+    if (await persist(next, original)) setSelected(undefined);
+  };
+  const persist = async (next: Row[], previous: Row[]) => {
+    if (submitting.current) return false;
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    setFields(next);
+    try {
+      await api("/staff/settings/clinicalMasterData", "PUT", {
+        version,
+        value: {
+          ...values.clinicalMasterData,
+          [catalogKey]: medicalHistory
+            ? mergeHistoryFieldDefinitions(allOriginal, next, ownsHistoryField)
+            : next,
+        },
+      });
+      edit.end();
+      notify(
+        vaccinationMode
+          ? ar
+            ? "تم حفظ بنود التطعيم"
+            : "Vaccination fields saved"
+          : medicalHistory
+            ? ar
+              ? "تم حفظ بنود التاريخ المرضى"
+              : "Medical history fields saved"
+            : ar
+              ? "تم حفظ بنود الفحص"
+              : "Examination fields saved",
+      );
+      changed();
+      return true;
+    } catch (e) {
+      setFields(previous);
+      reportError(e);
+      return false;
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   };
   const add = () => {
-    if (!canAdd) return;
-    edit.begin();
+    if (!canAdd || edit.active) return;
     const item = {
       id: crypto.randomUUID(),
       nameAr: "",
@@ -192,6 +253,7 @@ function ExaminationSettingsEditor({
     list.reset();
     setFields([...fields, item]);
     setSelected(item.id);
+    edit.begin(item.id);
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -225,44 +287,7 @@ function ExaminationSettingsEditor({
       setError(examinationConditionProblem(fields, unlinked, ar));
       return;
     }
-    submitting.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      await api("/staff/settings/clinicalMasterData", "PUT", {
-        version,
-        value: {
-          ...values.clinicalMasterData,
-          [catalogKey]: medicalHistory
-            ? mergeHistoryFieldDefinitions(
-                allOriginal,
-                fields,
-                ownsHistoryField,
-              )
-            : fields,
-        },
-      });
-      edit.end();
-      notify(
-        vaccinationMode
-          ? ar
-            ? "تم حفظ بنود التطعيم"
-            : "Vaccination fields saved"
-          : medicalHistory
-            ? ar
-              ? "تم حفظ بنود التاريخ المرضى"
-              : "Medical history fields saved"
-            : ar
-              ? "تم حفظ بنود الفحص"
-              : "Examination fields saved",
-      );
-      changed();
-    } catch (e) {
-      reportError(e);
-    } finally {
-      submitting.current = false;
-      setBusy(false);
-    }
+    await persist(fields, fields);
   };
   return (
     <div
@@ -301,7 +326,7 @@ function ExaminationSettingsEditor({
               listKey={list.listKey}
               selectedId={selected}
               onSelect={(item) => setSelected(item.id)}
-              selectionDisabled={busy}
+              selectionDisabled={busy || edit.active}
               rowLabel={fieldName}
               emptyContext={
                 list.filtering ? "administrationRecordSearch" : emptyContext
@@ -370,7 +395,7 @@ function ExaminationSettingsEditor({
                                     key={offset}
                                     type="button"
                                     disabled={
-                                      disabled ||
+                                      !canReorder ||
                                       target < 0 ||
                                       target >= fields.length
                                     }
@@ -632,11 +657,7 @@ function ExaminationSettingsEditor({
                       disabled ||
                       (!canDelete && original.some((f) => f.id === selected))
                     }
-                    onClick={() => {
-                      const next = fields.filter((f) => f.id !== selected);
-                      setFields(next);
-                      setSelected(undefined);
-                    }}
+                    onClick={() => void remove()}
                   >
                     <Trash2 size={17} />
                     {ar ? "حذف" : "Delete"}
@@ -670,6 +691,14 @@ function ExaminationSettingsEditor({
                   </>
                 )}
               </AdministrationSection>
+              <ItemEditActions
+                lang={lang}
+                edit={edit}
+                busy={busy}
+                disabled={!online || !applicationWritable}
+                canEdit={canEdit}
+                onCancel={cancel}
+              />
             </Card>
           ) : (
             <AdministrationRecordPrompt
@@ -689,43 +718,6 @@ function ExaminationSettingsEditor({
             </AdministrationRecordPrompt>
           )}
         </AdministrationEditorLayout>
-        <div className="form-actions admin-form-actions">
-          {edit.locked ? (
-            <FormEditButton
-              lang={lang}
-              onClick={edit.begin}
-              disabled={busy || !online}
-            />
-          ) : (
-            <>
-              <ActionButton
-                action="save"
-                className="primary"
-                type="submit"
-                disabled={disabled}
-              >
-                {ar ? "حفظ" : "Save"}
-              </ActionButton>
-              {edit.saved && (
-                <ActionButton
-                  action="cancel"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setFields(original);
-                    setSelected((id) =>
-                      original.some((item) => item.id === id) ? id : undefined,
-                    );
-                    setError("");
-                    edit.end();
-                  }}
-                >
-                  {ar ? "إلغاء" : "Cancel"}
-                </ActionButton>
-              )}
-            </>
-          )}
-        </div>
       </form>
     </div>
   );

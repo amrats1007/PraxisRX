@@ -31,6 +31,33 @@
 .account-access-actions > .form-actions {
   margin-block-start: var(--space-4, 1rem);
 }
+/* Edit (and Save/Cancel) at the start, activation at the end, one line. */
+.account-access-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+  margin-block-start: var(--space-4, 1rem);
+  padding-block-start: var(--space-4, 1rem);
+  border-block-start: 1px solid var(--border);
+}
+.account-access-action-row > div:empty {
+  display: none;
+}
+.account-access-action-row .form-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.account-access-activation {
+  margin-inline-start: auto;
+}
+.account-access-activation button[data-action="deactivate"] {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: var(--surface);
+}
 
 /* Two-step account creation */
 .account-create-steps {

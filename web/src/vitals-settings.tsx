@@ -15,7 +15,13 @@ import {
 } from "./administration-record-list";
 import "./administration-catalogs.css";
 import { emptyDataText } from "./i18n";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   Calculator,
   ClipboardList,
@@ -31,7 +37,7 @@ import {
 } from "lucide-react";
 import Modal from "./modal";
 import { list, type Row } from "./api";
-import { FormEditButton, useFormEditMode } from "./form-edit-mode";
+import { ItemEditActions, useItemEditMode } from "./form-edit-mode";
 import { Card, useApp } from "./ui";
 import { ToggleState } from "./toggle-state";
 import "./vitals-settings.css";
@@ -146,9 +152,16 @@ function VitalsSettingsEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError, reportError, inlineError] = useOperationFeedback();
   const submitting = useRef(false);
-  const edit = useFormEditMode(
+  // The complaint form is one item; each custom measurement is another.
+  const currentItemId =
+    section === "complaint"
+      ? rows.find((entry) => entry.field.key === "chiefComplaint")?.id
+      : selectedId;
+  const edit = useItemEditMode(
     version > 0 || original.length > 0,
     JSON.stringify([actor?.id, accessRevision, version]),
+    currentItemId,
+    "vitals",
   );
   const applicationWritable = useApplicationMutation("vitals");
   const createAllowed = useApplicationMinimum(2, "vitals");
@@ -210,7 +223,7 @@ function VitalsSettingsEditor({
     setRequirement("");
   };
   const add = () => {
-    if (unavailable || !canAdd) return;
+    if (unavailable || !canAdd || edit.active) return;
     const entry = {
       id: crypto.randomUUID(),
       field: {
@@ -224,6 +237,7 @@ function VitalsSettingsEditor({
     setRows([...rows, entry]);
     clearFilters();
     selectMeasurement(entry);
+    edit.begin(entry.id);
   };
   const updateEntry = (id: string, patch: Row) => {
     setRows((current) =>
@@ -237,7 +251,11 @@ function VitalsSettingsEditor({
   const update = (patch: Row) => {
     if (selected) updateEntry(selected.id, patch);
   };
-  const requirementToggle = (entry: Entry, disabled: boolean) => {
+  const requirementToggle = (
+    entry: Entry,
+    disabled: boolean,
+    immediate = false,
+  ) => {
     const required = entry.field.required === true;
     return (
       <label className="check system-toggle">
@@ -252,7 +270,9 @@ function VitalsSettingsEditor({
           checked={required}
           disabled={disabled}
           onChange={(event) =>
-            updateEntry(entry.id, { required: event.target.checked })
+            (immediate ? saveSwitch : updateEntry)(entry.id, {
+              required: event.target.checked,
+            })
           }
         />
         <span
@@ -268,6 +288,7 @@ function VitalsSettingsEditor({
     entry: Entry,
     disabled: boolean,
     showLabel = true,
+    immediate = false,
   ) => {
     const checked = entry.field.excludeFromComparison !== true;
     return (
@@ -283,7 +304,7 @@ function VitalsSettingsEditor({
           checked={checked}
           disabled={disabled}
           onChange={(event) =>
-            updateEntry(entry.id, {
+            (immediate ? saveSwitch : updateEntry)(entry.id, {
               excludeFromComparison: event.target.checked ? undefined : true,
             })
           }
@@ -314,8 +335,14 @@ function VitalsSettingsEditor({
       (original.some((row) => row.id === id) ? !canDelete : !canAdd)
     )
       return;
-    const remaining = rows.filter((row) => row.id !== id);
-    setRows(remaining);
+    if (!original.some((row) => row.id === id)) return cancel();
+    const remaining = original.filter((row) => row.id !== id);
+    void persist(
+      remaining,
+      originalRoomEntryPolicy,
+      originalComplaintPolicy,
+      ar ? "تم حذف القياس" : "Measurement deleted",
+    );
     if (id === selectedId) {
       const remainingMeasurements = remaining.filter(
         (row) => row.field.key !== "chiefComplaint" && !row.field.protected,
@@ -373,23 +400,40 @@ function VitalsSettingsEditor({
       );
       return;
     }
+    await persist(
+      rows,
+      allowRoomEntryWithoutMeasurements,
+      allowRoomEntryWithoutComplaint,
+      ar ? "تم حفظ القياسات" : "Measurements saved",
+    );
+  };
+  // Saves the whole setting; callers change only one item, or one switch.
+  const persist = async (
+    nextRows: Entry[],
+    measurementsPolicy: boolean,
+    complaintPolicy: boolean,
+    message: string,
+  ) => {
+    if (submitting.current) return false;
+    const previous = rows;
     submitting.current = true;
     setBusy(true);
     setError("");
+    setRows(nextRows);
     try {
       const result = await onSave({
         ...value,
-        ...(allowRoomEntryWithoutMeasurements ||
+        ...(measurementsPolicy ||
         originalRoomEntryPolicy ||
         value.allowRoomEntryWithoutMeasurements !== undefined
-          ? { allowRoomEntryWithoutMeasurements }
+          ? { allowRoomEntryWithoutMeasurements: measurementsPolicy }
           : {}),
-        ...(allowRoomEntryWithoutComplaint ||
+        ...(complaintPolicy ||
         originalComplaintPolicy ||
         value.allowRoomEntryWithoutComplaint !== undefined
-          ? { allowRoomEntryWithoutComplaint }
+          ? { allowRoomEntryWithoutComplaint: complaintPolicy }
           : {}),
-        fields: rows.map((entry) => entry.field),
+        fields: nextRows.map((entry) => entry.field),
       });
       const savedValue =
         result && typeof result === "object" && "value" in result
@@ -398,38 +442,63 @@ function VitalsSettingsEditor({
       const savedFields =
         savedValue && Array.isArray(savedValue.fields)
           ? list(savedValue.fields)
-          : rows.map((entry) => entry.field);
+          : nextRows.map((entry) => entry.field);
       const saved = savedFields.map((field, index) => ({
         id:
-          rows.find((entry) => field.key && entry.field.key === field.key)
+          nextRows.find((entry) => field.key && entry.field.key === field.key)
             ?.id ||
-          rows[index]?.id ||
+          nextRows[index]?.id ||
           crypto.randomUUID(),
         field: structuredClone(field),
       }));
       setRows(saved);
       setOriginal(saved);
-      selectMeasurement(saved.find((entry) => entry.id === selectedId));
       const savedPolicy = savedValue
         ? savedValue.allowRoomEntryWithoutMeasurements === true
-        : allowRoomEntryWithoutMeasurements;
+        : measurementsPolicy;
       setOriginalRoomEntryPolicy(savedPolicy);
       setAllowRoomEntryWithoutMeasurements(savedPolicy);
       const savedComplaintPolicy = savedValue
         ? savedValue.allowRoomEntryWithoutComplaint === true
-        : allowRoomEntryWithoutComplaint;
+        : complaintPolicy;
       setOriginalComplaintPolicy(savedComplaintPolicy);
       setAllowRoomEntryWithoutComplaint(savedComplaintPolicy);
       edit.end();
-      notify(ar ? "تم حفظ القياسات" : "Measurements saved");
+      notify(message);
       changed();
+      return true;
     } catch (failure) {
+      setRows(previous);
+      setAllowRoomEntryWithoutMeasurements(originalRoomEntryPolicy);
+      setAllowRoomEntryWithoutComplaint(originalComplaintPolicy);
       reportError(failure);
+      return false;
     } finally {
       submitting.current = false;
       setBusy(false);
     }
   };
+  // A switch outside any item's form (a fixed measurement, a room-entry
+  // policy) saves as soon as it is flipped.
+  const switchLocked = unavailable || !canEdit || edit.active;
+  const saveSwitch = (id: string, patch: Row) =>
+    void persist(
+      original.map((entry) =>
+        entry.id === id
+          ? { ...entry, field: { ...entry.field, ...patch } }
+          : entry,
+      ),
+      originalRoomEntryPolicy,
+      originalComplaintPolicy,
+      ar ? "تم حفظ القياس" : "Measurement saved",
+    );
+  // Leaving the complaint or measurements view drops an unsaved edit.
+  const shownSection = useRef(section);
+  useEffect(() => {
+    if (shownSection.current === section) return;
+    shownSection.current = section;
+    if (edit.active) cancel();
+  });
   const types = [
     ["number", ar ? "رقم" : "Number"],
     ["text", ar ? "نص قصير" : "Short Text"],
@@ -767,7 +836,24 @@ function VitalsSettingsEditor({
       </div>
     );
   const detailsHeading = ar ? "تفاصيل القياس" : "Measurement Details";
-  const renderDetails = (contents: ReactNode) => {
+  const renderDetails = (body: ReactNode) => {
+    const contents = selected ? (
+      <>
+        {body}
+        <ItemEditActions
+          lang={lang}
+          edit={edit}
+          busy={busy}
+          disabled={unavailable || (!edit.locked && !dirty)}
+          canEdit={canEdit}
+          onBegin={() => setError("")}
+          onCancel={cancel}
+          applicationId="vitals"
+        />
+      </>
+    ) : (
+      body
+    );
     if (section === "complaint")
       return (
         <section
@@ -799,7 +885,7 @@ function VitalsSettingsEditor({
               data-action="delete"
               type="button"
               className="vitals-settings-delete"
-              disabled={unavailable}
+              disabled={unavailable || (!isNew && edit.locked)}
               onClick={() => remove(selected.id)}
             >
               <Trash2 size={18} aria-hidden="true" />
@@ -958,10 +1044,15 @@ function VitalsSettingsEditor({
                   type="checkbox"
                   name="allowRoomEntryWithoutMeasurements"
                   checked={allowRoomEntryWithoutMeasurements}
-                  disabled={unavailable || !canEdit || edit.locked}
+                  disabled={switchLocked}
                   aria-describedby="room-entry-measurements-description"
                   onChange={(event) =>
-                    setAllowRoomEntryWithoutMeasurements(event.target.checked)
+                    void persist(
+                      original,
+                      event.target.checked,
+                      originalComplaintPolicy,
+                      ar ? "تم حفظ سياسة الدخول" : "Room entry policy saved",
+                    )
                   }
                 />
                 <span>
@@ -984,10 +1075,15 @@ function VitalsSettingsEditor({
                   type="checkbox"
                   name="allowRoomEntryWithoutComplaint"
                   checked={allowRoomEntryWithoutComplaint}
-                  disabled={unavailable || !canEdit || edit.locked}
+                  disabled={switchLocked}
                   aria-describedby="room-entry-complaint-description"
                   onChange={(event) =>
-                    setAllowRoomEntryWithoutComplaint(event.target.checked)
+                    void persist(
+                      original,
+                      originalRoomEntryPolicy,
+                      event.target.checked,
+                      ar ? "تم حفظ سياسة الدخول" : "Room entry policy saved",
+                    )
                   }
                 />
                 <span>
@@ -1016,7 +1112,7 @@ function VitalsSettingsEditor({
                 rows={visibleMeasurements}
                 listKey={JSON.stringify([query, requirement])}
                 selectedId={selectedId}
-                selectionDisabled={busy}
+                selectionDisabled={busy || edit.active}
                 onSelect={({ id, field }) => selectMeasurement({ id, field })}
                 rowLabel={(entry) => name(entry.field)}
                 rowSelectClassName="vitals-settings-option"
@@ -1050,7 +1146,7 @@ function VitalsSettingsEditor({
                     <button
                       type="button"
                       className="primary admin-record-add"
-                      disabled={unavailable}
+                      disabled={unavailable || edit.active}
                       onClick={add}
                     >
                       <Plus size={18} aria-hidden="true" />
@@ -1437,39 +1533,6 @@ function VitalsSettingsEditor({
             {inlineError}
           </p>
         )}
-        <footer className="form-actions admin-form-actions vitals-settings-actions">
-          {edit.locked && !dirty && canEdit ? (
-            <FormEditButton
-              lang={lang}
-              disabled={unavailable}
-              onClick={edit.begin}
-            />
-          ) : (
-            (dirty || !edit.locked) && (
-              <>
-                <ActionButton
-                  action="save"
-                  busy={busy}
-                  type="submit"
-                  className="primary"
-                  disabled={unavailable || !dirty}
-                >
-                  {ar ? "حفظ" : "Save"}
-                </ActionButton>
-                {edit.saved && (
-                  <ActionButton
-                    action="cancel"
-                    type="button"
-                    onClick={cancel}
-                    disabled={busy}
-                  >
-                    {ar ? "إلغاء" : "Cancel"}
-                  </ActionButton>
-                )}
-              </>
-            )
-          )}
-        </footer>
       </form>
       {section === "measurements" && fixedDetail && (
         <Modal
@@ -1497,15 +1560,8 @@ function VitalsSettingsEditor({
         >
           {fixedMeasurementDetails(
             fixedDetail.field,
-            requirementToggle(
-              fixedDetail,
-              unavailable || !canEdit || edit.locked,
-            ),
-            comparisonToggle(
-              fixedDetail,
-              unavailable || !canEdit || edit.locked,
-              false,
-            ),
+            requirementToggle(fixedDetail, switchLocked, true),
+            comparisonToggle(fixedDetail, switchLocked, false, true),
           )}
         </Modal>
       )}

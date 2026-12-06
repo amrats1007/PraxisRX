@@ -1102,10 +1102,19 @@ test("guardian account recovery targets the selected guardian with an auditable 
     "border-top-width",
     "0px",
   );
-  // The reason spans the whole form.
+  // The reason and the issue button share one row, the reason taking the
+  // rest of it.
   const reasonBox = (await reason.boundingBox())!;
   const formBox = (await recovery.locator("form").boundingBox())!;
-  expect(reasonBox.width).toBeGreaterThan(formBox.width - 4);
+  const issueBox = (await recovery
+    .locator('button[type="submit"]')
+    .boundingBox())!;
+  expect(reasonBox.width).toBeGreaterThan(formBox.width / 2);
+  expect(
+    Math.abs(
+      issueBox.y + issueBox.height - (reasonBox.y + reasonBox.height),
+    ),
+  ).toBeLessThan(4);
   // Its consequences read as a green notice.
   await expect(
     recovery.locator(".callout", { hasText: "This closes account sessions" }),
@@ -1126,8 +1135,13 @@ test("guardian account recovery targets the selected guardian with an auditable 
   });
   expectScopedMutation(saved);
   expectNoAccountAdministrationReads(fixture.requests);
-  await recovery.getByRole("button", { name: "Dismiss", exact: true }).click();
-  await expect(recovery).not.toContainText("SyntheticRecoveryOnly!42");
+  // No copy or dismiss buttons: leaving the tab is what clears it.
+  await expect(
+    recovery.getByRole("button", { name: "Dismiss", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    recovery.getByRole("button", { name: "Copy Credentials", exact: true }),
+  ).toHaveCount(0);
   await page.locator("#reception-guardian-tab-bookings").click();
   await page.locator("#reception-guardian-tab-bindings").click();
   await expect(recovery).not.toContainText("SyntheticRecoveryOnly!42");

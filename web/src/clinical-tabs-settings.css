@@ -38,12 +38,26 @@
 }
 .clinical-tab-row-name {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: start;
   gap: 6px;
 }
 .clinical-tab-row-name svg {
   margin-block-start: 2px;
+}
+.clinical-tab-row-order {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 20px;
+  block-size: 20px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 .clinical-tab-details > .card-title h2 {
   overflow-wrap: anywhere;

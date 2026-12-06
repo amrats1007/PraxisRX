@@ -997,6 +997,12 @@ function AccountDetails({
     (actor?.applicationLevels
       ? (level || 0) >= 5
       : hasOperation(actor, "users.delete"));
+  // Deactivating needs the delete level; reactivating, like any edit, the
+  // edit level.
+  const canToggleActive = selected.active ? canDelete : canEdit;
+  const [activationTarget, setActivationTarget] =
+    useState<HTMLDivElement | null>(null);
+  const [editing, setEditing] = useState(false);
   const reset = () => {
     setWorkspace(selected.systemRoleId || selected.workspaceRole || "");
     setFormKey((value) => value + 1);
@@ -1034,6 +1040,7 @@ function AccountDetails({
         reset={false}
         disabled={!canEdit}
         actionsTarget={actionsTarget}
+        onEditingChange={setEditing}
         onCancel={reset}
         onSubmit={async (values) => {
           await accessCommand(
@@ -1047,7 +1054,6 @@ function AccountDetails({
               username: values.username,
               phone: values.phone,
               email: values.email,
-              active: values.active === "true",
               workspaceRole: chosenWorkspace,
               ...(workspace !== chosenWorkspace ||
               (selected.systemRoleId &&
@@ -1101,15 +1107,6 @@ function AccountDetails({
             legacyRole={accountRole(selected)}
             roles={roleOptions}
           />
-          <Field
-            name="active"
-            label={t("status")}
-            defaultValue={String(!!selected.active)}
-            options={[
-              { value: "true", label: ar ? "نشط" : "Active" },
-              { value: "false", label: ar ? "موقوف" : "Inactive" },
-            ]}
-          />
         </AdministrationSection>
       </CommandForm>
       <AdministrationSection
@@ -1130,11 +1127,28 @@ function AccountDetails({
           toolbarTarget={permissionToolbar}
         />
       </AdministrationSection>
-      <div className="account-access-actions" ref={setActionsTarget} />
-      {canDelete && selected.active && (
+      {/* Edit at the start, the account's activation at the far end. */}
+      <div className="account-access-action-row">
+        <div className="account-access-actions" ref={setActionsTarget} />
+        <div
+          className="account-access-activation"
+          ref={setActivationTarget}
+        />
+      </div>
+      {canToggleActive && !editing && (
         <CommandForm
-          submitAction="deactivate"
-          submitLabel={ar ? "إيقاف الحساب" : "Deactivate Account"}
+          key={`${selected.id}-${selected.active ? "on" : "off"}`}
+          actionsTarget={activationTarget}
+          submitAction={selected.active ? "deactivate" : "unlock"}
+          submitLabel={
+            selected.active
+              ? ar
+                ? "إيقاف الحساب"
+                : "Deactivate Account"
+              : ar
+                ? "تفعيل الحساب"
+                : "Activate Account"
+          }
           onSubmit={async () => {
             await accessCommand(
               applications,
@@ -1143,7 +1157,7 @@ function AccountDetails({
               "POST",
               {
                 accessVersion: selected.accessVersion ?? saved.version,
-                active: false,
+                active: !selected.active,
               },
             );
             await onSaved(selected.id);

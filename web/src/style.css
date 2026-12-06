@@ -821,6 +821,161 @@ summary {
   font-size: var(--font-size-small);
   font-weight: 500;
 }
+/* Collapsible reissue in account details: a card like the workspace
+   disclosures above it, with an icon, a title, a hint and a chevron. */
+details.credential-reissue-card {
+  margin-block-start: var(--space-4, 16px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 10px);
+  overflow: hidden;
+}
+.credential-reissue-card > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 12px);
+  padding: var(--space-4, 16px);
+  background: var(--admin-soft, var(--teal-soft));
+  list-style: none;
+}
+.credential-reissue-card > summary::-webkit-details-marker {
+  display: none;
+}
+.credential-reissue-card > summary::marker {
+  content: "";
+}
+.credential-reissue-card > summary:focus-visible {
+  outline: 2px solid var(--admin-accent, var(--teal));
+  outline-offset: -4px;
+}
+.credential-reissue-card[open] > summary {
+  border-block-end: 1px solid var(--border);
+}
+.credential-reissue-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 10px);
+  color: var(--admin-accent, var(--teal));
+  background: var(--surface);
+}
+.credential-reissue-heading {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.credential-reissue-heading strong {
+  color: var(--admin-accent, var(--teal));
+  font-size: var(--font-size-label);
+  overflow-wrap: anywhere;
+}
+.credential-reissue-heading small {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  font-weight: 400;
+}
+.credential-reissue-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+.credential-reissue-card[open] .credential-reissue-chevron {
+  transform: rotate(180deg);
+}
+.credential-reissue-body {
+  display: grid;
+  gap: var(--space-4, 16px);
+  padding: var(--space-4, 16px);
+  background: var(--surface);
+}
+.credential-reissue-body > .callout,
+.credential-reissue-body > form {
+  margin: 0;
+}
+/* The reason and the issue button share one row; the guardian's
+   confirmation, when shown, goes on the row below. */
+.credential-reissue-form > fieldset {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.credential-reissue-form .field:has(> [name="reason"]) {
+  grid-column: 1;
+}
+.credential-reissue-form .form-actions {
+  grid-column: 2;
+  align-self: end;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* As tall as the reason box beside it, so both edges line up. */
+.credential-reissue-form .form-actions > button {
+  block-size: var(--control-height);
+  min-block-size: var(--control-height);
+}
+.credential-reissue-form > fieldset > .check {
+  grid-column: 1 / -1;
+  order: 1;
+}
+@media (max-width: 560px) {
+  .credential-reissue-form > fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .credential-reissue-form .field:has(> [name="reason"]),
+  .credential-reissue-form .form-actions {
+    grid-column: 1;
+  }
+}
+/* The issued credential: labelled values, the password standing out. */
+.credential-issued {
+  display: grid;
+  gap: var(--space-4, 16px);
+  margin-block-start: var(--space-4, 16px);
+  padding: var(--space-4, 16px);
+  border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--border));
+  border-radius: var(--radius-control, 10px);
+  background: var(--teal-soft);
+}
+.credential-reissue-body > .credential-issued {
+  margin-block-start: 0;
+}
+.credential-issued dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3, 12px);
+  margin: 0;
+}
+.credential-issued dl > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.credential-issued dt {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.credential-issued dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.credential-issued-password dd bdi {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px dashed var(--teal);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--teal);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 1.05em;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
 .timeline {
   border-inline-start: 2px solid var(--border);
   padding-inline-start: 22px;

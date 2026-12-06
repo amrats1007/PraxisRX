@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, KeyRound } from "lucide-react";
 import { api, type Row } from "./api";
 import { CommandForm, Field, useApp, date } from "./ui";
 export function CredentialCopy({
@@ -46,6 +47,7 @@ export function CredentialReissue({
   alwaysOpen?: boolean;
 }) {
   const { t, lang } = useApp();
+  const ar = lang === "ar";
   const [issued, setIssued] = useState<Row | null>(null);
   const visibility = useRef({ active, epoch: 0 });
   if (visibility.current.active !== active)
@@ -53,15 +55,18 @@ export function CredentialReissue({
   useEffect(() => {
     if (!active) setIssued(null);
   }, [active]);
+  const issuedUsername = issued?.user?.username || user.username;
   const body = (
     <>
       <p className="callout">
-        {lang === "ar"
+        {ar
           ? "تُنهي جلسات الحساب، ويجب تسليم كلمة المرور الجديدة لصاحب الحساب. لا يمكن استرجاع كلمة سابقة."
           : "This closes account sessions. Deliver the new credential to the account owner; previous credentials cannot be retrieved."}
       </p>
       <CommandForm
+        className="credential-reissue-form"
         submitAction="credentials"
+        submitLabel={ar ? "إصدار كلمة المرور" : "Issue Password"}
         onSubmit={async (v) => {
           const epoch = visibility.current.epoch;
           setIssued(null);
@@ -83,7 +88,7 @@ export function CredentialReissue({
           <label className="check wide">
             <input type="checkbox" required />
             <span>
-              {lang === "ar"
+              {ar
                 ? "تحققت من هوية صاحب الحساب وسأسلّمه بيانات الدخول المؤقتة."
                 : "I verified the account owner and will deliver the temporary credential to them."}
             </span>
@@ -91,24 +96,25 @@ export function CredentialReissue({
         )}
       </CommandForm>
       {issued && active && (
-        <div className="callout">
-          <p>
-            {t("username")}: <bdi>{issued.user?.username || user.username}</bdi>
-          </p>
-          <p>
-            {t("password")}: <bdi>{issued.temporaryPassword}</bdi>
-          </p>
-          <p>
-            {lang === "ar" ? "ينتهي" : "Expires"}:{" "}
-            {date(issued.expiresAt, lang)}
-          </p>
-          <button onClick={() => setIssued(null)}>
-            {lang === "ar" ? "إخفاء" : "Dismiss"}
-          </button>
-          <CredentialCopy
-            username={issued.user?.username || user.username}
-            password={issued.temporaryPassword}
-          />
+        <div className="credential-issued">
+          <dl>
+            <div>
+              <dt>{t("username")}</dt>
+              <dd>
+                <bdi>{issuedUsername}</bdi>
+              </dd>
+            </div>
+            <div className="credential-issued-password">
+              <dt>{t("password")}</dt>
+              <dd>
+                <bdi dir="ltr">{issued.temporaryPassword}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{ar ? "تنتهي في" : "Expires On"}</dt>
+              <dd>{date(issued.expiresAt, lang)}</dd>
+            </div>
+          </dl>
         </div>
       )}
     </>
@@ -118,13 +124,28 @@ export function CredentialReissue({
   return alwaysOpen ? (
     <div className="credential-reissue credential-reissue-open">{body}</div>
   ) : (
-    <details className="credential-reissue">
+    <details className="credential-reissue credential-reissue-card">
       <summary>
-        {lang === "ar"
-          ? "إعادة إصدار كلمة مرور مؤقتة"
-          : "Reissue Temporary Password"}
+        <span className="credential-reissue-icon" aria-hidden="true">
+          <KeyRound size={20} />
+        </span>
+        <span className="credential-reissue-heading">
+          <strong>
+            {ar ? "إعادة إصدار كلمة مرور مؤقتة" : "Reissue Temporary Password"}
+          </strong>
+          <small>
+            {ar
+              ? "للحسابات التي فقد أصحابها كلمة المرور"
+              : "For account owners who lost their password"}
+          </small>
+        </span>
+        <ChevronDown
+          className="credential-reissue-chevron"
+          size={20}
+          aria-hidden="true"
+        />
       </summary>
-      {body}
+      <div className="credential-reissue-body">{body}</div>
     </details>
   );
 }

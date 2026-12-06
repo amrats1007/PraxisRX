@@ -369,7 +369,10 @@ for (const lang of ["ar", "en"] as const) {
         await expect(deactivate).toBeEnabled();
         await credential.click();
         await expect(
-          card.getByRole("button", { name: ar ? "حفظ" : "Save", exact: true }),
+          card.getByRole("button", {
+            name: ar ? "إصدار كلمة المرور" : "Issue Password",
+            exact: true,
+          }),
         ).toBeEnabled();
         await edit.click();
         await card.locator('input[data-phone-name="phone"]').fill("01022222222");
@@ -789,7 +792,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(patients).toBeDisabled();
   });
 
-test("inactive accounts can be activated through the versioned identity form", async ({
+test("inactive accounts are activated by their own button, not a status field", async ({
   page,
 }) => {
   const { target, writes } = await fixture(page);
@@ -797,11 +800,17 @@ test("inactive accounts can be activated through the versioned identity form", a
   await page.goto("/staff/admin/team?section=accounts");
   const card = await selectedCard(page);
   await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await card.locator('select[name="active"]').selectOption("true");
-  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card.locator('select[name="active"]')).toHaveCount(0);
+  // Activation is hidden while the identity form is being edited.
+  await expect(
+    card.getByRole("button", { name: "Activate Account", exact: true }),
+  ).toHaveCount(0);
+  await card.getByRole("button", { name: "Cancel", exact: true }).click();
+  await card
+    .getByRole("button", { name: "Activate Account", exact: true })
+    .click();
   await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0].body).toMatchObject({ accessVersion: 3, active: true });
-  expect(writes[0].body).not.toHaveProperty("applicationAccess");
+  expect(writes[0].body).toEqual({ accessVersion: 3, active: true });
 });
 
 test("identity conflict retains the account draft", async ({ page }) => {
@@ -829,7 +838,7 @@ test("deactivation and temporary password reissue keep their existing account ac
   await card.locator('input[name="reason"]').fill("Lost credential");
   await card
     .locator("details")
-    .getByRole("button", { name: "Save", exact: true })
+    .getByRole("button", { name: "Issue Password", exact: true })
     .click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]).toMatchObject({
