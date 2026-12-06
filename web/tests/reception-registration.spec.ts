@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { defaultIntakeSettings } from "./helpers/reception-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
@@ -15,6 +16,7 @@ function Fixture(){const [open,setOpen]=useState(false),[mode,setMode]=useState(
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   format: "iife",
   platform: "browser",
   jsx: "automatic",

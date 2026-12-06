@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -24,6 +25,7 @@ function Harness(){const[current,setCurrent]=useState(c.record);window.updateHis
     },
   ],
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

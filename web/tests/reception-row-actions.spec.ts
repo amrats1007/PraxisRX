@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { preparationFixture, row } from "./reception-preparation-fixture";
 
@@ -207,6 +208,7 @@ function Fixture(){const [actor,setActor]=useState({id:'synthetic',portal:'staff
       loader: "tsx",
     },
     bundle: true,
+    alias: sourceAliases,
     format: "iife",
     platform: "browser",
     jsx: "automatic",

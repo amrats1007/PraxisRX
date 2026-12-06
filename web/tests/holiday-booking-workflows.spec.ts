@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
@@ -12,6 +13,7 @@ const patient={id:'child',name:'Synthetic child',dob:'2022-01-01',gender:'female
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   format: "iife",
   platform: "browser",
   jsx: "automatic",

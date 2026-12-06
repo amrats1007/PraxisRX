@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -31,6 +32,7 @@ const code = buildSync({
 const actions=${JSON.stringify(Object.keys(actions))};function Fixture(){const lang=document.documentElement.lang;return <AppContext.Provider value={{lang,t:key=>dictionary[lang][key]||key,actor:{id:'editor',portal:'staff',permissions:['settings.manage']},online:true,epochs:{},accessRevision:0,changed:()=>{},notify:()=>{}}}>{actions.map(action=><CommandForm key={action} ariaLabel={'Submit '+action} submitAction={action} submitLabel={'Submit '+action} onSubmit={async()=>{}}><input name="value" defaultValue="Draft"/></CommandForm>)}<ActionButton action="open">Open visit</ActionButton><ActionButton action="close">Dismiss preview</ActionButton></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

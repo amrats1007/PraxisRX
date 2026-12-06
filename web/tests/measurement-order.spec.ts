@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { summaryMeasurements } from "../src/clinical/clinical-summary-history-model";
 import {
   clinicalHistorySummary,
@@ -178,6 +179,7 @@ for (const lang of ["ar", "en"] as const) {
       `,
       },
       bundle: true,
+      alias: sourceAliases,
       platform: "browser",
       format: "iife",
       jsx: "automatic",

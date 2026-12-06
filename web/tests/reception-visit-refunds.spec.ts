@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -12,6 +13,7 @@ const code = buildSync({
     resolveDir: process.cwd(),
   },
   bundle: true,
+  alias: sourceAliases,
   write: false,
   format: "iife",
   loader: { ".css": "empty" },

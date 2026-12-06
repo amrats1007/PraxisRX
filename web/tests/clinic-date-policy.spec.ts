@@ -1,4 +1,5 @@
 import { numericDate, parseNumericDate } from "../src/clinic-settings/clinic-date";
+import { sourceAliases } from "./source-bundle";
 import { fileDate } from "../src/patients/patient-file-date";
 import { expect, test, type Page } from "@playwright/test";
 import { buildSync } from "esbuild";
@@ -35,6 +36,7 @@ const script = buildSync({
     createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 export const row = {
@@ -149,6 +150,7 @@ export async function preparationFixture(
       resolveDir: process.cwd(),
     },
     bundle: true,
+    alias: sourceAliases,
     format: "iife",
     platform: "browser",
     jsx: "automatic",

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 
@@ -25,6 +26,7 @@ const script = buildSync({
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { readFileSync } from "node:fs";
@@ -12,6 +13,7 @@ const drafts={current:{}};window.notices=[];function Fixture(){const lang=docume
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

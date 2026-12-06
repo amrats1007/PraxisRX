@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 
 const code = buildSync({
@@ -17,6 +18,7 @@ window.showPatientIdentity = patient => createRoot(document.getElementById('root
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

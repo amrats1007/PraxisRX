@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRequire } from "node:module";
@@ -14,6 +15,7 @@ const bundle = buildSync({
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "node",
   format: "cjs",
   jsx: "automatic",

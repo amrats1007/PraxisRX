@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 
@@ -10,6 +11,7 @@ function Fixture(){const [epochs,setEpochs]=useState({}),[error,setError]=useSta
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   format: "iife",
   platform: "browser",
   jsx: "automatic",

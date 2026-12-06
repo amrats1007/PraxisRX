@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -21,6 +22,7 @@ function Surface(){const [doctor,setDoctor]=useState(false);const r=useResource(
 function Fixture(){const [refresh,setRefresh]=useState(0),[notice,setNotice]=useState(null);const drafts=useRef({});const app={lang:config.lang,t:k=>dictionary[config.lang][k]||k,actor:{id:'admin',portal:'staff',permissions:config.permissions},online:config.online!==false,refresh,epochs:{},accessRevision:0,drafts,receptionDrafts:{current:{}},receptionAccessPending:false,notify:(message,error=false)=>setNotice({message,error}),changed:()=>setRefresh(x=>x+1)};return <AppContext.Provider value={app}>{notice&&<Toast {...notice} onClose={()=>setNotice(null)}/>}<Surface/></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

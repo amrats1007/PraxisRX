@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 
 test.use({ serviceWorkers: "block" });
@@ -18,6 +19,7 @@ function Fixture(){const kind=document.body.dataset.kind;const[draft,setDraft]=u
 </AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

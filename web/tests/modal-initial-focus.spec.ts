@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 
 const code = buildSync({
@@ -10,6 +11,7 @@ createRoot(document.getElementById('root')).render(<AppContext.Provider value={{
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   format: "iife",
   platform: "browser",
   jsx: "automatic",

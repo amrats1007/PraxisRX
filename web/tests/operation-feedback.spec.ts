@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -12,6 +13,7 @@ function Editor(){const[error,setError,reportError,inlineError]=useOperationFeed
 function Fixture(){const[toast,setToast]=useState(null),[count,setCount]=useState(0),[open,setOpen]=useState(false),lang=document.documentElement.lang;return <AppContext.Provider value={{lang,t:k=>dictionary[lang][k]||k,actor:{id:'editor',portal:'staff',permissions:['settings.manage']},online:true,accessRevision:0,epochs:{},changed:()=>{},notify:(message,error)=>{setToast({message,error});setCount(n=>n+1)}}}><output aria-label="Notifications">{count}</output><Editor/><button onClick={()=>setOpen(true)}>Open dialog</button>{open&&<Modal title="Details" closeLabel="Dismiss details" onClose={()=>setOpen(false)}><button onClick={()=>setToast({message:'Dialog failed',error:true})}>Fail in dialog</button><button onClick={()=>{setOpen(false);setToast({message:'Dialog closed',error:false})}}>Close dialog</button></Modal>}{toast&&<Toast message={toast.message} error={!!toast.error} onClose={()=>setToast(null)}/>} </AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
+  alias: sourceAliases,
   jsx: "automatic",
   platform: "browser",
   format: "iife",

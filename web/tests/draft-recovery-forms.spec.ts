@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 import { openApplicationStates } from "./helpers/application-access-fixture";
@@ -43,6 +44,7 @@ createRoot(document.getElementById('root')).render(<AppContext.Provider value={c
     },
   ],
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

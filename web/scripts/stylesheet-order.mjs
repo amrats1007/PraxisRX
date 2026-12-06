@@ -80,15 +80,21 @@ function stylesheetGraph(srcDirectory) {
 
   const initial = collect(join(src, "main.tsx"));
   const pages = new Map();
+  const entries = new Map();
   for (const entry of queue) {
-    const files = [...collect(entry)].filter((file) => !initial.has(file));
-    if (!files.length) continue;
     // Pages are keyed by module name; feature folders are not part of the key.
     const name = path(entry).replace(/^.*\//, "").replace(/\.[^.]+$/, "");
-    if (pages.has(name)) throw new Error(`two lazily loaded pages are named ${name}`);
-    pages.set(name, files);
+    if (entries.has(name)) throw new Error(`two lazily loaded pages are named ${name}`);
+    entries.set(name, path(entry));
+    const files = [...collect(entry)].filter((file) => !initial.has(file));
+    if (files.length) pages.set(name, files);
   }
-  return { order, initial, pages };
+  return { order, initial, pages, entries };
+}
+
+/** Lazily loaded page modules by name, as paths relative to src/. */
+export function pageModules(srcDirectory) {
+  return Object.fromEntries(stylesheetGraph(srcDirectory).entries);
 }
 
 /** Stylesheet paths relative to src/, in cascade order. */

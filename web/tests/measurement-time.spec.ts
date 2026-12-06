@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { registrationMeasurements } from "../src/measurements/intake-measurements";
 import { openApplicationStates } from "./helpers/application-access-fixture";
@@ -161,6 +162,7 @@ for (const lang of ["ar", "en"] as const) {
           resolveDir: process.cwd(),
         },
         bundle: true,
+        alias: sourceAliases,
         format: "iife",
         platform: "browser",
         jsx: "automatic",

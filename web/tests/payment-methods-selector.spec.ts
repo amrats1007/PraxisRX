@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { resolve } from "node:path";
 import {
@@ -10,6 +11,7 @@ import {
 const bundle = buildSync({
   absWorkingDir: resolve(import.meta.dirname, ".."),
   bundle: true,
+  alias: sourceAliases,
   write: false,
   platform: "browser",
   format: "iife",

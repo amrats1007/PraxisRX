@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFileSync, readdirSync } from "node:fs";
 import { extname, resolve } from "node:path";
@@ -130,6 +131,7 @@ function Fixture(){const drafts=useRef({});return <AppContext.Provider value={{a
       loader: "tsx",
     },
     bundle: true,
+    alias: sourceAliases,
     write: false,
     jsx: "automatic",
     format: "iife",

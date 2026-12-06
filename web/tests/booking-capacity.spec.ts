@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { bookingRequestFixture } from "./booking-request-fixture";
 import { serveRegistrationBuild } from "./helpers/registration-design-fixture";
@@ -13,6 +14,7 @@ const bundle = buildSync({
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

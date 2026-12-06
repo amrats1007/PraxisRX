@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -34,6 +35,7 @@ function Fixture(){
 createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
+  alias: sourceAliases,
   jsx: "automatic",
   platform: "browser",
   format: "iife",

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { openApplicationStates } from "./helpers/application-access-fixture";
 import { readFileSync, readdirSync } from "node:fs";
@@ -143,6 +144,7 @@ function Fixture(){const [selected,setSelected]=useState(null),[actor,setActor]=
       loader: "tsx",
     },
     bundle: true,
+    alias: sourceAliases,
     write: false,
     jsx: "automatic",
     format: "iife",

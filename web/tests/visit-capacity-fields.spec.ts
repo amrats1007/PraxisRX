@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
@@ -27,6 +28,7 @@ function capacityExports() {
       loader: "tsx",
     },
     bundle: true,
+    alias: sourceAliases,
     platform: "node",
     format: "cjs",
     jsx: "automatic",
@@ -171,6 +173,7 @@ function browserBundle(lang: "ar" | "en") {
       loader: "tsx",
     },
     bundle: true,
+    alias: sourceAliases,
     platform: "browser",
     format: "iife",
     jsx: "automatic",

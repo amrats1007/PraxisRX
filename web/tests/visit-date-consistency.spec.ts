@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { visitDateValue } from "../src/visits/visit-date";
 import { fileDate } from "../src/patients/patient-file-date";
@@ -74,6 +75,7 @@ const lang=document.documentElement.lang;const visits=window.dateVisits;const co
 createRoot(document.getElementById('root')).render(<AppContext.Provider value={context}><PatientVisitHistory patientId="p" onVisit={()=>{}}/>{visits.map(visit=><section key={visit.id} data-date-case={visit.id}><output>{fileVisitDate(visit,lang)}</output><PatientVisitDetails visit={visit} clinic={{}} showMeasurements={false} now={0}/></section>)}</AppContext.Provider>);`,
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

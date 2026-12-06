@@ -5,3 +5,5 @@ export function stylesheetPlan(srcDirectory: string): {
   deferred: string[][];
   pages: Record<string, number[]>;
 };
+/** Lazily loaded page modules by name, as paths relative to src/. */
+export function pageModules(srcDirectory: string): Record<string, string>;

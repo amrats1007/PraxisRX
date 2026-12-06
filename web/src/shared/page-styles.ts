@@ -1,5 +1,7 @@
 import pages from "virtual:praxisrx-page-styles";
 
+export { modules as pageModules } from "virtual:praxisrx-page-styles";
+
 const pendingStyles = new Map<number, Promise<void>>();
 
 function insertPageStyle(order: number, href: string, retry: boolean) {

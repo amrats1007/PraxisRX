@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 
 test.use({ serviceWorkers: "block" });
@@ -77,6 +78,7 @@ async function feedbackFixture(page: Page, lang: "ar" | "en") {
       resolveDir: process.cwd(),
     },
     bundle: true,
+    alias: sourceAliases,
     format: "iife",
     platform: "browser",
     jsx: "automatic",

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { visitTimelineDetails } from "../src/patients/patient-visit-event-timeline-model";
 
@@ -17,6 +18,7 @@ test("timeline retains payment label context without exposing unrelated fields",
 });
 const bundle = buildSync({
   bundle: true,
+  alias: sourceAliases,
   write: false,
   format: "iife",
   platform: "browser",

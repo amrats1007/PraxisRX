@@ -8,6 +8,7 @@ import react from "@vitejs/plugin-react";
 import { writeServiceWorkerBuild } from "./scripts/service-worker-build.mjs";
 import {
   importSignature,
+  pageModules,
   stylesheetOrder,
   stylesheetPlan,
 } from "./scripts/stylesheet-order.mjs";
@@ -24,6 +25,13 @@ const stylesheetImports = (files = stylesheetOrder(sourceDirectory)) =>
   files
     .map((file) => `import ${JSON.stringify("/src/" + file)};`)
     .join("\n");
+// Development serves source, so a page that failed to load reloads from its file.
+const developmentPageModules = () =>
+  `export default {};\nexport const modules = ${JSON.stringify(
+    Object.fromEntries(
+      Object.entries(pageModules(sourceDirectory)).map(([name, file]) => [name, "/src/" + file]),
+    ),
+  )};`;
 
 let styles: ReturnType<typeof stylesheetPlan> | undefined;
 let deferredStyles = new Set<string>();
@@ -55,14 +63,14 @@ const stylesheetOrderPlugin: Plugin = {
     if (id === resolvedStylesheetModule) return stylesheetImports(styles?.initial);
     if (id === deferredStyleImport) return "";
     if (id === "\0" + pageStylesModule) {
-      if (!styles) return "export default {};";
+      if (!styles) return developmentPageModules();
       const imports = styles.deferred.map(
         (_, index) => `import group${index} from "virtual:praxisrx-page-style-${index}.css?url";`,
       );
       const pages = Object.entries(styles.pages).map(
         ([page, groups]) => `${JSON.stringify(page)}: [${groups.map((index) => `[${index}, group${index}]`).join(", ")}]`,
       );
-      return `${imports.join("\n")}\nexport default {${pages.join(",\n")}};`;
+      return `${imports.join("\n")}\nexport default {${pages.join(",\n")}};\nexport const modules = {};`;
     }
     // Import each contiguous group as a CSS URL so Vite still resolves fonts,
     // minifies the stylesheet and fingerprints the emitted file.
@@ -74,7 +82,8 @@ const stylesheetOrderPlugin: Plugin = {
     }
   },
   configureServer(server) {
-    let current = stylesheetImports();
+    const generated = () => stylesheetImports() + "\n" + developmentPageModules();
+    let current = generated();
     // Recomputing reads every source file, so only do it when a file appears or
     // disappears, or when a module's import lines change (not on ordinary edits).
     const signatures = new Map<string, string>();
@@ -86,7 +95,8 @@ const stylesheetOrderPlugin: Plugin = {
       }
     };
     const refresh = (event: string, file: string) => {
-      if (!/[\\/]src[\\/][^\\/]+\.(?:css|tsx?)$/.test(file)) return;
+      // Sources live in feature folders below src/.
+      if (!file.replaceAll("\\", "/").startsWith(sourcePath) || !/\.(?:css|tsx?)$/.test(file)) return;
       if (event === "change") {
         if (file.endsWith(".css")) return;
         const previous = signatures.get(file);
@@ -94,14 +104,16 @@ const stylesheetOrderPlugin: Plugin = {
         signatures.set(file, next);
         if (previous === next || previous === undefined) return;
       }
-      const next = stylesheetImports();
+      const next = generated();
       if (next === current) return;
       current = next;
-      const module = server.moduleGraph.getModuleById(resolvedStylesheetModule);
-      if (module) server.moduleGraph.invalidateModule(module);
+      for (const id of [resolvedStylesheetModule, "\0" + pageStylesModule]) {
+        const module = server.moduleGraph.getModuleById(id);
+        if (module) server.moduleGraph.invalidateModule(module);
+      }
       server.ws.send({ type: "full-reload" });
     };
-    for (const file of readdirSync(sourceDirectory))
+    for (const file of readdirSync(sourceDirectory, { recursive: true, encoding: "utf8" }))
       if (/\.tsx?$/.test(file))
         signatures.set(
           resolve(sourceDirectory, file),

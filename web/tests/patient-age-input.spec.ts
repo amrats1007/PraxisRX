@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 
 test.use({ serviceWorkers: "block", timezoneId: "America/Los_Angeles" });
@@ -11,6 +12,7 @@ const drafts={current:{}};function Fixture(){const lang=document.body.dataset.la
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   format: "iife",
   platform: "browser",
   jsx: "automatic",
@@ -359,6 +361,7 @@ function Fixture(){const [patient,setPatient]=useState({id:'estimated-child',nam
       loader: "tsx",
     },
     bundle: true,
+    alias: sourceAliases,
     format: "iife",
     platform: "browser",
     jsx: "automatic",

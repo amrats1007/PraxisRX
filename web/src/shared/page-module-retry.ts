@@ -1,5 +1,5 @@
 import { lazy, type ComponentType } from "react";
-import { loadPageStyles } from "./page-styles";
+import { loadPageStyles, pageModules } from "./page-styles";
 
 type Entry = {
   file: string;
@@ -20,8 +20,10 @@ function assetURL(file: string) {
 
 async function recoverModule(name: string) {
   if (import.meta.env.DEV) {
-    if (!/^[a-z0-9-]+$/.test(name)) throw new Error("Invalid page module");
-    const url = new URL(`/src/${name}.tsx`, location.origin);
+    // Pages live in feature folders; the dev server publishes each one's path.
+    const file = Object.hasOwn(pageModules, name) ? pageModules[name] : undefined;
+    if (!file) throw new Error("Invalid page module");
+    const url = new URL(file, location.origin);
     url.searchParams.set("page-retry", crypto.randomUUID());
     return import(/* @vite-ignore */ url.href);
   }

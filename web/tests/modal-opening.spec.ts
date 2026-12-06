@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
 import { receptionFixture } from "./helpers/reception-fixture";
@@ -18,6 +19,7 @@ const context={online:true,lang:document.documentElement.lang,t:k=>k==='loading'
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   format: "iife",
   platform: "browser",
   jsx: "automatic",

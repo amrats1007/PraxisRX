@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import ts from "typescript";
 import { resolve } from "node:path";
@@ -12,6 +13,7 @@ const bundle = buildSync({
     loader: "ts",
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   write: false,

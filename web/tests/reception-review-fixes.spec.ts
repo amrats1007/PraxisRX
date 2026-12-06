@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { allAllowedHolidayAvailability } from "./helpers/holiday-availability-fixture";
 import { openApplicationStates } from "./helpers/application-access-fixture";
@@ -17,6 +18,7 @@ const code = buildSync({
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   format: "iife",
   platform: "browser",
   jsx: "automatic",

@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 
 const bundle = buildSync({
   bundle: true,
+  alias: sourceAliases,
   write: false,
   format: "iife",
   platform: "browser",

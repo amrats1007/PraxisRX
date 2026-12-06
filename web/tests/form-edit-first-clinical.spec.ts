@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 test.use({ serviceWorkers: "block" });
 const code = buildSync({
@@ -12,6 +13,7 @@ const app={lang,t:k=>dictionary[lang][k]||k,actor:{id:'physician',portal:'staff'
 function Fixture(){const [revision,setRevision]=useState();window.replaceRevision=setRevision;return <AppContext.Provider value={app}><ClinicalProfile patientId="synthetic-child" visitId={document.body.dataset.visitId} revision={revision}/></AppContext.Provider>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

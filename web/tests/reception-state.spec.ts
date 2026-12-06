@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 const bundle = buildSync({
   stdin: {
@@ -8,6 +9,7 @@ const bundle = buildSync({
     loader: "ts",
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   write: false,

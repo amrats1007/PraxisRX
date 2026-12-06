@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
@@ -20,6 +21,7 @@ function portalExports() {
       loader: "tsx",
     },
     bundle: true,
+    alias: sourceAliases,
     platform: "node",
     format: "cjs",
     jsx: "automatic",
@@ -144,6 +146,7 @@ for (const lang of ["ar", "en"] as const) {
         loader: "tsx",
       },
       bundle: true,
+      alias: sourceAliases,
       platform: "browser",
       format: "iife",
       jsx: "automatic",

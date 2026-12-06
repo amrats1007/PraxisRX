@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -11,6 +12,7 @@ const c=window.fixtureConfig;const resource={data:[],loading:false,error:'',hasM
     resolveDir: process.cwd(),
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",

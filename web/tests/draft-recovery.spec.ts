@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { sourceAliases } from "./source-bundle";
 import { buildSync } from "esbuild";
 import { readFile } from "node:fs/promises";
 
@@ -28,6 +29,7 @@ notices:[],renderRecovery:(value=actor,lang="en",onOpen)=>root.render(React.crea
     loader: "tsx",
   },
   bundle: true,
+  alias: sourceAliases,
   platform: "browser",
   format: "iife",
   jsx: "automatic",
