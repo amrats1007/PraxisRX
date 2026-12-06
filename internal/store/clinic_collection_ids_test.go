@@ -11,7 +11,7 @@ import (
 func TestClinicCollectionIdentityMigrationPreservesMetadataAndRunsOnce(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "legacy.db")
-	db, err := store.Open(ctx, path)
+	db, err := store.OpenAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestClinicCollectionIdentityMigrationPreservesMetadataAndRunsOnce(t *testin
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = store.Open(ctx, path)
+	db, err = store.OpenAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestClinicCollectionIdentityMigrationPreservesMetadataAndRunsOnce(t *testin
 			t.Fatal(migrated)
 		}
 	}
-	db, err = store.Open(ctx, path)
+	db, err = store.OpenAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 func TestRetiringGrowthPreservesHistoricDataAndNormalizesOnlyCatalog(t *testing.T) {
 	ctx := context.Background()
 	name := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(ctx, name)
+	db, err := openAsPreLedger(ctx, name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestRetiringGrowthPreservesHistoricDataAndNormalizesOnlyCatalog(t *testing.
 		}
 	}
 	db.Close()
-	db, err = Open(ctx, name)
+	db, err = openAsPreLedger(ctx, name)
 	if err != nil {
 		t.Fatal(err)
 	}

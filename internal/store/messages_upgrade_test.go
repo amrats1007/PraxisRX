@@ -7,7 +7,7 @@ import (
 
 func TestGuardianMessagesGrantReachesSavedTeamRolesOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "messages.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestGuardianMessagesGrantReachesSavedTeamRolesOnce(t *testing.T) {
 	exec(`INSERT INTO system_role_grants(role_id,application_id,level) VALUES('doctor','clinical',3),('assistant','patients',3)`)
 	exec(`INSERT INTO system_role_scope_grants(role_id,scope_id,application_id,level) VALUES('doctor','doctor/clinical','clinical',3)`)
 	db.Close()
-	if db, err = Open(t.Context(), path); err != nil {
+	if db, err = openAsPreLedger(t.Context(), path); err != nil {
 		t.Fatal(err)
 	}
 	var levels, scopes, version int
@@ -40,7 +40,7 @@ func TestGuardianMessagesGrantReachesSavedTeamRolesOnce(t *testing.T) {
 	// An administrator's later removal survives restarts.
 	exec(`DELETE FROM system_role_grants WHERE role_id='assistant' AND application_id='messages'`)
 	db.Close()
-	if db, err = Open(t.Context(), path); err != nil {
+	if db, err = openAsPreLedger(t.Context(), path); err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
@@ -51,7 +51,7 @@ func TestGuardianMessagesGrantReachesSavedTeamRolesOnce(t *testing.T) {
 
 func TestConversationStatusColumnsAreRetired(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "status.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestConversationStatusColumnsAreRetired(t *testing.T) {
 		}
 	}
 	db.Close()
-	if db, err = Open(t.Context(), path); err != nil {
+	if db, err = openAsPreLedger(t.Context(), path); err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()

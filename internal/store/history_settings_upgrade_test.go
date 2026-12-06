@@ -7,7 +7,7 @@ import (
 
 func TestHistorySettingsAccessUpgradePreservesEquivalentGrantsAndRevocation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestHistorySettingsAccessUpgradePreservesEquivalentGrantsAndRevocation(t *t
 		}
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestHistorySettingsAccessUpgradePreservesEquivalentGrantsAndRevocation(t *t
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

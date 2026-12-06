@@ -105,7 +105,7 @@ func TestUnreadNotificationIndexTracksBothInsertionOrdersAndChanges(t *testing.T
 
 func TestUnreadNotificationIndexBackfillsExistingHistoryOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy-unread.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestUnreadNotificationIndexBackfillsExistingHistoryOnce(t *testing.T) {
 	}
 	db.Close()
 	for i := 0; i < 2; i++ {
-		db, err = Open(t.Context(), path)
+		db, err = openAsPreLedger(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -47,9 +47,9 @@ func checkSchemaCompatibility(ctx context.Context, path string) error {
 		return fmt.Errorf("cannot verify database schema: %w", err)
 	}
 	if version.Valid && version.Int64 > SchemaVersion {
-		return fmt.Errorf("database schema is newer than executable")
+		return ErrSchemaNewer
 	}
-	if version.Valid && version.Int64 < 1 {
+	if version.Valid && version.Int64 < MinimumSchemaVersion {
 		return fmt.Errorf("invalid database schema version")
 	}
 	return nil

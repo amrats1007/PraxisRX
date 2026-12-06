@@ -72,7 +72,7 @@ func TestUpdateSourceSchemaDoesNotOpenClinicDuringUninstallRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := updateUninstallGuardSnapshot(t, data)
-	err := inspectUpdateSourceSchema(context.Background(), loc, data)
+	_, err := inspectUpdateSourceSchema(context.Background(), loc, data)
 	if !errors.Is(err, ErrUninstallFullRetry) {
 		t.Errorf("retained full removal did not block schema inspection: %v", err)
 	}
@@ -101,7 +101,7 @@ func TestUpdateSourceSchemaBlocksUnrecognizedUninstallNamespace(t *testing.T) {
 				loc.ProgramData += "\x00"
 			}
 			before := updateUninstallGuardSnapshot(t, data)
-			if err := inspectUpdateSourceSchema(context.Background(), loc, data); !errors.Is(err, ErrUninstallFullRetry) {
+			if _, err := inspectUpdateSourceSchema(context.Background(), loc, data); !errors.Is(err, ErrUninstallFullRetry) {
 				t.Fatalf("unrecognized retry namespace did not block schema inspection: %v", err)
 			}
 			if after := updateUninstallGuardSnapshot(t, data); !reflect.DeepEqual(before, after) {
@@ -113,8 +113,8 @@ func TestUpdateSourceSchemaBlocksUnrecognizedUninstallNamespace(t *testing.T) {
 
 func TestUpdateSourceSchemaAllowsInspectionWithoutUninstallNamespace(t *testing.T) {
 	loc, data := updateUninstallGuardDatabase(t)
-	if err := inspectUpdateSourceSchema(context.Background(), loc, data); err != nil {
-		t.Fatalf("schema 1 clinic with no uninstall namespace was blocked: %v", err)
+	if version, err := inspectUpdateSourceSchema(context.Background(), loc, data); err != nil || version != 1 {
+		t.Fatalf("schema 1 clinic with no uninstall namespace was blocked: %d %v", version, err)
 	}
 }
 
@@ -131,7 +131,27 @@ func TestUpdateSourceSchemaStillReadsCommittedWAL(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(data, "clinic.db-wal")); err != nil {
 		t.Fatal("fixture has no live committed WAL:", err)
 	}
-	if err := inspectUpdateSourceSchema(context.Background(), loc, data); err == nil || err.Error() != "offline update requires source schema 1" {
-		t.Fatalf("source schema validation ignored the committed WAL version: %v", err)
+	if version, err := inspectUpdateSourceSchema(context.Background(), loc, data); err != nil || version != 2 {
+		t.Fatalf("source schema inspection ignored the committed WAL version: %d %v", version, err)
+	}
+}
+
+// A rollback must restore the database the update started from: a database the
+// target already migrated forward is not a completed restore.
+func TestRollbackRequiresRestoredSourceSchema(t *testing.T) {
+	_, data := updateUninstallGuardDatabase(t)
+	if err := requireRestoredSourceSchema(context.Background(), data, 1); err != nil {
+		t.Fatalf("restored source schema rejected: %v", err)
+	}
+	writer, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(data, "clinic.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	if _, err := writer.Exec("INSERT INTO schema_version VALUES(2)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := requireRestoredSourceSchema(context.Background(), data, 1); err == nil {
+		t.Fatal("migrated database accepted as a restored source")
 	}
 }

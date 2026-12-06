@@ -55,7 +55,10 @@ func TestUpdateEligibilityRejectsUnsafeSubstitutions(t *testing.T) {
 		{"downgrade", func(r *UpdateRelease) { r.Version = "PraxisRX 0.9.0" }, true},
 		{"different-architecture", func(r *UpdateRelease) { r.Architecture = "386" }, true},
 		{"unsupported-protocol", func(r *UpdateRelease) { r.UpdateProtocol = 2 }, true},
-		{"unsupported-schema", func(r *UpdateRelease) { r.SchemaVersion = 2; r.MaxSchemaVersion = 2 }, true},
+		{"source-below-target-minimum", func(r *UpdateRelease) { r.SchemaVersion, r.MinSchemaVersion, r.MaxSchemaVersion = 3, 2, 3 }, true},
+		{"missing-schema-range", func(r *UpdateRelease) { r.SchemaVersion, r.MinSchemaVersion, r.MaxSchemaVersion = 0, 0, 0 }, true},
+		{"maximum-differs-from-schema", func(r *UpdateRelease) { r.SchemaVersion, r.MaxSchemaVersion = 2, 3 }, true},
+		{"minimum-above-schema", func(r *UpdateRelease) { r.MinSchemaVersion = 2 }, true},
 		{"missing-hash", func(r *UpdateRelease) { r.SHA256 = "" }, true},
 		{"incomplete-original", func(r *UpdateRelease) {}, false},
 	} {
@@ -66,6 +69,20 @@ func TestUpdateEligibilityRejectsUnsafeSubstitutions(t *testing.T) {
 				t.Fatal("unsafe update accepted")
 			}
 		})
+	}
+}
+
+// A target that migrates the installed schema forward is an ordinary update;
+// the target refuses only a source outside its supported range.
+func TestUpdateEligibilityAcceptsForwardSchemaMigration(t *testing.T) {
+	source, target := updateTestReleases()
+	target.SchemaVersion, target.MinSchemaVersion, target.MaxSchemaVersion = 2, 1, 2
+	if action, err := updateEligibility(source, target, true); err != nil || action != UpdateAvailable {
+		t.Fatalf("schema 1 to 2 update: %s %v", action, err)
+	}
+	source.SchemaVersion = 3
+	if _, err := updateEligibility(source, target, true); err == nil {
+		t.Fatal("target accepted an installed database newer than it writes")
 	}
 }
 

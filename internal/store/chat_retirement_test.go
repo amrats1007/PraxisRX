@@ -202,7 +202,7 @@ func TestConversationRetirementPreservesClinicalResultsFinanceAndForeignKeys(t *
 		t.Run(fmt.Sprint("read-tracking=", withReads), func(t *testing.T) {
 			path, preserved := conversationRetirementFixture(t, withReads)
 			for reopen := 0; reopen < 2; reopen++ {
-				db, err := Open(context.Background(), path)
+				db, err := openAsPreLedger(context.Background(), path)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -277,7 +277,7 @@ func TestConversationRetirementPreservesClinicalResultsFinanceAndForeignKeys(t *
 
 func TestNotificationFallbackIndexUpgradesWithoutRetiredSources(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy-index.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ INSERT INTO notification_decisions(user_id,event_id,seq,policy_version,bell,popu
 		t.Fatal(err)
 	}
 	for reopen := 0; reopen < 2; reopen++ {
-		db, err = Open(t.Context(), path)
+		db, err = openAsPreLedger(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -350,7 +350,7 @@ INSERT INTO notification_decisions(user_id,event_id,seq,policy_version,bell,popu
 			}
 			db.Close()
 			for reopen := 0; reopen < 2; reopen++ {
-				db, err = Open(t.Context(), path)
+				db, err = openAsPreLedger(t.Context(), path)
 				if err != nil {
 					t.Fatal(err)
 				}

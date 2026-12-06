@@ -140,7 +140,7 @@ func TestTaskRetirementPreservesClinicalAppointmentsFinanceAndReplay(t *testing.
 	db.Close()
 	for reopen := 0; reopen < 2; reopen++ {
 		var err error
-		db, err = Open(context.Background(), path)
+		db, err = openAsPreLedger(context.Background(), path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +220,7 @@ func TestTaskRetirementFailureRollsBackAllChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	if opened, err := Open(context.Background(), path); err == nil {
+	if opened, err := openAsPreLedger(context.Background(), path); err == nil {
 		opened.Close()
 		t.Fatal("migration ignored failure")
 	}
@@ -245,7 +245,7 @@ func TestTaskRetirementAcceptsPartialLegacySchema(t *testing.T) {
 	for _, table := range []string{"tasks", "task_appointments", "task_booking_history"} {
 		t.Run(table, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "clinic.db")
-			db, err := Open(context.Background(), path)
+			db, err := openAsPreLedger(context.Background(), path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -256,7 +256,7 @@ func TestTaskRetirementAcceptsPartialLegacySchema(t *testing.T) {
 				t.Fatal(err)
 			}
 			db.Close()
-			db, err = Open(context.Background(), path)
+			db, err = openAsPreLedger(context.Background(), path)
 			if err != nil {
 				t.Fatal(err)
 			}

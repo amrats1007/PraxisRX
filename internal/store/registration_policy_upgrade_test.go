@@ -8,7 +8,7 @@ import (
 
 func TestRegistrationPolicySplitPreservesValuesAndIndependentUpdates(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "policy.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestRegistrationPolicySplitPreservesValuesAndIndependentUpdates(t *testing.
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestRegistrationPolicySplitPreservesValuesAndIndependentUpdates(t *testing.
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestRegistrationPolicySplitPreservesExistingStandaloneValue(t *testing.T) {
 
 func TestRegistrationPolicySplitPreservesConfiguredSystemRoles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "configured-roles.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestRegistrationPolicySplitPreservesConfiguredSystemRoles(t *testing.T) {
 		}
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestRegistrationPolicySplitPreservesConfiguredSystemRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

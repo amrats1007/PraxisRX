@@ -274,7 +274,10 @@ func updateEligibility(source, target UpdateRelease, complete bool) (UpdateActio
 	if target.UpdateProtocol != 1 {
 		return UpdateBlocked, errors.New("clinic update protocol is unsupported")
 	}
-	if source.SchemaVersion != 1 || target.SchemaVersion != 1 || target.MinSchemaVersion != 1 || target.MaxSchemaVersion != 1 {
+	// The target migrates the installed database forward on its first start;
+	// the checkpoint restores the source schema if the update rolls back.
+	if target.MinSchemaVersion < 1 || target.MinSchemaVersion > target.SchemaVersion || target.MaxSchemaVersion != target.SchemaVersion ||
+		source.SchemaVersion < target.MinSchemaVersion || source.SchemaVersion > target.MaxSchemaVersion {
 		return UpdateBlocked, errors.New("clinic update requires an unsupported database schema migration")
 	}
 	return UpdateAvailable, nil

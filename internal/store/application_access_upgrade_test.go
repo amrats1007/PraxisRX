@@ -9,7 +9,7 @@ import (
 
 func TestApplicationAccessMigrationPreservesAndDoesNotRestoreRevokedRights(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(context.Background(), path)
+	db, err := openAsPreLedger(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func TestApplicationAccessMigrationPreservesAndDoesNotRestoreRevokedRights(t *te
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(context.Background(), path)
+	db, err = openAsPreLedger(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestApplicationAccessMigrationPreservesAndDoesNotRestoreRevokedRights(t *te
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(context.Background(), path)
+	db, err = openAsPreLedger(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

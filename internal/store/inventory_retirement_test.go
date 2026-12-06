@@ -69,7 +69,7 @@ func TestInventoryUpgradePreservesClinicalDetailsAndRemovesStorage(t *testing.T)
 	var previous string
 	for i := 0; i < 2; i++ {
 		var err error
-		db, err = Open(context.Background(), path)
+		db, err = openAsPreLedger(context.Background(), path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +125,7 @@ func TestInventoryUpgradeFailureRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	if opened, err := Open(t.Context(), path); err == nil {
+	if opened, err := openAsPreLedger(t.Context(), path); err == nil {
 		opened.Close()
 		t.Fatal("expected failed upgrade")
 	}

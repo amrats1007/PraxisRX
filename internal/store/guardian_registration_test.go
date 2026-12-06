@@ -9,7 +9,7 @@ import (
 func TestExistingUnlinkedPublicGuardianClaimsBecomePending(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(ctx, path)
+	db, err := openAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestExistingUnlinkedPublicGuardianClaimsBecomePending(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	upgraded, err := Open(ctx, path)
+	upgraded, err := openAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}

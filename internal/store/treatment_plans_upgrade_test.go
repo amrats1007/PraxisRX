@@ -7,7 +7,7 @@ import (
 
 func TestTreatmentPlansAccessUpgradeCopiesMedicationAuthorityOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "treatment-plans.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestTreatmentPlansAccessUpgradeCopiesMedicationAuthorityOnce(t *testing.T) 
 		}
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestTreatmentPlansAccessUpgradeCopiesMedicationAuthorityOnce(t *testing.T) 
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

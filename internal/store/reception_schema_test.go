@@ -73,7 +73,7 @@ func TestReceptionSchemaPreservesExistingSchemaOne(t *testing.T) {
 	defer db.Close()
 	var schema, amount int
 	var id, body, patient, terms, day, source, perms string
-	if err = db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&schema); err != nil || schema != 1 || SchemaVersion != 1 {
+	if err = db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&schema); err != nil || schema != SchemaVersion {
 		t.Fatal(schema, err)
 	}
 	if err = db.QueryRow(`SELECT id FROM patients WHERE id='legacy-۱۲'`).Scan(&id); err != nil || id != "legacy-۱۲" {

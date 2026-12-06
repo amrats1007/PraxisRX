@@ -118,7 +118,7 @@ try {
         $version=& $binary version
         if ($LASTEXITCODE -ne 0) { throw ('Built server cannot run: '+$label) }
         $descriptor=(& $binary release-info | ConvertFrom-Json)
-        if ($LASTEXITCODE -ne 0 -or $descriptor.version -ne $version -or $version -ne ('PraxisRX '+$productVersion) -or $descriptor.architecture -ne $architecture -or $descriptor.schemaVersion -ne 1 -or $descriptor.minSchemaVersion -ne 1 -or $descriptor.maxSchemaVersion -ne 1 -or $descriptor.updateProtocol -ne 1) { throw ('Built release descriptor mismatch: '+$label) }
+        if ($LASTEXITCODE -ne 0 -or $descriptor.version -ne $version -or $version -ne ('PraxisRX '+$productVersion) -or $descriptor.architecture -ne $architecture -or $descriptor.schemaVersion -ne 2 -or $descriptor.minSchemaVersion -ne 1 -or $descriptor.maxSchemaVersion -ne 2 -or $descriptor.updateProtocol -ne 1) { throw ('Built release descriptor mismatch: '+$label) }
         $release=@{version=$version;schemaVersion=$descriptor.schemaVersion;minSchemaVersion=$descriptor.minSchemaVersion;maxSchemaVersion=$descriptor.maxSchemaVersion;updateProtocol=$descriptor.updateProtocol;sha256=(Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash;architecture=$architecture;go=(& go version);cgo='0';builtAt=[DateTime]::UtcNow.ToString('o')}
         $release | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $releaseDirectory 'release.json') -Encoding utf8
         Copy-Item -LiteralPath (Join-Path $projectRoot 'web\public\THIRD-PARTY-NOTICES.txt') -Destination (Join-Path $releaseDirectory 'third-party-notices.txt') -Force

@@ -52,6 +52,10 @@ func TestUpdateNativeTransactionRestoresCheckpointAfterFailedTargetWrites(t *tes
 			target := bytes.Clone(source)
 			target[100] = 1
 			m.Source.SHA256 = updateHash(source)
+			// The fixture database below is created at the current schema; the target
+			// is this build, which migrates from the oldest supported schema.
+			m.Source.SchemaVersion = store.SchemaVersion
+			m.Target.SchemaVersion, m.Target.MinSchemaVersion, m.Target.MaxSchemaVersion = store.SchemaVersion, store.MinimumSchemaVersion, store.SchemaVersion
 			m.Target.SHA256 = updateHash(target)
 			m.TargetSHA256 = m.Target.SHA256
 			var original journal
@@ -123,7 +127,7 @@ func TestUpdateNativeTransactionRestoresCheckpointAfterFailedTargetWrites(t *tes
 			n.saveFixture = func(_ context.Context, m *updateManifest) error { live = m; durable, _ = json.Marshal(m); return nil }
 			n.fixture.run = func(ctx context.Context, p Plan, args []string) ([]byte, error) {
 				if args[0] == "release-info" {
-					return json.Marshal(platform.ReleaseDescriptor{Version: m.Target.Version, Architecture: "amd64", SchemaVersion: 1, MinSchemaVersion: 1, MaxSchemaVersion: 1, UpdateProtocol: 1})
+					return json.Marshal(platform.ReleaseDescriptor{Version: m.Target.Version, Architecture: "amd64", SchemaVersion: m.Target.SchemaVersion, MinSchemaVersion: m.Target.MinSchemaVersion, MaxSchemaVersion: m.Target.MaxSchemaVersion, UpdateProtocol: 1})
 				}
 				if args[0] != "export" {
 					t.Fatalf("unexpected server command: %v", args)

@@ -11,7 +11,7 @@ import (
 func TestClinicianRoleRetirementReturnsAccountsToDoctor(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(ctx, path)
+	db, err := openAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestClinicianRoleRetirementReturnsAccountsToDoctor(t *testing.T) {
 		}
 	}
 	raw.Close()
-	db, err = Open(ctx, path)
+	db, err = openAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}

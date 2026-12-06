@@ -7,7 +7,7 @@ import (
 
 func TestOpenRemovesNotificationsFromBeforeAccountCreation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +19,7 @@ DELETE FROM data_migrations WHERE key='notification-account-start-v1';`); err !=
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 
 func TestBookingCapacityMergeKeepsTheHigherOfBothCapacityGrants(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ INSERT INTO command_access(actor_id,command_key,levels) VALUES('worker','saved',
 	}
 
 	for range 2 {
-		db, err = Open(t.Context(), path)
+		db, err = openAsPreLedger(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}

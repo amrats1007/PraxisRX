@@ -7,7 +7,7 @@ import (
 
 func TestClinicalTabsAccessUpgradeCopiesExaminationAuthorityOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinical-tabs.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestClinicalTabsAccessUpgradeCopiesExaminationAuthorityOnce(t *testing.T) {
 		}
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestClinicalTabsAccessUpgradeCopiesExaminationAuthorityOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

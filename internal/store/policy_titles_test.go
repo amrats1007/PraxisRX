@@ -7,7 +7,7 @@ import (
 
 func TestPolicyTitleRenameRenamesShippedDefaultsOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ INSERT INTO policies(id,kind,language,title,content,version,published,created_at
 		"terms-ar": "شروط الاستخدام", "privacy-ar-clinic": "سياسة العيادة للخصوصية",
 	}
 	titles := func() map[string]string {
-		db, err := Open(t.Context(), path)
+		db, err := openAsPreLedger(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +67,7 @@ INSERT INTO policies(id,kind,language,title,content,version,published,created_at
 		}
 	}
 	// After the one-time rename, a clinic may choose the old wording again.
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 	"debug/pe"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"errors"
 	"io"
 	"os"
@@ -260,9 +261,9 @@ func inspectUpdateNative(ctx context.Context, loc Locations, payload []byte, bui
 		if e = decodeRepairJSON(release, &source, false); e != nil {
 			return nil, e
 		}
-		source.SchemaVersion = 1
 		source.SHA256 = strings.ToLower(source.SHA256)
-		if e = inspectUpdateSourceSchema(ctx, loc, p.Runtime.DataDir); e != nil {
+		// The installed database, not release.json, states the source schema.
+		if source.SchemaVersion, e = inspectUpdateSourceSchema(ctx, loc, p.Runtime.DataDir); e != nil {
 			return nil, e
 		}
 		if _, e = updateEligibility(source, target, true); e != nil && !allowBlocked {
@@ -359,31 +360,46 @@ func requireNoUninstallRetry(programData string) error {
 	return ErrUninstallFullRetry
 }
 
-func inspectUpdateSourceSchema(ctx context.Context, loc Locations, data string) error {
+func inspectUpdateSourceSchema(ctx context.Context, loc Locations, data string) (int, error) {
 	if err := requireNoUninstallRetry(loc.ProgramData); err != nil {
-		return err
+		return 0, err
 	}
 	return updateSourceSchema(ctx, data)
 }
 
-func updateSourceSchema(ctx context.Context, data string) error {
+// updateSourceSchema reads the installed database's recorded schema version.
+// Whether the target can migrate it is decided by updateEligibility.
+func updateSourceSchema(ctx context.Context, data string) (int, error) {
 	path := filepath.Join(data, "clinic.db")
 	if e := RejectReparse(path); e != nil {
-		return e
+		return 0, e
 	}
 	// mode=ro does not migrate clinic data, but SQLite can still create WAL/SHM
 	// sidecars. Initial native inspection must pass the uninstall guard first.
 	db, e := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=query_only(1)")
 	if e != nil {
-		return e
+		return 0, e
 	}
 	defer db.Close()
 	var version int
 	if e = db.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_version").Scan(&version); e != nil {
+		return 0, e
+	}
+	if version < 1 {
+		return 0, errors.New("offline update source schema is invalid")
+	}
+	return version, nil
+}
+
+// requireRestoredSourceSchema proves a rollback restored the database the
+// update started from, not one the target had already migrated forward.
+func requireRestoredSourceSchema(ctx context.Context, data string, source int) error {
+	version, e := updateSourceSchema(ctx, data)
+	if e != nil {
 		return e
 	}
-	if version != 1 {
-		return errors.New("offline update requires source schema 1")
+	if version != source {
+		return fmt.Errorf("restored database schema %d differs from source schema %d", version, source)
 	}
 	return nil
 }

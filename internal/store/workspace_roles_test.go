@@ -41,8 +41,8 @@ func TestExistingSchemaOnePreservesIdentityAndExpandsBundledOperationGrants(t *t
 			t.Fatalf("retained migration grants revived retired application %s", id)
 		}
 	}
-	if err = db.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&schema); err != nil || schema != 1 {
-		t.Fatalf("compatible metadata changed persisted schema contract: %d %v", schema, err)
+	if err = db.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&schema); err != nil || schema != SchemaVersion {
+		t.Fatalf("schema 1 database did not converge to the current schema: %d %v", schema, err)
 	}
 	if _, err = db.Exec("INSERT INTO staff_workspace_roles(user_id,workspace_role) VALUES('doctor','doctor')"); err != nil {
 		t.Fatal(err)

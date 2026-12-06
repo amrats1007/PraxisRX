@@ -21,7 +21,7 @@ func TestFreshDatabaseHasNoChildRequestStorage(t *testing.T) {
 // the verified guardian link, patients and accounts stay.
 func TestExistingChildRequestsArePermanentlyRemoved(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestExistingChildRequestsArePermanentlyRemoved(t *testing.T) {
 	}
 	db.Close()
 	for range 2 { // Opening again finds nothing more to remove.
-		db, err = Open(t.Context(), path)
+		db, err = openAsPreLedger(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}

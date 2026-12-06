@@ -74,7 +74,9 @@ func TestUninstallFullHandlesProducedMeasurementMigrationBackup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('vitals','{"fields":[{"key":"chiefComplaint","required":true}]}',1,'fixture')`)
+			// Legacy vitals exist only in databases from before the migration
+			// ledger, which record schema 1; the legacy baseline upgrades them.
+			_, err = db.Exec(`INSERT INTO settings(key,value,version,updated_at) VALUES('vitals','{"fields":[{"key":"chiefComplaint","required":true}]}',1,'fixture'); DELETE FROM schema_version WHERE version>1`)
 			closeErr := db.Close()
 			if err != nil || closeErr != nil {
 				t.Fatal(err, closeErr)

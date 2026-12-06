@@ -8,7 +8,7 @@ import (
 
 func TestVaccinationRecommendationRetirementRemovesRecordsAndReceipts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestVaccinationRecommendationRetirementRemovesRecordsAndReceipts(t *testing
 	}
 	db.Close()
 	for i := 0; i < 2; i++ {
-		db, err = Open(context.Background(), path)
+		db, err = openAsPreLedger(context.Background(), path)
 		if err != nil {
 			t.Fatal(err)
 		}

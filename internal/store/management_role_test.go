@@ -10,7 +10,7 @@ import (
 
 func TestManagementRoleSchemaPreservesSavedRoles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestManagementRoleSchemaPreservesSavedRoles(t *testing.T) {
 	}
 	raw.Close()
 	for range 2 { // The rebuild runs once and later opens leave the data alone.
-		db, err = Open(t.Context(), path)
+		db, err = openAsPreLedger(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +56,7 @@ func TestManagementRoleSchemaPreservesSavedRoles(t *testing.T) {
 		}
 		db.Close()
 	}
-	db, err = Open(t.Context(), path)
+	db, err = openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

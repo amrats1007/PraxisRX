@@ -113,7 +113,7 @@ func TestClinicalDirectSaveMigrationPreservesContentPrivacyAndAuthority(t *testi
 	var migratedSnapshot []string
 	for reopen := 0; reopen < 2; reopen++ {
 		var err error
-		db, err = Open(context.Background(), path)
+		db, err = openAsPreLedger(context.Background(), path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,7 +193,7 @@ func testClinicalDirectSaveRollback(t *testing.T, malformed string) {
 	want := directSaveSnapshot(t, db, `SELECT * FROM records ORDER BY id`)
 	grants := directSaveSnapshot(t, db, `SELECT id,permissions FROM users ORDER BY id`)
 	db.Close()
-	if opened, err := Open(context.Background(), path); err == nil {
+	if opened, err := openAsPreLedger(context.Background(), path); err == nil {
 		opened.Close()
 		t.Fatal("migration accepted malformed permissions")
 	}

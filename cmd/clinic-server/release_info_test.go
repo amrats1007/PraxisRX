@@ -28,7 +28,7 @@ func TestReleaseInfoDoesNotOpenClinicConfiguration(t *testing.T) {
 	if err = json.NewDecoder(r).Decode(&d); err != nil {
 		t.Fatal(err)
 	}
-	if d.Version != "PraxisRX 1.0.0" || d.SchemaVersion != 1 || d.UpdateProtocol != 1 {
+	if d.Version != "PraxisRX 1.0.0" || d.SchemaVersion != 2 || d.MinSchemaVersion != 1 || d.MaxSchemaVersion != 2 || d.UpdateProtocol != 1 {
 		t.Fatalf("%+v", d)
 	}
 	if _, err = os.Stat(path); !os.IsNotExist(err) {

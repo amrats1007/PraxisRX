@@ -7,7 +7,7 @@ import (
 
 func TestManualCloseRetirementPreservesExistingEditAndDeleteAuthority(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('
 	}
 
 	for range 2 {
-		db, err = Open(t.Context(), path)
+		db, err = openAsPreLedger(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}

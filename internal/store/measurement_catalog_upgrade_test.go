@@ -13,7 +13,7 @@ import (
 func TestSystemMeasurementCatalogUpgradeBacksUpAndPreservesExistingData(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(ctx, path)
+	db, err := openAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestSystemMeasurementCatalogUpgradeBacksUpAndPreservesExistingData(t *testi
 		t.Fatal(err)
 	}
 	_ = db.Close()
-	db, err = Open(ctx, path)
+	db, err = openAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestSystemMeasurementCatalogUpgradeBacksUpAndPreservesExistingData(t *testi
 		t.Fatal("missing exact legacy provenance", err)
 	}
 	_ = db.Close()
-	db, err = Open(ctx, path)
+	db, err = openAsPreLedger(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}

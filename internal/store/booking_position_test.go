@@ -33,7 +33,7 @@ func TestBookingPositionsAddToExistingSchemaWithoutInferringOldAppointments(t *t
 		if err = db.QueryRow(`SELECT start_at,end_at,version FROM appointments WHERE id='timed'`).Scan(&start, &end, &version); err != nil || start != "2026-10-06T10:00:00Z" || end != "2026-10-06T10:20:00Z" || version != 1 {
 			t.Fatal(start, end, version, err)
 		}
-		if err = db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&schema); err != nil || schema != 1 {
+		if err = db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&schema); err != nil || schema != SchemaVersion {
 			t.Fatal(schema, err)
 		}
 		if i == 0 {

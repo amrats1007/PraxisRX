@@ -299,7 +299,7 @@ def main():
         assert info == metadata((OUTPUT / label / "release.json").read_bytes())
         assert info["version"] == item["version"] and info["architecture"] == item["architecture"]
         assert info["sha256"].lower() == item["serverSha256"].lower() == digest(server)
-        assert all(type(info[field]) is int and info[field] == 1 for field in ("schemaVersion", "minSchemaVersion", "maxSchemaVersion", "updateProtocol"))
+        assert all(type(info[field]) is int and info[field] == want for field, want in (("schemaVersion", 2), ("minSchemaVersion", 1), ("maxSchemaVersion", 2), ("updateProtocol", 1)))
         assert pe_info(server)[0] == machine
         assert server == (OUTPUT / label / "clinic-server.exe").read_bytes()
         current_frontend(server)

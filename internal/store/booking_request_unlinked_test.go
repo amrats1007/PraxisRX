@@ -9,7 +9,7 @@ import (
 // closed them are withdrawn once; requests from linked guardians stay.
 func TestUnlinkedGuardianPendingRequestsAreClosed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clinic.db")
-	db, err := Open(t.Context(), path)
+	db, err := openAsPreLedger(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestUnlinkedGuardianPendingRequestsAreClosed(t *testing.T) {
 	}
 	db.Close()
 	for range 2 { // Opening again changes nothing more.
-		db, err = Open(t.Context(), path)
+		db, err = openAsPreLedger(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}

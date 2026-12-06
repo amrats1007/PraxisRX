@@ -26,7 +26,7 @@ func TestAppointmentIntakeAddsToExistingSchemaOneWithoutChangingBookings(t *test
 	}
 	var schema, version int
 	var note, status string
-	if err = db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&schema); err != nil || schema != 1 {
+	if err = db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&schema); err != nil || schema != SchemaVersion {
 		t.Fatal(schema, err)
 	}
 	if err = db.QueryRow(`SELECT notes,status,version FROM appointments WHERE id='a'`).Scan(&note, &status, &version); err != nil || note != "Keep this note" || status != "scheduled" || version != 1 {

@@ -120,7 +120,7 @@ func (n *nativeUpdate) Step(ctx context.Context, m *updateManifest, step string)
 		if m.Intent["start-verify"] && !m.Done["rollback-data"] {
 			return errors.New("target launch requires complete checkpoint restore")
 		}
-		return updateSourceSchema(ctx, m.Plan.Runtime.DataDir)
+		return requireRestoredSourceSchema(ctx, m.Plan.Runtime.DataDir, m.Source.SchemaVersion)
 	case "restore-service-state":
 		return n.restoreServices(ctx, m)
 	case "rollback-finish":
@@ -734,7 +734,7 @@ func (n *nativeUpdate) rollbackData(ctx context.Context, m *updateManifest) erro
 			return e
 		}
 	}
-	return updateSourceSchema(ctx, m.Plan.Runtime.DataDir)
+	return requireRestoredSourceSchema(ctx, m.Plan.Runtime.DataDir, m.Source.SchemaVersion)
 }
 
 func (n *nativeUpdate) restoreState(ctx context.Context, m *updateManifest, destination string) error {
