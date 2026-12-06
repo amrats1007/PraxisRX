@@ -51,7 +51,7 @@ func init() {
 		{[]string{"recovery_already_initialized"}, "تم إعداد الاسترداد بالفعل؛ استخدم الحزمة المحفوظة لدى مسؤول العيادة", "Recovery is already set up; use the recovery package kept by the clinic administrator"},
 		{[]string{"invalid_credentials"}, "اسم المستخدم أو كلمة المرور غير صحيحة", "The username or password is incorrect"},
 		{[]string{"csrf_failed"}, "انتهت صلاحية الطلب؛ حدّث الصفحة ثم حاول مرة أخرى", "The request has expired; refresh the page and try again"},
-		{[]string{"rate_limited"}, "محاولات كثيرة؛ انتظر دقيقة ثم حاول مرة أخرى", "Too many attempts; wait a minute before trying again"},
+		{[]string{"rate_limited"}, "محاولات كثيرة؛ انتظر بضع دقائق ثم حاول مرة أخرى", "Too many attempts; wait a few minutes before trying again"},
 		{[]string{"password_strength"}, "استخدم كلمة مرور من 6 أحرف على الأقل", "Use a password of at least 6 characters"},
 		{[]string{"password_change_required"}, "يجب استبدال كلمة المرور المؤقتة قبل استخدام البوابة", "Replace your temporary password before accessing the portal"},
 		{[]string{"credentials_expired", "credentials_changed"}, "انتهت صلاحية بيانات الدخول؛ سجّل الدخول مجدداً أو اطلب بيانات مؤقتة جديدة من العيادة", "Your sign-in details have expired; sign in again or request new temporary credentials from the clinic"},

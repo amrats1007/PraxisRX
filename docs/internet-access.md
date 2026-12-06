@@ -35,6 +35,21 @@ two subdomains add browser isolation between them.
   `127.0.0.1:<local port>` (default 9081). Requests there must come from
   loopback; the Host header and path decide which portal may answer.
   `CF-Connecting-IP` becomes the client address for rate limiting.
+- Sign-in is throttled twice. Each client address gets 20 attempts a minute.
+  Each account, whichever addresses the guesses come from, gets 5 failures
+  free, then a delay of 30 seconds that doubles per further failure up to
+  15 minutes; a success, or an hour without failures, clears it. During a
+  delay even the correct password is refused (`429`, with `Retry-After`).
+  Accounts are throttled separately for the internet listener and for the
+  clinic network, so guesses through the tunnel can never lock staff or
+  guardians out at the clinic. Unknown usernames are delayed exactly like real
+  ones, and unknown or inactive accounts cost the same password derivation as
+  a wrong password, so neither the delay nor the response time shows which
+  accounts exist. Re-checking the current password (password change,
+  sensitive commands) has its own per-account delay. The state is in memory
+  and resets when the service restarts.
+- At most four Argon2id derivations (19 MiB each) run at once; further
+  sign-ins wait their turn.
 - Health shows the connector state from its `/ready` metrics endpoint.
 
 ## Who may change it, and from where

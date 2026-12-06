@@ -98,8 +98,8 @@ const errorTexts: Record<string, Text> = {
     "Someone else changed these settings. Refresh and try again.",
   ],
   rate_limited: [
-    "محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.",
-    "Too many attempts. Wait a minute and try again.",
+    "محاولات كثيرة. انتظر بضع دقائق ثم أعد المحاولة.",
+    "Too many attempts. Wait a few minutes and try again.",
   ],
   tunnel_token_write_failed: [
     "حُفظت الإعدادات لكن تعذّر حفظ رمز النفق على هذا الجهاز. أعد إدخاله.",

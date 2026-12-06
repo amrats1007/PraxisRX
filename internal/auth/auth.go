@@ -21,6 +21,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +48,7 @@ type Service struct {
 	opt      Options
 	mu       sync.Mutex
 	attempts map[string]attempt
+	accounts *accountThrottle
 }
 type attempt struct {
 	count int
@@ -62,7 +64,9 @@ func New(e *core.Engine, opt Options) *Service {
 			return hex.EncodeToString(mac.Sum(nil))
 		}
 	}
-	return &Service{e: e, opt: opt, attempts: map[string]attempt{}}
+	// Derive the stand-in hash now, not inside the first unknown-user sign-in.
+	dummyPasswordHash()
+	return &Service{e: e, opt: opt, attempts: map[string]attempt{}, accounts: newAccountThrottle(func() time.Time { return e.Now() })}
 }
 func randomToken() string {
 	b := make([]byte, 32)
@@ -104,7 +108,8 @@ func HashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := argon2.IDKey([]byte(password), salt, 2, 19456, 1, 32)
+	var key []byte
+	withArgonSlot(func() { key = argon2.IDKey([]byte(password), salt, 2, 19456, 1, 32) })
 	return "$argon2id$v=19$m=19456,t=2,p=1$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(key), nil
 }
 func VerifyPassword(encoded, password string) bool {
@@ -123,7 +128,8 @@ func VerifyPassword(encoded, password string) bool {
 	if e != nil || len(want) != 32 {
 		return false
 	}
-	got := argon2.IDKey([]byte(password), salt, 2, 19456, 1, 32)
+	var got []byte
+	withArgonSlot(func() { got = argon2.IDKey([]byte(password), salt, 2, 19456, 1, 32) })
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 func (s *Service) limited(r *http.Request) bool {
@@ -560,11 +566,24 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
 	var hash, perms string
 	var active, temp int
 	var expires sql.NullString
+	key := throttleKey(r.Context(), portal, b.Username)
+	if s.accountThrottled(w, r, key) {
+		return
+	}
 	err := s.e.DB.QueryRowContext(r.Context(), "SELECT u.id,u.name,COALESCE(u.name_en,''),u.portal,u.password_hash,u.permissions,u.active,u.must_change,u.temp_expires,COALESCE(w.workspace_role,''),u.language,u.theme FROM users u LEFT JOIN staff_workspace_roles w ON w.user_id=u.id WHERE u.portal=? AND u.username=?", portal, strings.ToLower(strings.TrimSpace(b.Username))).Scan(&a.ID, &a.Name, &a.NameEn, &a.Portal, &hash, &perms, &active, &temp, &expires, &a.WorkspaceRole, &a.Language, &a.Theme)
-	if err != nil || active != 1 || !VerifyPassword(hash, b.Password) {
+	// Every outcome costs one derivation: a missing account is checked against
+	// a stand-in hash, and an inactive one against its own, before refusing.
+	verified := hash
+	if err != nil {
+		verified = dummyPasswordHash()
+	}
+	matched := VerifyPassword(verified, b.Password)
+	if err != nil || active != 1 || !matched {
+		s.accounts.failure(key)
 		core.Fail(w, r, core.E("invalid_credentials", 401))
 		return
 	}
+	s.accounts.success(key)
 	json.Unmarshal([]byte(perms), &a.Permissions)
 	if err := core.ApplyApplicationAccess(r.Context(), s.e.DB, &a); err != nil {
 		core.Fail(w, r, err)
@@ -597,6 +616,22 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request, portal string) {
 	csrf, err := s.sessionForCredential(w, a, hash)
 	s.replySession(w, r, a, csrf, err)
 }
+// accountThrottled refuses an attempt while the account is backing off; the
+// password is not checked, so a correct guess during back-off reveals nothing.
+func (s *Service) accountThrottled(w http.ResponseWriter, r *http.Request, key string) bool {
+	wait := s.accounts.wait(key)
+	if wait <= 0 {
+		return false
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(int((wait+time.Second-1)/time.Second)))
+	core.Fail(w, r, core.E("rate_limited", 429))
+	return true
+}
+
+// passwordKey throttles password re-checks for a signed-in account by its id.
+func passwordKey(r *http.Request, a core.Actor) string {
+	return throttleKey(r.Context(), a.Portal, "id:"+a.ID)
+}
 func (s *Service) logout(w http.ResponseWriter, r *http.Request, p string) {
 	_, csrf, err := s.authenticate(r, p)
 	if err != nil || !s.csrf(r, csrf) {
@@ -621,10 +656,16 @@ func (s *Service) ConfirmPassword(r *http.Request, a core.Actor, password string
 	if a.Restricted {
 		return core.E("forbidden", 403)
 	}
+	key := passwordKey(r, a)
+	if s.accounts.wait(key) > 0 {
+		return core.E("rate_limited", 429)
+	}
 	var hash string
 	if err := s.e.DB.QueryRowContext(r.Context(), "SELECT password_hash FROM users WHERE id=?", a.ID).Scan(&hash); err != nil || !VerifyPassword(hash, password) {
+		s.accounts.failure(key)
 		return core.E("invalid_credentials", 401)
 	}
+	s.accounts.success(key)
 	return nil
 }
 func (s *Service) changePassword(w http.ResponseWriter, r *http.Request, p string) {
@@ -647,10 +688,16 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request, p strin
 		return
 	}
 	if !a.Restricted {
+		key := passwordKey(r, a)
+		if s.accountThrottled(w, r, key) {
+			return
+		}
 		if !VerifyPassword(oldHash, b.CurrentPassword) {
+			s.accounts.failure(key)
 			core.Fail(w, r, core.E("invalid_credentials", 401))
 			return
 		}
+		s.accounts.success(key)
 	}
 	hash, err := HashPassword(b.Password)
 	if err != nil {
