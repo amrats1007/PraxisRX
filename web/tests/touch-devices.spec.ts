@@ -164,10 +164,18 @@ test("reception queue shows every badge without paging arrows", async ({
     expect(height).toBeGreaterThanOrEqual(44);
     expect(overflow).toBeLessThanOrEqual(1);
   }
+  const bookingDate = page.locator(".reception-booking-date");
+  await expect(bookingDate).toBeVisible();
+  const dateBox = (await bookingDate.boundingBox())!;
+  expect(dateBox.height).toBeGreaterThanOrEqual(26);
+  expect(dateBox.height).toBeLessThanOrEqual(30);
   const calendar = page.getByRole("button", { name: "فتح تقويم تاريخ الحجز" });
   await expect(calendar).toBeVisible();
   const target = (await calendar.boundingBox())!;
   expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+  expect(
+    Math.abs(target.y + target.height / 2 - (dateBox.y + dateBox.height / 2)),
+  ).toBeLessThanOrEqual(1);
   await shot(page, "reception");
   await expectFullMoreSheet(page, true);
 });
@@ -842,12 +850,50 @@ test("doctor home shows the banner above shortcuts on phones and tablets", async
   const first = (await primary.boundingBox())!;
   expect(first.y).toBeGreaterThanOrEqual(banner.y + banner.height);
   expect(first.height).toBeGreaterThanOrEqual(44);
+  const bookingHeaderGaps = () =>
+    page.locator(".doctor-home-bookings > header").evaluate((header) => {
+      const title = header.querySelector("h2")!.getBoundingClientRect();
+      const date = header
+        .querySelector(".numeric-date-control")!
+        .getBoundingClientRect();
+      const icon = header
+        .querySelector(":scope > svg")!
+        .getBoundingClientRect();
+      return {
+        startGap: title.left - date.right,
+        endGap: date.left - icon.right,
+        verticalOffset: Math.abs(
+          icon.top + icon.height / 2 - date.top - date.height / 2,
+        ),
+      };
+    });
   if (phone) {
     const second = (await shortcuts.getByRole("button").nth(1).boundingBox())!;
     expect(first.width).toBeCloseTo(second.width, 0);
     expect(first.x).toBeCloseTo(second.x, 0);
     expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
     expect(second.y + second.height - first.y).toBeLessThanOrEqual(190);
+    await expect(
+      page.locator(".doctor-home-bookings > header .numeric-date-control"),
+    ).toBeVisible();
+    const gaps = await bookingHeaderGaps();
+    expect(gaps.startGap).toBeGreaterThanOrEqual(10);
+    expect(gaps.endGap).toBeGreaterThanOrEqual(10);
+    expect(Math.abs(gaps.startGap - gaps.endGap)).toBeLessThanOrEqual(1);
+    expect(gaps.verticalOffset).toBeLessThanOrEqual(1);
   }
   await shot(page, phone ? "doctor-phone-home" : "doctor-tablet-home");
+  if (phone) {
+    await page.locator(".doctor-home-bookings").screenshot({
+      path: test.info().outputPath("doctor-phone-bookings.png"),
+    });
+    await page.setViewportSize({ width: 320, height: 720 });
+    const narrowGaps = await bookingHeaderGaps();
+    expect(narrowGaps.startGap).toBeGreaterThanOrEqual(0);
+    expect(narrowGaps.endGap).toBeGreaterThanOrEqual(0);
+    expect(
+      Math.abs(narrowGaps.startGap - narrowGaps.endGap),
+    ).toBeLessThanOrEqual(1);
+    expect(narrowGaps.verticalOffset).toBeLessThanOrEqual(1);
+  }
 });

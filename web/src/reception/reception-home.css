@@ -524,7 +524,9 @@ html[data-device="phone"]
 html[data-device="phone"]
   .reception-home-panel
   > header:has(> .numeric-date-control) {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 6px;
 }
 
@@ -532,6 +534,7 @@ html[data-device="phone"]
   .reception-home-panel
   > header:has(> .numeric-date-control)
   > h2 {
+  flex: 0 1 auto;
   min-width: 0;
   white-space: normal;
 }
@@ -540,8 +543,8 @@ html[data-device="phone"]
   .reception-home-panel
   > header
   > .numeric-date-control {
+  flex: 0 0 auto;
   width: max-content;
-  justify-self: end;
 }
 
 html[data-device="phone"]
