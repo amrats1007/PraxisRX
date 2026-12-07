@@ -32,8 +32,9 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   align-items: start;
 }
+/* The credential reissue form keeps its own row: the reason, then the button. */
 .reception-guardian-portal-panel[data-portal-section="bindings"]
-  .form-grid
+  .form-grid:not(.credential-reissue-form)
   > fieldset {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 }
