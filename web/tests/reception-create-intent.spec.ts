@@ -318,11 +318,9 @@ test("a completed new-patient arrival does not become the next registration inte
   expect(new Set(f.writes.map((write) => write.key)).size).toBe(4);
 });
 
-// The desk's "Register New Patient" reopens the stored creation draft, and the
-// dialog's own search offers no new patient, so after a saved patient's arrival
-// is rejected no path starts a blank registration until that one is finished.
-// Kept as fixme until the intended behaviour is decided.
-test.fixme("a fresh new-patient registration starts blank after a patient succeeded and its arrival was rejected", async ({
+// Once the patient exists and every command has a known outcome, a fresh
+// "Register New Patient" cannot duplicate anything, so it starts blank.
+test("a fresh new-patient registration starts blank after a patient succeeded and its arrival was rejected", async ({
   page,
 }) => {
   const f = await fixture(page, "known-rejection");
@@ -336,13 +334,6 @@ test.fixme("a fresh new-patient registration starts blank after a patient succee
   expect(f.visits.size).toBe(0);
   await page.keyboard.press("Escape");
 
-  const continuation = await openRegistration(page);
-  await expect(
-    continuation.getByRole("region", { name: "Selected Patient Details" }),
-  ).toContainText("First synthetic child");
-  await continuation
-    .getByRole("button", { name: "Close", exact: true })
-    .click();
   const next = await newChildFromSearch(page, "Second synthetic child");
   await expect(next.locator('[name="name"]')).toHaveValue("");
   await expect(next.locator('[data-phone-name="phone"]')).toHaveValue("");
@@ -356,7 +347,7 @@ test.fixme("a fresh new-patient registration starts blank after a patient succee
   ]);
 });
 
-test("reopening a known rejected arrival continues its confirmed patient until fresh intent is chosen", async ({
+test("a known rejected arrival continues by searching the saved patient without creating another", async ({
   page,
 }) => {
   const f = await fixture(page, "known-rejection");
@@ -367,7 +358,14 @@ test("reopening a known rejected arrival continues its confirmed patient until f
     .poll(() => notices(page))
     .toContain("Selected arrival time is unavailable");
   await page.keyboard.press("Escape");
-  const continuation = await openRegistration(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("combobox", { name: "Find the Patient First", exact: true })
+    .fill("Continuation");
+  await page
+    .getByRole("option", { name: /Continuation synthetic child/ })
+    .click();
+  const continuation = page.getByRole("dialog");
   await expect(
     continuation.getByRole("region", { name: "Selected Patient Details" }),
   ).toContainText("Continuation synthetic child");

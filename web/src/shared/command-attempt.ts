@@ -88,8 +88,21 @@ export function sameCommandAttempt(
   );
 }
 
-/** Only receipt-backed JSON routes audited in operations are eligible. Uploads,
- * passwords, bindings and account/credential production require manual review. */
+/** Staff attachment uploads are receipt-backed: the server keys the command by
+ * idempotency key and content hash, so resending the same in-memory File with
+ * the same key returns the first attachment. A recovered attempt has no File
+ * and is refused before this check. */
+function uploadReplayEligible(path: string, method: string, upload?: FormData) {
+  return (
+    method === "POST" &&
+    path === "/staff/attachments" &&
+    upload?.get("file") instanceof File
+  );
+}
+
+/** Only receipt-backed JSON routes audited in operations are eligible. Other
+ * uploads, passwords, bindings and account/credential production require
+ * manual review. */
 function replayEligible(path: string, method: string) {
   if (method === "PUT")
     return /^\/staff\/(?:patients|appointments)\/[^/?]+$/.test(path);
@@ -176,7 +189,9 @@ export async function runRetainedCommand<T>(
     );
   if (
     snapshot.sends > 0 &&
-    (!replayEligible(snapshot.path, snapshot.method) || uploadBody)
+    (uploadBody
+      ? !uploadReplayEligible(snapshot.path, snapshot.method, uploadBody)
+      : !replayEligible(snapshot.path, snapshot.method))
   )
     throw retryError(
       "command_retry_ineligible",

@@ -558,11 +558,7 @@ for (const lang of ["ar", "en"] as const)
     await expect(page.locator('[data-order-id="scan"]')).toHaveCount(1);
   });
 
-// Uploads now run as retained commands, and runRetainedCommand refuses to
-// resend an upload once a send is uncertain ("This action cannot safely be
-// replayed"). This test expects the lost upload to be retried with the same
-// idempotency key. Kept as fixme until the intended retry behaviour is decided.
-test.fixme("a failed report upload keeps the pending visit and retries the exact original order without saving its result twice", async ({
+test("a failed report upload keeps the pending visit and retries the exact original order without saving its result twice", async ({
   page,
 }) => {
   const { writes, failNextOrderRead } = await fixture(page, "en", ["*"], true);
@@ -607,10 +603,10 @@ test.fixme("a failed report upload keeps the pending visit and retries the exact
   await expect(group).toBeVisible();
   await expect(
     group.locator('summary [data-result-state="recorded"]'),
-  ).toHaveText("2 Recorded results");
+  ).toHaveText("2 Recorded Results");
   await expect(
     group.locator('summary [data-result-state="pending"]'),
-  ).toHaveText("0 Awaiting result");
+  ).toHaveText("0 Awaiting Result");
 });
 
 test("folding a visit and switching tabs retain unsaved results and selected reports", async ({
@@ -712,11 +708,7 @@ test("create-only result operators get an explanation before a combined save wri
   await expect(order).toBeVisible();
 });
 
-// Uploads now run as retained commands, and runRetainedCommand refuses to
-// resend an upload once a send is uncertain ("This action cannot safely be
-// replayed"). This test expects the lost upload to be retried with the same
-// idempotency key. Kept as fixme until the intended retry behaviour is decided.
-test.fixme("create-only operators can save one report without text and replay a lost response", async ({
+test("create-only operators can save one report without text and replay a lost response", async ({
   page,
 }) => {
   const { writes } = await fixture(

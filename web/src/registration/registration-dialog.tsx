@@ -97,6 +97,7 @@ import {
   runReceptionAttempt,
   isReceptionAttemptRunning,
 } from "../reception/reception-command";
+import { commandAttemptUnresolved } from "../shared/command-attempt";
 import {
   receptionCapabilities,
   receptionLabel,
@@ -222,7 +223,25 @@ function RegularRegistrationDialog({
       !Object.keys(receptionDrafts.current).some((name) =>
         name.startsWith(key + ":"),
       );
-    const stored = (freshLookup ? undefined : previous) || {
+    // A new-patient draft whose patient exists and whose every command has a
+    // known outcome (confirmed, or rejected by the server) cannot create a
+    // duplicate, so a fresh "Register New Patient" starts blank; the saved
+    // patient is found by search. Unsaved identities, uncertain or running
+    // commands and recovered attempts still reopen the exact draft.
+    const freshCreation =
+      key === "registration:create" &&
+      !!previous?.context.patientId &&
+      !previous.legacyIntake &&
+      Object.values(previous.attempts).every(
+        (attempt) =>
+          !!attempt &&
+          !commandAttemptUnresolved(attempt) &&
+          !isReceptionAttemptRunning(attempt),
+      ) &&
+      !Object.keys(receptionDrafts.current).some((name) =>
+        name.startsWith(key + ":"),
+      );
+    const stored = (freshLookup || freshCreation ? undefined : previous) || {
       key,
       context: {
         ...(guardianRequest

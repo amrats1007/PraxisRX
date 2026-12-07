@@ -549,11 +549,7 @@ for (const lang of ["ar", "en"])
     expect(f.writes).toEqual([]);
   });
 
-// Uploads now run as retained commands, and runRetainedCommand refuses to
-// resend an upload once a send is uncertain ("This action cannot safely be
-// replayed"). This test expects the lost upload to be retried with the same
-// idempotency key. Kept as fixme until the intended retry behaviour is decided.
-test.fixme("doctor visit groups retain text and files across a partial save and keep completed results", async ({
+test("doctor visit groups retain text and files across a partial save and keep completed results", async ({
   page,
 }) => {
   const f = await fixture(page, "en", false, true);
