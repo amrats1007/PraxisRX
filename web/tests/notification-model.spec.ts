@@ -32,6 +32,19 @@ const feed = (items = [event(2)]) =>
     },
   });
 
+test("the notification kind is kept when the server names one", () => {
+  const value = normalizeNotificationFeed({
+    items: [
+      { ...event(2), kind: "staff.booking_requests" },
+      { ...event(1), kind: 7 },
+    ],
+  });
+  expect(value.items.map((item) => item.kind)).toEqual([
+    "staff.booking_requests",
+    undefined,
+  ]);
+});
+
 test("legacy array feeds stay bell-only and server titles remain authoritative", () => {
   const value = normalizeNotificationFeed([
     { ...event(1), delivery: undefined, titleAr: "عنوان الخادم" },

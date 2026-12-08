@@ -66,6 +66,9 @@ func notificationHistoryTime(value string, end bool) (string, error) {
 	}
 	return core.Time(instant), nil
 }
+// notificationHistory lists notifications that were delivered: what reached
+// whose notification centre and whether they read it. Turned-off kinds and
+// routine events are never stored, so they never appear here.
 func (a *App) notificationHistory(w http.ResponseWriter, r *http.Request) {
 	if err := notificationAdministration(r, 1); err != nil {
 		core.Fail(w, r, err)
@@ -87,23 +90,19 @@ func (a *App) notificationHistory(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	if q.Get("action") != "" && !notifications.KnownEvent(q.Get("action")) {
-		core.Fail(w, r, core.E("invalid_input", 400))
-		return
-	}
-	if q.Get("decision") != "" && q.Get("decision") != "delivered" && q.Get("decision") != "suppressed" {
-		core.Fail(w, r, core.E("invalid_input", 400))
-		return
-	}
-	if q.Get("read") != "" && q.Get("read") != "read" && q.Get("read") != "unread" || q.Get("presentation") != "" && q.Get("presentation") != "quiet" && q.Get("presentation") != "muted" {
-		core.Fail(w, r, core.E("invalid_input", 400))
-		return
+	var kind notifications.Kind
+	if id := q.Get("kind"); id != "" {
+		var ok bool
+		if kind, ok = notifications.KindByID(id); !ok {
+			core.Fail(w, r, core.E("invalid_input", 400))
+			return
+		}
 	}
 	if err = a.processNotificationHistory(r.Context()); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	query := `SELECT d.user_id,d.event_id,d.seq,o.action,u.name,o.created_at,d.decision,d.reason_ar,d.reason_en,d.policy_version,d.presentation_status,d.bell,EXISTS(SELECT 1 FROM notification_reads nr WHERE nr.user_id=d.user_id AND nr.event_id=d.event_id) FROM notification_decisions d JOIN outbox o ON o.id=d.event_id JOIN users u ON u.id=d.user_id WHERE 1=1`
+	query := `SELECT d.user_id,d.event_id,d.seq,o.action,u.name,u.portal,o.created_at,EXISTS(SELECT 1 FROM notification_reads nr WHERE nr.user_id=d.user_id AND nr.event_id=d.event_id) FROM notification_decisions d JOIN outbox o ON o.id=d.event_id JOIN users u ON u.id=d.user_id WHERE d.decision='delivered' AND d.bell=1`
 	args := []any{}
 	if before := q.Get("before"); before != "" {
 		parts := strings.SplitN(before, ":", 2)
@@ -115,22 +114,13 @@ func (a *App) notificationHistory(w http.ResponseWriter, r *http.Request) {
 		query += ` AND (d.seq<? OR (d.seq=? AND d.user_id<?))`
 		args = append(args, seq, seq, parts[1])
 	}
-	for _, filter := range []struct{ key, column string }{{"action", "o.action"}, {"recipientId", "d.user_id"}, {"decision", "d.decision"}} {
-		if value := q.Get(filter.key); value != "" {
-			query += " AND " + filter.column + "=?"
-			args = append(args, value)
+	if kind.ID != "" {
+		actions := kind.Actions()
+		query += ` AND u.portal=? AND o.action IN (` + strings.TrimRight(strings.Repeat("?,", len(actions)), ",") + `)`
+		args = append(args, kind.Portal)
+		for _, action := range actions {
+			args = append(args, action)
 		}
-	}
-	if status := q.Get("presentation"); status != "" {
-		query += ` AND d.presentation_status=?`
-		args = append(args, status)
-	}
-	if status := q.Get("read"); status != "" {
-		query += ` AND d.bell=1 AND `
-		if status == "unread" {
-			query += `NOT `
-		}
-		query += `EXISTS(SELECT 1 FROM notification_reads nr WHERE nr.user_id=d.user_id AND nr.event_id=d.event_id)`
 	}
 	if from != "" {
 		query += ` AND julianday(o.created_at)>=julianday(?)`
@@ -157,14 +147,17 @@ func (a *App) notificationHistory(w http.ResponseWriter, r *http.Request) {
 	items := []map[string]any{}
 	cursors := []string{}
 	for rows.Next() {
-		var userID, id, action, name, created, decision, ar, en, presentationStatus string
-		var seq, version int64
-		var read, bell bool
-		if err = rows.Scan(&userID, &id, &seq, &action, &name, &created, &decision, &ar, &en, &version, &presentationStatus, &bell, &read); err != nil {
+		var userID, id, action, name, portal, created string
+		var seq int64
+		var read bool
+		if err = rows.Scan(&userID, &id, &seq, &action, &name, &portal, &created, &read); err != nil {
 			break
 		}
-		label := notifications.EventFor(action)
-		items = append(items, map[string]any{"id": id + ":" + userID, "eventId": id, "action": action, "titleAr": label.TitleAr, "titleEn": label.TitleEn, "recipientName": name, "createdAt": created, "decision": decision, "reasonAr": ar, "reasonEn": en, "bell": bell, "read": bell && read, "policyVersion": version, "presentationStatus": presentationStatus})
+		item := map[string]any{"id": id + ":" + userID, "eventId": id, "kind": "", "titleAr": "إشعار", "titleEn": "Notification", "recipientName": name, "recipientPortal": portal, "createdAt": created, "read": read}
+		if kind, origin, ok := notifications.SourceFor(portal, action); ok {
+			item["kind"], item["titleAr"], item["titleEn"] = kind.ID, origin.TitleAr, origin.TitleEn
+		}
+		items = append(items, item)
 		cursors = append(cursors, strconv.FormatInt(seq, 10)+":"+userID)
 	}
 	if err == nil {

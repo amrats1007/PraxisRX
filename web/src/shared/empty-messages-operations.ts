@@ -159,25 +159,13 @@ export const operationsEmptyMessages = {
     "لا توجد إشعارات لعرضها في هذه الصفحة.",
     "No notifications are available on this page.",
   ],
-  notificationEventTypes: [
-    "لا توجد أنواع إشعارات متاحة في الكتالوج.",
-    "No notification event types are available in the catalog.",
+  notificationHistory: [
+    "لم يصل أي إشعار حتى الآن.",
+    "No notifications have been delivered yet.",
   ],
-  notificationEventTypeSearch: [
-    "لا توجد أنواع إشعارات مطابقة للبحث.",
-    "No notification event types match your search.",
-  ],
-  notificationRecipientExceptions: [
-    "لا توجد استثناءات للمستلمين في المسودة الحالية.",
-    "No recipient exceptions have been added to the current draft.",
-  ],
-  notificationDecisions: [
-    "لا توجد قرارات إشعارات مسجّلة لعرضها.",
-    "No notification decisions have been recorded to display.",
-  ],
-  notificationDecisionMatches: [
-    "لا توجد قرارات إشعارات مطابقة للتصفية الحالية.",
-    "No notification decisions match the current filters.",
+  notificationHistoryMatches: [
+    "لا توجد إشعارات مطابقة للتصفية الحالية.",
+    "No notifications match the current filters.",
   ],
   administrationApplicationSearch: [
     "لا توجد تطبيقات أو إعدادات إدارية مطابقة للبحث.",

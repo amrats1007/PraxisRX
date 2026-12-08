@@ -52,6 +52,7 @@ const applicationChildren: Record<string, string[]> = {
   team: ["Home", "Accounts & Access", "New Account"],
   vitals: ["Home", "Complaint", "Measurements & Vital Signs"],
   policies: ["Home", "Policy Versions", "New Policy Version"],
+  notifications: ["Home", "Notification Settings", "Notification Log"],
 };
 
 const applicationSectionIds: Record<string, string[]> = {
@@ -302,22 +303,15 @@ async function administration(
       data = {
         version: 1,
         policy: {
+          schema: 2,
           enabled: true,
           portals: { staff: true, guardian: true },
-          defaults: {
-            bell: true,
-            popup: false,
-            sound: false,
-            includeOwn: true,
-          },
+          popup: true,
+          sound: false,
           quiet: { enabled: false, start: "22:00", end: "08:00" },
-          mute: { until: "", allChannels: false },
-          presentation: { durationSeconds: 6, volume: 0.35 },
-          rules: [],
+          kinds: {},
         },
-        catalog: [],
-        categories: [],
-        roles: [],
+        kinds: [],
         serverNow: "2026-10-23T10:00:00Z",
       };
     else if (workflowState && path.endsWith("/staff/workflow-mode")) {
@@ -980,7 +974,7 @@ for (const scenario of [
       "medications",
       "investigations",
       "diagnoses",
-      "notifications",
+      "notifications?section=settings",
       "vitals?section=complaint",
     ]) {
       await page.goto(`/staff/admin/${path}`);

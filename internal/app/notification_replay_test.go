@@ -2,33 +2,26 @@ package app
 
 import (
 	"fmt"
+	"testing"
+
 	"github.com/misktech/praxisrx/internal/core"
 	"github.com/misktech/praxisrx/internal/notifications"
-	"testing"
 )
 
-func TestNotificationBellChannelBeforePagination(t *testing.T) {
+func TestNotificationBellPaginationSkipsRoutineEvents(t *testing.T) {
 	a := testApp(t)
-	admin := fileActor(t, a, "admin", "staff", []string{"*"})
-	reader := fileActor(t, a, "reader", "staff", []string{"patients.read"})
-	p := notifications.DefaultPolicy()
-	p.Defaults.Bell = false
-	p.Defaults.Popup = true
-	yes := true
-	p.Rules = []notifications.Rule{{ID: "room-bell", Scope: "event", Target: "visit.room_entry", Recipient: "everyone", Bell: &yes}}
-	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "channels", core.JSON(map[string]any{"version": 1, "policy": p})), 200)
-	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('bell','other','visit.room_entry','v',?)`, core.Now())
-	for i := 0; i < 45; i++ {
-		execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,'other','visit.room_exit','v',?)`, fmt.Sprint(i), core.Now())
+	reader := fileActor(t, a, "reader", "staff", []string{"clinical.read"})
+	for i := 0; i < 47; i++ {
+		outboxEvent(t, a, fmt.Sprint("result-", i), "other", "test.guardian_submit", "order", core.Now())
+		outboxEvent(t, a, fmt.Sprint("room-", i), "other", "visit.room_entry", "v", core.Now())
 	}
 	general := fileJSON(t, a, reader, "GET", "/api/v1/staff/notifications?limit=40", "", "")
-	if len(notificationFeedItems(t, general)) != 40 {
+	if len(notificationFeedItems(t, general)) != 40 || fileData(t, general)["unread"] != float64(47) {
 		t.Fatal(general.Body.String())
 	}
 	bell := fileJSON(t, a, reader, "GET", "/api/v1/staff/notifications?limit=40&channel=bell", "", "")
-	items := notificationFeedItems(t, bell)
-	if len(items) != 1 || items[0].(map[string]any)["id"] != "bell" || fileData(t, bell)["unread"] != float64(1) {
-		t.Fatal("channel filter must precede pagination", bell.Body.String())
+	if len(notificationFeedItems(t, bell)) != 40 {
+		t.Fatal(bell.Body.String())
 	}
 	fileStatus(t, fileJSON(t, a, reader, "GET", "/api/v1/staff/notifications?channel=secret", "", ""), 400)
 	page := fileJSON(t, a, reader, "GET", "/api/v1/staff/notifications?limit=40&before="+fileData(t, general)["nextBefore"].(string), "", "")
@@ -36,19 +29,20 @@ func TestNotificationBellChannelBeforePagination(t *testing.T) {
 		t.Fatal("pagination lost items", page.Body.String())
 	}
 }
+
 func TestNotificationLegacyBaselineAndRetry(t *testing.T) {
 	a := testApp(t)
-	user := fileActor(t, a, "reader", "staff", []string{"patients.read"})
+	user := fileActor(t, a, "reader", "staff", []string{"clinical.read"})
 	execFixture(t, a, `DELETE FROM notification_policy_versions`)
 	for i := 0; i < 205; i++ {
-		execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,'other','visit.room_entry','v',?)`, fmt.Sprint(i), core.Now())
+		outboxEvent(t, a, fmt.Sprint(i), "other", "test.guardian_submit", "order", core.Now())
 	}
 	if err := a.ensureNotificationPolicy(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	a.Engine.DB.SetMaxOpenConns(1)
 	execFixture(t, a, `CREATE TRIGGER fail_notification_cursor BEFORE UPDATE ON notification_cursors BEGIN SELECT RAISE(ABORT,'retry fixture'); END`)
-	actor := core.Actor{ID: "reader", Portal: "staff", Permissions: []string{"patients.read"}}
+	actor := core.Actor{ID: "reader", Portal: "staff", Permissions: []string{"clinical.read"}}
 	if _, err := a.processNotifications(t.Context(), actor); err == nil {
 		t.Fatal("failed cursor update must be retried")
 	}
@@ -71,7 +65,7 @@ func TestNotificationLegacyBaselineAndRetry(t *testing.T) {
 	}
 }
 
-func TestNotificationMutedPolicyStillInvalidatesBothPortals(t *testing.T) {
+func TestNotificationDisabledPolicyStillInvalidatesBothPortals(t *testing.T) {
 	a, admin, guardian := fileFixture(t)
 	p := notifications.DefaultPolicy()
 	p.Enabled = false
@@ -83,6 +77,6 @@ func TestNotificationMutedPolicyStillInvalidatesBothPortals(t *testing.T) {
 		}
 	}
 	if items := notificationFeedItems(t, fileJSON(t, a, guardian, "GET", "/api/v1/guardian/notifications?limit=40", "", "")); len(items) != 0 {
-		t.Fatal("muted event entered bell", items)
+		t.Fatal("disabled event entered bell", items)
 	}
 }

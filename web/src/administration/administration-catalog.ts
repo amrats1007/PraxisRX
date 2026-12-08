@@ -18,6 +18,7 @@ import {
   FlaskConical,
   Globe,
   HeartPulse,
+  History,
   KeyRound,
   LayoutPanelTop,
   Pill,
@@ -385,10 +386,32 @@ export const administrationApplications: AdministrationApplication[] = [
     "workflow",
     ["الإشعارات", "Notifications"],
     [
-      "القنوات والمستلمون وقواعد الإشعارات",
-      "Notification channels, recipients and rules",
+      "ما يصل إلى الجرس وطريقة التنبيه",
+      "What reaches the bell and how people are alerted",
     ],
     Bell,
+    undefined,
+    [
+      section(
+        "settings",
+        ["إعدادات الإشعارات", "Notification Settings"],
+        [
+          "تشغيل الإشعارات وأنواعها وطريقة التنبيه",
+          "Turn notifications and their types on or off, and choose how people are alerted",
+        ],
+        Bell,
+      ),
+      section(
+        "history",
+        ["سجل الإشعارات", "Notification Log"],
+        [
+          "الإشعارات التي وصلت ولمن وصلت وهل قُرئت",
+          "Notifications delivered, who received them and whether they were read",
+        ],
+        History,
+      ),
+    ],
+    ["إشعارات تهمّ فريقك", "Notifications that matter to your team"],
   ),
   app(
     "workflow-mode",

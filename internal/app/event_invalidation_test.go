@@ -25,7 +25,7 @@ func TestGuardianReceivesSanitizedClinicalVisibilityInvalidations(t *testing.T) 
 		{"result restriction", "test.restrict", "order", "saved", false, "test.visibility.changed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a, _, guardian := fileFixture(t)
+			a, _, _ := fileFixture(t)
 			enableFixtureNotifications(t, a)
 			kind, body := "note", `{"text":"protected content"}`
 			if strings.HasPrefix(tc.action, "test.") {
@@ -61,7 +61,6 @@ func TestGuardianReceivesSanitizedClinicalVisibilityInvalidations(t *testing.T) 
 			if err != nil || len(staff) != 1 || staff[0].Action != tc.action || staff[0].Resource != tc.resource {
 				t.Fatal("staff event was sanitized unexpectedly")
 			}
-			fileStatus(t, fileJSON(t, a, guardian, "POST", "/api/v1/guardian/notifications/visibility-event/read", "read", `{}`), 200)
 			execFixture(t, a, "UPDATE bindings SET revoked_at=? WHERE id='binding'", core.Now())
 			events, _, err = a.eventList(t.Context(), g, 0)
 			if err != nil || len(events) != 0 {

@@ -10,6 +10,7 @@ export type NotificationItem = {
   resource: string;
   createdAt: string;
   read: boolean;
+  kind?: string;
   titleAr?: string;
   titleEn?: string;
   delivery: NotificationChannels;
@@ -58,6 +59,7 @@ export function normalizeNotificationFeed(value: unknown): NotificationFeed {
       resource: typeof item.resource === "string" ? item.resource : "",
       createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
       read: item.read === true,
+      kind: typeof item.kind === "string" && item.kind ? item.kind : undefined,
       titleAr: typeof item.titleAr === "string" ? item.titleAr : undefined,
       titleEn: typeof item.titleEn === "string" ? item.titleEn : undefined,
       policyVersion: finite(item.policyVersion, 0),

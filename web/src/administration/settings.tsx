@@ -212,7 +212,8 @@ export function Settings({
       : null,
   );
   if (!canUseApplication) return <Empty context="settingsUnavailable" />;
-  if (applicationId === "notifications") return <NotificationSettings />;
+  if (applicationId === "notifications")
+    return <NotificationSettings section={applicationSection} />;
   if (applicationId === "system-health") return <SystemHealth />;
   if (applicationId === "internet-access") return <InternetAccess />;
   if (applicationId === "workflow-mode") return <WorkflowModeSettings />;

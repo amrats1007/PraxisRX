@@ -184,7 +184,8 @@ func (s *Service) swapAppointments(w http.ResponseWriter, r *http.Request) {
 		}
 		// Engine.Command emits the source event. A second invalidation reaches
 		// guardians bound only to the target patient, within the same transaction.
-		if _, err = tx.ExecContext(ctx, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,?,?,?,?)`, core.ID(), core.ActorFrom(ctx).ID, "appointment.update", in.TargetAppointmentID, s.now()); err != nil {
+		// It carries the command's instant so notifications can tie it to the swap.
+		if _, err = tx.ExecContext(ctx, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,?,?,?,?)`, core.ID(), core.ActorFrom(ctx).ID, "appointment.update", in.TargetAppointmentID, core.Time(s.e.CommandTime(tx))); err != nil {
 			return nil, err
 		}
 		return map[string]any{"appointments": updated}, nil

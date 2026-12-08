@@ -1,94 +1,108 @@
 package notifications
 
 import (
-	"strings"
+	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 )
 
-func boolp(v bool) *bool { return &v }
-func TestSpecificityAndHardLimits(t *testing.T) {
+func kind(t *testing.T, id string) Kind {
+	t.Helper()
+	k, ok := KindByID(id)
+	if !ok {
+		t.Fatal("unknown kind", id)
+	}
+	return k
+}
+
+func TestDefaultPolicyTurnsEveryCuratedKindOn(t *testing.T) {
 	p := DefaultPolicy()
-	p.Defaults.Popup = true
-	p.Rules = []Rule{{ID: "account", Scope: "all", Recipient: "account", RecipientID: "u", Bell: boolp(true)}, {ID: "event", Scope: "event", Target: "record.update", Recipient: "everyone", Bell: boolp(false)}, {ID: "role", Scope: "category", Target: "clinical", Recipient: "workspaceRole", RecipientID: "doctor", Bell: boolp(false)}}
 	if err := Validate(p); err != nil {
 		t.Fatal(err)
 	}
-	r := Evaluate(p, "record.update", Recipient{ID: "u", Portal: "staff", WorkspaceRole: "doctor"}, false, time.Now())
-	if !r.Delivery.Bell {
-		t.Fatal("account must override event and role independent of array order")
-	}
-	p.Enabled = false
-	if Evaluate(p, "record.update", Recipient{ID: "u", Portal: "staff"}, false, time.Now()).Delivery.Any() {
-		t.Fatal("master off must be a hard limit")
+	for _, k := range Kinds() {
+		d := Evaluate(p, k, time.Now())
+		if !d.Bell || !d.Popup || d.Sound {
+			t.Fatalf("%s default delivery %+v", k.ID, d)
+		}
 	}
 }
-func TestStrictPolicySelectors(t *testing.T) {
-	for _, rules := range [][]Rule{
-		{{ID: "x", Scope: "event", Target: "made.up", Recipient: "everyone"}},
-		{{ID: "x", Scope: "all", Target: "clinical", Recipient: "everyone"}},
-		{{ID: "x", Scope: "all", Recipient: "workspaceRole", RecipientID: "owner"}},
-		{{ID: "x", Scope: "all", Recipient: "everyone"}, {ID: "y", Scope: "all", Recipient: "everyone"}},
+
+func TestTurnedOffMeansNoDeliveryAtAll(t *testing.T) {
+	booking := kind(t, "staff.booking_requests")
+	for name, change := range map[string]func(*Policy){
+		"master":   func(p *Policy) { p.Enabled = false },
+		"portal":   func(p *Policy) { p.Portals.Staff = false },
+		"kind":     func(p *Policy) { p.Kinds[booking.ID] = false },
+		"schema 1": func(p *Policy) { p.Schema = 0 },
 	} {
 		p := DefaultPolicy()
-		p.Rules = rules
-		if Validate(p) == nil {
-			t.Fatalf("accepted invalid rules %+v", rules)
+		change(&p)
+		if d := Evaluate(p, booking, time.Now()); d.Any() || d.Quiet {
+			t.Fatalf("%s off still delivers %+v", name, d)
 		}
 	}
-}
-func TestOvernightQuietAndMute(t *testing.T) {
 	p := DefaultPolicy()
-	p.Defaults.Popup = true
-	p.Defaults.Sound = true
-	p.Quiet.Enabled = true
+	p.Portals.Staff = false
+	if !Evaluate(p, kind(t, "guardian.messages"), time.Now()).Bell {
+		t.Fatal("turning staff off must not silence guardians")
+	}
+}
+
+func TestMissingKindUsesItsDefault(t *testing.T) {
+	p := DefaultPolicy()
+	delete(p.Kinds, "guardian.results")
+	if !Evaluate(p, kind(t, "guardian.results"), time.Now()).Bell {
+		t.Fatal("a kind added after the policy was saved starts at its default")
+	}
+	if len(Normalize(p).Kinds) != len(Kinds()) {
+		t.Fatal("normalize lists every kind")
+	}
+}
+
+func TestOvernightQuietHoursKeepTheBellOnly(t *testing.T) {
+	p := DefaultPolicy()
+	p.Sound = true
+	p.Quiet = Quiet{Enabled: true, Start: "22:00", End: "08:00"}
 	loc, _ := time.LoadLocation("Africa/Cairo")
 	for _, hour := range []int{23, 7} {
-		r := Evaluate(p, "record.update", Recipient{Portal: "staff"}, false, time.Date(2026, 10, 23, hour, 0, 0, 0, loc))
-		if !r.Delivery.Bell || r.Delivery.Popup || r.Delivery.Sound {
-			t.Fatal("overnight quiet must preserve bell only", r)
+		d := Evaluate(p, kind(t, "guardian.messages"), time.Date(2026, 10, 23, hour, 0, 0, 0, loc))
+		if !d.Bell || d.Popup || d.Sound || !d.Quiet {
+			t.Fatal("overnight quiet must keep the bell only", d)
 		}
 	}
-	p.Mute.Until = "2026-10-24T12:00:00Z"
-	p.Mute.AllChannels = true
-	if Evaluate(p, "record.update", Recipient{Portal: "staff"}, false, time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)).Delivery.Any() {
-		t.Fatal("all-channel mute")
+	if d := Evaluate(p, kind(t, "guardian.messages"), time.Date(2026, 10, 23, 12, 0, 0, 0, loc)); !d.Popup || !d.Sound || d.Quiet {
+		t.Fatal("daytime delivery", d)
 	}
 }
 
-func TestOwnOperationsAndAccessRoleOverride(t *testing.T) {
+func TestValidateNamesQuietHoursAndRejectsOtherShapes(t *testing.T) {
 	p := DefaultPolicy()
-	p.Defaults.IncludeOwn = false
-	u := Recipient{ID: "u", Portal: "staff", WorkspaceRole: "doctor", AccessRoleID: "clinic-role"}
-	if Evaluate(p, "record.update", u, true, time.Now()).Delivery.Any() {
-		t.Fatal("own operation was delivered despite exclusion")
+	p.Quiet = Quiet{Enabled: true, Start: "09:00", End: "09:00"}
+	if !errors.Is(Validate(p), ErrQuietHours) {
+		t.Fatal("equal quiet hours must be named")
 	}
-	p.Rules = []Rule{{ID: "role", Scope: "all", Recipient: "accessRole", RecipientID: "clinic-role", IncludeOwn: boolp(true), Bell: boolp(false), Sound: boolp(true)}}
-	r := Evaluate(p, "record.update", u, true, time.Now())
-	if r.Delivery.Bell || !r.Delivery.Sound || r.Delivery.Popup {
-		t.Fatal("access role independent sound-only override was not applied", r)
-	}
-}
-
-func TestProjectionLabelsAreNotEditableSources(t *testing.T) {
-	for _, id := range []string{"record.visibility.changed", "test.visibility.changed", "external.visibility.changed", "reception.queue.changed", "reception.followups.changed", "registration.sources.changed", "booking_request.changed", "other.update"} {
-		if KnownEvent(id) {
-			t.Fatalf("projected-only action exposed as editable source: %s", id)
-		}
-		if EventFor(id).TitleEn == "Other update" && id != "other.update" {
-			t.Fatalf("projection label was lost: %s", id)
-		}
+	for name, change := range map[string]func(*Policy){
+		"schema":  func(p *Policy) { p.Schema = 1 },
+		"clock":   func(p *Policy) { p.Quiet.Start = "9:00" },
+		"unknown": func(p *Policy) { p.Kinds["backup.snapshot"] = true },
+	} {
 		p := DefaultPolicy()
-		p.Rules = []Rule{{ID: "projected", Scope: "event", Target: id, Recipient: "everyone"}}
-		if Validate(p) == nil {
-			t.Fatalf("projected-only rule accepted: %s", id)
+		change(&p)
+		if Validate(p) == nil || errors.Is(Validate(p), ErrQuietHours) {
+			t.Fatal("accepted invalid policy:", name)
 		}
 	}
-	p := DefaultPolicy()
-	p.Defaults.Sound = true
-	p.Rules = []Rule{{ID: "opaque-rule-id", Scope: "event", Target: "record.restrict", Recipient: "account", RecipientID: "opaque-account-id", Bell: boolp(false)}}
-	r := Evaluate(p, "record.restrict", Recipient{ID: "opaque-account-id", Portal: "guardian"}, false, time.Now())
-	if strings.Contains(r.ReasonEn, "opaque") || strings.Contains(r.ReasonAr, "opaque") || !strings.Contains(r.ReasonEn, "Record Visibility Updated") {
-		t.Fatal("rule explanation must use safe human-readable labels", r)
+}
+
+func TestOldRuleBasedPoliciesStillDecode(t *testing.T) {
+	var p Policy
+	raw := `{"enabled":true,"portals":{"staff":true,"guardian":false},"defaults":{"bell":true,"popup":true},"quiet":{"enabled":false,"start":"22:00","end":"08:00"},"mute":{"until":""},"presentation":{"durationSeconds":6,"volume":0.35},"rules":[{"id":"x","scope":"all","recipient":"everyone"}]}`
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		t.Fatal(err)
+	}
+	if p.Schema != 0 || !p.Enabled || p.Portals.Guardian || Evaluate(p, kind(t, "staff.booking_requests"), time.Now()).Any() {
+		t.Fatalf("old policy %+v", p)
 	}
 }

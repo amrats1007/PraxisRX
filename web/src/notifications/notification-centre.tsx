@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ClipboardList,
   FlaskConical,
+  MessageSquare,
   Settings2,
   UsersRound,
   WalletCards,
@@ -26,7 +27,21 @@ import {
 import { NotificationPresentation } from "./notification-presentation";
 import "./notification-centre.css";
 
-function notificationIcon(action: string) {
+const kindIcons: Record<string, typeof Bell> = {
+  "staff.booking_requests": CalendarDays,
+  "staff.refund_requests": WalletCards,
+  "staff.refund_outcomes": WalletCards,
+  "staff.guardian_results": FlaskConical,
+  "staff.guardian_messages": MessageSquare,
+  "guardian.appointments": CalendarDays,
+  "guardian.results": FlaskConical,
+  "guardian.records": ClipboardList,
+  "guardian.refunds": WalletCards,
+  "guardian.messages": MessageSquare,
+};
+
+function notificationIcon(action: string, kind?: string) {
+  if (kind && kindIcons[kind]) return kindIcons[kind];
   if (/^(clinic|settings?|application|holiday|policy)\./.test(action))
     return Settings2;
   if (/^(test|result|external)[._]/.test(action)) return FlaskConical;
@@ -270,7 +285,7 @@ function NotificationCentre() {
                       </h3>
                       {items.map((event) => {
                         const title = notificationTitle(event, lang);
-                        const Icon = notificationIcon(event.action);
+                        const Icon = notificationIcon(event.action, event.kind);
                         const readLabel = `${ar ? "تحديد كمقروء" : "Mark as Read"}: ${title}`;
                         return (
                           <article

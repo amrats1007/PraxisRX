@@ -245,19 +245,24 @@ func TestLabRevisionRetainsRestrictedAncestryAcrossDownloadAndAPI(t *testing.T) 
 	}
 }
 
-func TestLabAttachmentNotifiesResultCaptureStaffAndBoundGuardian(t *testing.T) {
+// A lab file refreshes the screens that show it; it is not a notification.
+// Guardian-submitted results notify the team through test.guardian_submit.
+func TestLabAttachmentRefreshesResultCaptureStaffAndBoundGuardian(t *testing.T) {
 	a, _, guardian := fileFixture(t)
 	enableFixtureNotifications(t, a)
 	capture := fileActor(t, a, "capture", "staff", []string{"results.capture"})
 	fileStatus(t, filePNG(t, a, guardian, "notify-lab", map[string]string{"testOrderId": "order"}), 200)
-	notified := fileJSON(t, a, capture, "GET", "/api/v1/staff/notifications", "", "")
-	fileStatus(t, notified, 200)
-	if !strings.Contains(notified.Body.String(), `"action":"test.attachment"`) || !strings.Contains(notified.Body.String(), `"resource":"order"`) {
-		t.Fatalf("result capture staff missed lab notification: %s", notified.Body.String())
+	staff, _, err := a.eventList(t.Context(), core.Actor{ID: "capture", Portal: "staff", Permissions: []string{"results.capture"}}, 0)
+	if err != nil || !strings.Contains(core.JSON(staff), `"action":"test.attachment"`) || !strings.Contains(core.JSON(staff), `"resource":"order"`) {
+		t.Fatalf("result capture staff missed lab refresh: %+v %v", staff, err)
 	}
-	hidden := fileJSON(t, a, guardian, "GET", "/api/v1/guardian/notifications", "", "")
-	fileStatus(t, hidden, 200)
-	if !strings.Contains(hidden.Body.String(), "test.visibility.changed") {
-		t.Fatal("saved result attachment did not refresh bound guardian")
+	bell := fileJSON(t, a, capture, "GET", "/api/v1/staff/notifications", "", "")
+	fileStatus(t, bell, 200)
+	if strings.Contains(bell.Body.String(), "test.attachment") {
+		t.Fatalf("a lab file is not a notification: %s", bell.Body.String())
+	}
+	events, _, err := a.eventList(t.Context(), core.Actor{ID: "guardian", Portal: "guardian"}, 0)
+	if err != nil || !strings.Contains(core.JSON(events), "test.visibility.changed") {
+		t.Fatal("saved result attachment did not refresh bound guardian", events, err)
 	}
 }

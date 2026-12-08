@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/misktech/praxisrx/internal/core"
@@ -74,6 +75,7 @@ func (a *App) scopedUnreadCount(ctx context.Context, user core.Actor) (int, erro
 
 type notificationItem struct {
 	Event
+	Kind          string                 `json:"kind,omitempty"`
 	TitleAr       string                 `json:"titleAr"`
 	TitleEn       string                 `json:"titleEn"`
 	Delivery      notifications.Channels `json:"delivery"`
@@ -148,9 +150,14 @@ func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64,
 	if err != nil {
 		return cursor, err
 	}
-	recipient, err := a.notificationRecipientByID(ctx, user.ID)
-	if err != nil {
-		return 0, err
+	// Stored versions from before the simple policy are never evaluated; events
+	// a recipient has not caught up on follow the first simple policy instead.
+	var modern *notificationVersion
+	for i := range versions {
+		if versions[i].Policy.Schema == notifications.PolicySchema {
+			modern = &versions[i]
+			break
+		}
 	}
 	for cursor < high {
 		rows, err := a.Engine.DB.QueryContext(ctx, `SELECT o.seq,o.id,o.actor_id,o.action,o.resource,o.created_at,`+notificationApplicationSQL(user)+` FROM outbox o WHERE o.seq>? AND o.seq<=? ORDER BY o.seq LIMIT 300`, cursor, high)
@@ -175,42 +182,23 @@ func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64,
 		if len(batch) == 0 {
 			break
 		}
+		// Only delivered notifications are stored. An event that is not a curated
+		// kind, or whose kind is turned off, leaves no row; the cursor still moves.
 		decisions := make([][]any, 0, len(batch))
 		for _, source := range batch {
-			version := versions[0]
-			for _, v := range versions {
-				if v.From <= source.Seq {
-					version = v
-				}
-			}
-			_, visible, e := a.projectNotification(ctx, user, source)
+			version, deliver, e := a.notificationDecision(ctx, user, source, versions, modern)
 			if e != nil {
 				return cursor, e
 			}
-			instant, e := time.Parse(time.RFC3339Nano, source.CreatedAt)
-			if e != nil {
-				instant = a.Engine.Now()
+			if !deliver.Bell {
+				continue
 			}
-			result := notifications.Evaluate(version.Policy, source.Action, recipient, source.Actor == user.ID, instant)
 			legacy := source.Seq <= baseline
-			if legacy {
-				result = notifications.Result{Delivery: notifications.Channels{Bell: visible}, ReasonAr: "السجل السابق للإشعارات؛ دون تنبيه مرئي أو صوت", ReasonEn: "Legacy notification history; no popup or sound"}
-			}
-			if !visible {
-				result = notifications.Result{ReasonAr: "غير متاح للمستلم حسب صلاحيات الحدث", ReasonEn: "Event is not available under recipient access"}
-			}
-			decision := "suppressed"
-			if result.Delivery.Any() {
-				decision = "delivered"
-			}
 			presentationStatus := "normal"
-			if result.Quiet {
+			if deliver.Quiet {
 				presentationStatus = "quiet"
 			}
-			if result.Muted {
-				presentationStatus = "muted"
-			}
-			decisions = append(decisions, []any{user.ID, source.ID, source.Seq, version.Version, result.Delivery.Bell, result.Delivery.Popup, result.Delivery.Sound, decision, result.ReasonAr, result.ReasonEn, legacy, presentationStatus})
+			decisions = append(decisions, []any{user.ID, source.ID, source.Seq, version, true, deliver.Popup && !legacy, deliver.Sound && !legacy, "delivered", "", "", legacy, presentationStatus})
 		}
 		nextCursor := batch[len(batch)-1].Seq
 		// One durable commit per bounded batch, not one disk flush per event.
@@ -235,6 +223,97 @@ func (a *App) processNotifications(ctx context.Context, user core.Actor) (int64,
 		cursor = nextCursor
 	}
 	return cursor, nil
+}
+
+// notificationDecision decides one outbox event for one recipient. The cheap
+// checks run first: most events are not curated kinds and stop before any SQL.
+func (a *App) notificationDecision(ctx context.Context, user core.Actor, source notificationSource, versions []notificationVersion, modern *notificationVersion) (int64, notifications.Delivery, error) {
+	if source.Actor == user.ID || modern == nil {
+		return 0, notifications.Delivery{}, nil
+	}
+	kind, origin, ok := notifications.SourceFor(user.Portal, source.Action)
+	if !ok {
+		return 0, notifications.Delivery{}, nil
+	}
+	version := *modern
+	for _, v := range versions {
+		if v.From <= source.Seq && v.Policy.Schema == notifications.PolicySchema {
+			version = v
+		}
+	}
+	instant, err := time.Parse(time.RFC3339Nano, source.CreatedAt)
+	if err != nil {
+		instant = a.Engine.Now()
+	}
+	deliver := notifications.Evaluate(version.Policy, kind, instant)
+	if !deliver.Bell || origin.Requires != "" && !core.CanAny(user, origin.Requires) {
+		return 0, notifications.Delivery{}, nil
+	}
+	if origin.Primary {
+		primary, err := a.primaryCommandEvent(ctx, source, origin.AlsoFrom)
+		if err != nil || !primary {
+			return 0, notifications.Delivery{}, err
+		}
+	}
+	projected, visible, err := a.projectNotification(ctx, user, source)
+	if err != nil || !visible || !origin.Accept(projected.Action) {
+		return 0, notifications.Delivery{}, err
+	}
+	allowed, err := a.notificationTargetAllowed(ctx, user, origin, source, projected)
+	if err != nil || !allowed {
+		return 0, notifications.Delivery{}, err
+	}
+	return version.Version, deliver, nil
+}
+
+// primaryCommandEvent tells a command's own event apart from the rows it adds
+// for other bookings. also names a command whose same-instant row still counts.
+func (a *App) primaryCommandEvent(ctx context.Context, source notificationSource, also string) (bool, error) {
+	var primary bool
+	err := a.Engine.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM commands WHERE actor_id=? AND action=? AND resource=? AND created_at=?)
+ OR (?<>'' AND EXISTS(SELECT 1 FROM commands WHERE actor_id=? AND action=? AND created_at=?))`,
+		source.Actor, source.Action, source.Resource, source.CreatedAt, also, source.Actor, also, source.CreatedAt).Scan(&primary)
+	return primary, err
+}
+
+// notificationTargetAllowed narrows a visible event to the person it concerns.
+func (a *App) notificationTargetAllowed(ctx context.Context, user core.Actor, origin notifications.Source, source notificationSource, projected Event) (bool, error) {
+	if origin.Requester {
+		var requester string
+		err := a.Engine.DB.QueryRowContext(ctx, `SELECT requested_by FROM refunds WHERE id=?`, source.Resource).Scan(&requester)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return err == nil && requester == user.ID, err
+	}
+	if user.Portal != "guardian" {
+		return true, nil
+	}
+	if source.Action == "test.result" {
+		var patient string
+		err := a.Engine.DB.QueryRowContext(ctx, `SELECT patient_id FROM test_orders WHERE id=?`, source.Resource).Scan(&patient)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if err = a.fileScope(ctx, a.Engine.DB, user, patient, "", source.Resource, source.Actor, false); err != nil {
+			var denied *core.Error
+			if errors.As(err, &denied) && (denied.Status == 403 || denied.Status == 404) {
+				return false, nil
+			}
+			return false, err
+		}
+		return true, nil
+	}
+	if strings.HasPrefix(projected.Action, "appointment.") {
+		var bound bool
+		err := a.Engine.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM appointments ap JOIN bindings b ON b.patient_id=ap.patient_id JOIN users u ON u.id=b.guardian_id
+ WHERE ap.id=? AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1)`, projected.Resource, user.ID).Scan(&bound)
+		return bound, err
+	}
+	return true, nil
 }
 
 type notificationStored struct {
@@ -362,8 +441,11 @@ pageLoop:
 				hasMore = true
 				break pageLoop
 			}
-			label := notifications.EventFor(projected.Action)
-			items = append(items, notificationItem{Event: projected, TitleAr: label.TitleAr, TitleEn: label.TitleEn, Delivery: v.Delivery, PolicyVersion: v.PolicyVersion})
+			item := notificationItem{Event: projected, TitleAr: "إشعار", TitleEn: "Notification", Delivery: v.Delivery, PolicyVersion: v.PolicyVersion}
+			if kind, origin, ok := notifications.SourceFor(user.Portal, v.Action); ok {
+				item.Kind, item.TitleAr, item.TitleEn = kind.ID, origin.TitleAr, origin.TitleEn
+			}
+			items = append(items, item)
 		}
 	}
 	if r.URL.RawQuery == "" {
@@ -409,7 +491,7 @@ pageLoop:
 		return
 	}
 	now := a.Engine.Now()
-	core.Reply(w, 200, map[string]any{"items": items, "hasMore": hasMore, "nextBefore": next, "unread": unread, "latestSeq": cursor, "serverNow": core.Time(now), "presentation": map[string]any{"durationSeconds": policy.Presentation.DurationSeconds, "volume": policy.Presentation.Volume, "quiet": notifications.QuietAt(policy, now), "muted": notifications.MutedAt(policy, now)}})
+	core.Reply(w, 200, map[string]any{"items": items, "hasMore": hasMore, "nextBefore": next, "unread": unread, "latestSeq": cursor, "serverNow": core.Time(now), "presentation": map[string]any{"durationSeconds": notifications.PresentationSeconds, "volume": notifications.PresentationVolume, "quiet": notifications.QuietAt(policy, now), "muted": false}})
 }
 func (a *App) authorizedNotification(ctx context.Context, user core.Actor, id string) (notificationStored, error) {
 	if _, err := a.processNotifications(ctx, user); err != nil {
@@ -530,5 +612,5 @@ func (a *App) presentNotification(w http.ResponseWriter, r *http.Request) {
 	n, err := result.RowsAffected()
 	created, parseErr := time.Parse(time.RFC3339Nano, v.CreatedAt)
 	fresh := parseErr == nil && now.Sub(created) <= 90*time.Second && now.Sub(created) >= -5*time.Second
-	core.Handle(w, r, map[string]bool{"claimed": n == 1 && fresh && !notifications.QuietAt(p, now) && !notifications.MutedAt(p, now)}, err)
+	core.Handle(w, r, map[string]bool{"claimed": n == 1 && fresh && !notifications.QuietAt(p, now)}, err)
 }

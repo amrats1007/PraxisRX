@@ -50,6 +50,8 @@ func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor,
 		switch event.Action {
 		case "record.create", "profile.create", "record.vaccination_history", "record.vaccination_encounter", "external.capture":
 			return a.initialGuardianClinicalEvent(ctx, user, actor, event)
+		case "appointment.book":
+			return a.guardianBookedAppointmentEvent(ctx, user, actor, event)
 		}
 	}
 	if projected, visible, handled, err := a.receptionEvent(ctx, user, actor, event); handled || err != nil {
@@ -210,6 +212,33 @@ func (a *App) initialGuardianClinicalEvent(ctx context.Context, user core.Actor,
 		return event, true, nil
 	}
 	return Event{}, false, nil
+}
+
+// Booking's immutable resource is the selected patient, because the appointment
+// ID is generated inside the command. Its receipt names the appointment; only
+// guardians with a verified binding to that appointment's patient see it.
+func (a *App) guardianBookedAppointmentEvent(ctx context.Context, user core.Actor, actor string, event Event) (Event, bool, error) {
+	var response string
+	err := a.Engine.DB.QueryRowContext(ctx, `SELECT response FROM commands WHERE actor_id=? AND action=? AND resource=? AND created_at=? LIMIT 1`, actor, event.Action, event.Resource, event.CreatedAt).Scan(&response)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Event{}, false, nil
+	}
+	if err != nil {
+		return Event{}, false, err
+	}
+	receipt, _ := core.DecodeJSON([]byte(response)).(map[string]any)
+	appointment, _ := receipt["id"].(string)
+	if appointment == "" {
+		return Event{}, false, nil
+	}
+	var bound bool
+	err = a.Engine.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM appointments ap JOIN bindings b ON b.patient_id=ap.patient_id JOIN users u ON u.id=b.guardian_id
+ WHERE ap.id=? AND b.guardian_id=? AND b.revoked_at IS NULL AND b.verified_by<>'' AND b.verified_at<>'' AND u.active=1 AND u.portal='guardian')`, appointment, user.ID).Scan(&bound)
+	if err != nil || !bound {
+		return Event{}, false, err
+	}
+	event.Resource = appointment
+	return event, true, nil
 }
 
 // receptionEvent gives panel subscribers refresh signals without granting

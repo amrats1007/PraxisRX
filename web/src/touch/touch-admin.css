@@ -174,23 +174,8 @@ html:is([data-device="phone"], [data-device="tablet"])
   flex: 1 1 228px;
 }
 
-/* Notification sections and switches line up instead of wrapping raggedly. */
-html[data-device="phone"] .notification-settings-toggles {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-html[data-device="phone"] .notification-settings-toggles > label {
-  justify-self: stretch;
-  inline-size: auto;
-}
-
 html[data-device="phone"] .clinical-tabs-list .admin-record-order {
   flex-direction: row;
-}
-
-html[data-device="tablet"] .notification-settings-tabs button {
-  flex-basis: 30%;
 }
 
 /* Reports: both dates share a row, and figures stay readable. */

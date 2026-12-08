@@ -8,10 +8,10 @@ import (
 
 func TestNotificationBatchAndCursorCommitTogether(t *testing.T) {
 	a := testApp(t)
-	fileActor(t, a, "batch-reader", "staff", []string{"patients.read"})
-	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('batch-one','other','visit.room_entry','v',?),('batch-two','other','visit.room_exit','v',?)`, core.Now(), core.Now())
+	fileActor(t, a, "batch-reader", "staff", []string{"clinical.read"})
+	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('batch-one','other','test.guardian_submit','order',?),('batch-two','other','test.guardian_submit','order',?)`, core.Now(), core.Now())
 	execFixture(t, a, `CREATE TRIGGER reject_batch_cursor BEFORE UPDATE ON notification_cursors BEGIN SELECT RAISE(ABORT,'synthetic interrupted batch'); END`)
-	actor := core.Actor{ID: "batch-reader", Portal: "staff", Permissions: []string{"patients.read"}}
+	actor := core.Actor{ID: "batch-reader", Portal: "staff", Permissions: []string{"clinical.read"}}
 	if _, err := a.processNotifications(t.Context(), actor); err == nil {
 		t.Fatal("expected failed batch")
 	}
@@ -34,10 +34,10 @@ func TestNotificationBatchAndCursorCommitTogether(t *testing.T) {
 func TestReadAllNotificationBatchRollsBackAfterFailure(t *testing.T) {
 	a := testApp(t)
 	enableFixtureNotifications(t, a)
-	reader := fileActor(t, a, "read-batch", "staff", []string{"patients.read"})
+	reader := fileActor(t, a, "read-batch", "staff", []string{"clinical.read"})
 	// Fixture events are dated in the past; the account must predate them.
 	execFixture(t, a, `UPDATE users SET created_at='2026-01-01T00:00:00Z' WHERE id='read-batch'`)
-	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('read-one','other','visit.room_entry','v','2026-10-24T08:00:00Z'),('read-two','other','visit.room_entry','v','2026-10-24T08:00:00Z'),('read-three','other','visit.room_entry','v','2026-10-24T08:00:00Z')`)
+	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('read-one','other','test.guardian_submit','order','2026-10-24T08:00:00Z'),('read-two','other','test.guardian_submit','order','2026-10-24T08:00:00Z'),('read-three','other','test.guardian_submit','order','2026-10-24T08:00:00Z')`)
 	execFixture(t, a, `CREATE TRIGGER reject_read_batch BEFORE INSERT ON notification_reads WHEN NEW.event_id='read-two' BEGIN SELECT RAISE(ABORT,'synthetic interrupted read batch'); END`)
 	fileStatus(t, fileJSON(t, a, reader, "POST", "/api/v1/staff/notifications/read-all", "", `{}`), 500)
 	var count int
@@ -91,7 +91,7 @@ func TestManagedUnreadTotalsRemainExactAcrossPagesRevocationAndRestoration(t *te
 	execFixture(t, a, `INSERT INTO account_application_access(user_id,version) VALUES('scoped-reader',1);
  INSERT INTO account_application_overrides(user_id,application_id,level) VALUES('scoped-reader','visits',1),('scoped-reader','intake',1),('scoped-reader','clinical',1);
  WITH RECURSIVE n(x) AS(SELECT 0 UNION ALL SELECT x+1 FROM n WHERE x<607)
- INSERT INTO outbox(id,actor_id,action,resource,created_at) SELECT 'scope-'||x,'writer',CASE x%4 WHEN 2 THEN 'visit.room_entry' WHEN 3 THEN 'workday_rollover' ELSE 'visit.observations' END,'v-'||x,'2026-10-24T08:00:00Z' FROM n;
+ INSERT INTO outbox(id,actor_id,action,resource,created_at) SELECT 'scope-'||x,'writer',CASE x%4 WHEN 2 THEN 'visit.room_entry' WHEN 3 THEN 'workday_rollover' ELSE 'test.guardian_submit' END,'v-'||x,'2026-10-24T08:00:00Z' FROM n;
  INSERT INTO commands(actor_id,command_key,action,resource,payload_hash,response,created_at) SELECT actor_id,id,action,resource,'synthetic','{}',created_at FROM outbox WHERE id LIKE 'scope-%' AND CAST(substr(id,7) AS INTEGER)%4<2;
  INSERT INTO command_applications(actor_id,command_key,applications) SELECT actor_id,command_key,CASE CAST(substr(command_key,7) AS INTEGER)%4 WHEN 0 THEN '["intake"]' ELSE '["clinical"]' END FROM commands WHERE actor_id='writer';`)
 	feed := func(query string, want int) map[string]any {
@@ -104,20 +104,19 @@ func TestManagedUnreadTotalsRemainExactAcrossPagesRevocationAndRestoration(t *te
 		}
 		return data
 	}
-	feed("", 608)
-	execFixture(t, a, `UPDATE account_application_overrides SET level=0 WHERE user_id='scoped-reader' AND application_id='clinical'`)
-	first := feed("", 456)
-	feed("&before="+first["nextBefore"].(string), 456)
-	execFixture(t, a, `UPDATE account_application_overrides SET level=0 WHERE user_id='scoped-reader' AND application_id='intake'`)
+	// Routine events (room entry, workday rollover) never reach the bell.
 	feed("", 304)
+	execFixture(t, a, `UPDATE account_application_overrides SET level=0 WHERE user_id='scoped-reader' AND application_id='clinical'`)
+	first := feed("", 152)
+	feed("&before="+first["nextBefore"].(string), 152)
 	w := fileJSON(t, a, reader, "POST", "/api/v1/staff/notifications/read-all", "", `{}`)
 	fileStatus(t, w, 200)
-	if fileData(t, w)["count"] != float64(304) {
+	if fileData(t, w)["count"] != float64(152) {
 		t.Fatal("read-all crossed visibility boundary", w.Body.String())
 	}
 	feed("", 0)
 	execFixture(t, a, `UPDATE account_application_overrides SET level=1 WHERE user_id='scoped-reader' AND application_id IN ('intake','clinical')`)
-	feed("", 304)
+	feed("", 152)
 }
 
 func TestScopedUnreadNeverOverridesSpecialEventAuthorization(t *testing.T) {

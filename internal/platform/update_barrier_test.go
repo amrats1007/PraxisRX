@@ -53,7 +53,7 @@ func TestUpdateBarrierTransactionAndRelease(t *testing.T) {
 func TestReleaseDescriptorRetainsCurrentVersion(t *testing.T) {
 	d := CurrentReleaseDescriptor("1.0.0")
 	raw, _ := json.Marshal(d)
-	if d.Version != "PraxisRX 1.0.0" || d.SchemaVersion != 3 || d.MinSchemaVersion != 1 || d.MaxSchemaVersion != 3 || d.UpdateProtocol != 1 || d.Architecture == "" || !strings.Contains(string(raw), `"schemaVersion":3`) || !strings.Contains(string(raw), `"minSchemaVersion":1`) {
+	if d.Version != "PraxisRX 1.0.0" || d.SchemaVersion != 4 || d.MinSchemaVersion != 1 || d.MaxSchemaVersion != 4 || d.UpdateProtocol != 1 || d.Architecture == "" || !strings.Contains(string(raw), `"schemaVersion":4`) || !strings.Contains(string(raw), `"minSchemaVersion":1`) {
 		t.Fatalf("descriptor %s", raw)
 	}
 }

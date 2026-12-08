@@ -18,8 +18,7 @@
       .offline-banner,
       .toast,
       .notification-popup,
-      .notification-audio-help,
-      .notification-settings-local-preview
+      .notification-audio-help
     ):not(:empty):not(.patient-duplicate-notice *) {
     min-inline-size: 0;
     padding: var(--system-message-padding, 14px 18px);

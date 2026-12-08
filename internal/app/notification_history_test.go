@@ -1,65 +1,64 @@
 package app
 
-import (
-	"github.com/misktech/praxisrx/internal/core"
-	"github.com/misktech/praxisrx/internal/notifications"
-	"testing"
-)
+import "testing"
 
-func TestNotificationHistoryReadAndPresentationFilters(t *testing.T) {
+func TestNotificationHistoryKindDateAndPaging(t *testing.T) {
 	a := testApp(t)
 	admin := fileActor(t, a, "admin", "staff", []string{"*"})
-	reader := fileActor(t, a, "reader", "staff", []string{"patients.read"})
-	// Fixture events are dated in the past; the account must predate them.
-	execFixture(t, a, `UPDATE users SET created_at='2026-01-01T00:00:00Z' WHERE id='reader'`)
-	p := notifications.DefaultPolicy()
-	p.Defaults.Popup = true
-	p.Defaults.Sound = true
-	p.Quiet.Enabled = true
-	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "quiet", core.JSON(map[string]any{"version": 1, "policy": p})), 200)
-	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('quiet-event','other','visit.room_entry','v','2026-10-23T20:00:00Z')`)
-	p.Quiet.Enabled = false
-	p.Mute.AllChannels = true
-	p.Mute.Until = "2026-10-24T12:00:00Z"
-	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "muted", core.JSON(map[string]any{"version": 2, "policy": p})), 200)
-	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('muted-event','other','visit.room_entry','v','2026-10-23T20:00:00Z')`)
-	base := "/api/v1/staff/notification-settings/history?recipientId=reader&action=visit.room_entry"
-	for _, filter := range []string{"&presentation=quiet&decision=delivered&read=unread", "&presentation=muted&decision=suppressed"} {
-		w := fileJSON(t, a, admin, "GET", base+filter, "", "")
-		items := notificationFeedItems(t, w)
-		if len(items) != 1 {
-			t.Fatal(w.Body.String())
-		}
-		status := items[0].(map[string]any)["presentationStatus"]
-		if status != "quiet" && status != "muted" {
-			t.Fatal(w.Body.String())
+	reader := fileActor(t, a, "reader", "staff", []string{"clinical.read"})
+	// Fixture events are dated in the past; the accounts must predate them.
+	execFixture(t, a, `UPDATE users SET created_at='2026-01-01T00:00:00Z' WHERE id IN ('reader','admin')`)
+	outboxEvent(t, a, "result", "other", "test.guardian_submit", "order", "2026-10-23T20:00:00Z")
+	outboxEvent(t, a, "booking", "other", "booking_request.create", "child", "2026-10-23T10:00:00Z")
+	outboxEvent(t, a, "start-fraction", "other", "test.guardian_submit", "order", "2026-10-22T21:00:00.123Z")
+	outboxEvent(t, a, "next-day", "other", "test.guardian_submit", "order", "2026-10-23T21:00:00Z")
+	outboxEvent(t, a, "routine", "other", "visit.room_entry", "v", "2026-10-23T12:00:00Z")
+	base := "/api/v1/staff/notification-settings/history"
+
+	results := notificationFeedItems(t, fileJSON(t, a, admin, "GET", base+"?kind=staff.guardian_results&limit=100", "", ""))
+	if len(results) != 6 {
+		t.Fatalf("three results for two recipients: %v", results)
+	}
+	for _, raw := range results {
+		item := raw.(map[string]any)
+		if item["kind"] != "staff.guardian_results" || item["titleAr"] == "إشعار" || item["recipientPortal"] != "staff" {
+			t.Fatal(item)
 		}
 	}
-	fileStatus(t, fileJSON(t, a, reader, "POST", "/api/v1/staff/notifications/quiet-event/read", "", `{}`), 200)
-	read := fileJSON(t, a, admin, "GET", base+"&read=read", "", "")
-	if len(notificationFeedItems(t, read)) != 1 {
-		t.Fatal(read.Body.String())
+	bookings := notificationFeedItems(t, fileJSON(t, a, admin, "GET", base+"?kind=staff.booking_requests", "", ""))
+	if len(bookings) != 1 || bookings[0].(map[string]any)["recipientName"] == "" || bookings[0].(map[string]any)["eventId"] != "booking" {
+		t.Fatalf("only reviewers receive booking requests: %v", bookings)
 	}
-	unread := fileJSON(t, a, admin, "GET", base+"&read=unread", "", "")
-	if len(notificationFeedItems(t, unread)) != 0 {
-		t.Fatal(unread.Body.String())
+	fileStatus(t, fileJSON(t, a, admin, "GET", base+"?kind=visit.room_entry", "", ""), 400)
+	fileStatus(t, fileJSON(t, a, admin, "GET", base+"?from=yesterday", "", ""), 400)
+
+	fileStatus(t, fileJSON(t, a, reader, "POST", "/api/v1/staff/notifications/result/read", "", `{}`), 200)
+	read := 0
+	for _, raw := range notificationFeedItems(t, fileJSON(t, a, admin, "GET", base+"?limit=100", "", "")) {
+		item := raw.(map[string]any)
+		if item["eventId"] == "routine" {
+			t.Fatal("a routine event reached the log", item)
+		}
+		if item["read"] == true {
+			read++
+		}
 	}
-	fileStatus(t, fileJSON(t, a, admin, "GET", base+"&presentation=invalid", "", ""), 400)
-	page := fileJSON(t, a, admin, "GET", "/api/v1/staff/notification-settings/history?limit=1", "", "")
+	if read != 1 {
+		t.Fatalf("read state is per recipient: %d", read)
+	}
+
+	page := fileJSON(t, a, admin, "GET", base+"?limit=1", "", "")
 	first := notificationFeedItems(t, page)
 	next := fileData(t, page)["nextBefore"].(string)
-	if next == "" {
+	if next == "" || fileData(t, page)["hasMore"] != true {
 		t.Fatal("history pagination missing cursor")
 	}
-	second := fileJSON(t, a, admin, "GET", "/api/v1/staff/notification-settings/history?limit=1&before="+next, "", "")
-	secondItems := notificationFeedItems(t, second)
+	secondItems := notificationFeedItems(t, fileJSON(t, a, admin, "GET", base+"?limit=1&before="+next, "", ""))
 	if len(secondItems) != 1 || first[0].(map[string]any)["id"] == secondItems[0].(map[string]any)["id"] {
-		t.Fatal("history pagination duplicated row", second.Body.String())
+		t.Fatal("history pagination duplicated row")
 	}
-	execFixture(t, a, `INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES('start-fraction','other','visit.room_entry','v','2026-10-22T21:00:00.123Z'),('next-day','other','visit.room_entry','v','2026-10-23T21:00:00Z')`)
-	day := fileJSON(t, a, admin, "GET", base+"&from=2026-10-23&to=2026-10-23", "", "")
-	dayItems := notificationFeedItems(t, day)
-	if len(dayItems) != 3 {
-		t.Fatal("Cairo date bounds lost fractional first second or included following midnight", day.Body.String())
+	day := notificationFeedItems(t, fileJSON(t, a, admin, "GET", base+"?kind=staff.guardian_results&from=2026-10-23&to=2026-10-23", "", ""))
+	if len(day) != 4 {
+		t.Fatal("Cairo date bounds lost the fractional first second or included the following midnight", day)
 	}
 }
