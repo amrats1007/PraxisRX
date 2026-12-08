@@ -66,8 +66,16 @@ function baseEventScopes(action: string): string[] {
     return ["notification-settings", "notifications"];
   if (action === "workflow.mode.changed") return ["settings"];
   if (action === "holiday.calendar.changed") return ["holiday-availability"];
-  if (action.startsWith("access.") || action.startsWith("access_role."))
-    return ["settings", "identity"];
+  // Notification exceptions list access roles and accounts by name.
+  if (action.startsWith("access_role."))
+    return ["settings", "identity", "notification-settings"];
+  if (
+    action === "user.create" ||
+    action === "user.access" ||
+    action === "account.profile.update"
+  )
+    return [...baseEventScopes("settings.update"), "notification-settings"];
+  if (action.startsWith("access.")) return ["settings", "identity"];
   if (action === "workday_rollover")
     return [
       "holiday-availability",

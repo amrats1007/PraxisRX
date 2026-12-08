@@ -103,7 +103,7 @@ func (a *App) notificationHistory(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	query := `SELECT d.user_id,d.event_id,d.seq,o.action,u.name,o.created_at,d.decision,d.reason_ar,d.reason_en,d.policy_version,d.presentation_status,EXISTS(SELECT 1 FROM notification_reads nr WHERE nr.user_id=d.user_id AND nr.event_id=d.event_id) FROM notification_decisions d JOIN outbox o ON o.id=d.event_id JOIN users u ON u.id=d.user_id WHERE 1=1`
+	query := `SELECT d.user_id,d.event_id,d.seq,o.action,u.name,o.created_at,d.decision,d.reason_ar,d.reason_en,d.policy_version,d.presentation_status,d.bell,EXISTS(SELECT 1 FROM notification_reads nr WHERE nr.user_id=d.user_id AND nr.event_id=d.event_id) FROM notification_decisions d JOIN outbox o ON o.id=d.event_id JOIN users u ON u.id=d.user_id WHERE 1=1`
 	args := []any{}
 	if before := q.Get("before"); before != "" {
 		parts := strings.SplitN(before, ":", 2)
@@ -159,12 +159,12 @@ func (a *App) notificationHistory(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var userID, id, action, name, created, decision, ar, en, presentationStatus string
 		var seq, version int64
-		var read bool
-		if err = rows.Scan(&userID, &id, &seq, &action, &name, &created, &decision, &ar, &en, &version, &presentationStatus, &read); err != nil {
+		var read, bell bool
+		if err = rows.Scan(&userID, &id, &seq, &action, &name, &created, &decision, &ar, &en, &version, &presentationStatus, &bell, &read); err != nil {
 			break
 		}
 		label := notifications.EventFor(action)
-		items = append(items, map[string]any{"id": id + ":" + userID, "eventId": id, "action": action, "titleAr": label.TitleAr, "titleEn": label.TitleEn, "recipientName": name, "createdAt": created, "decision": decision, "reasonAr": ar, "reasonEn": en, "read": read, "policyVersion": version, "presentationStatus": presentationStatus})
+		items = append(items, map[string]any{"id": id + ":" + userID, "eventId": id, "action": action, "titleAr": label.TitleAr, "titleEn": label.TitleEn, "recipientName": name, "createdAt": created, "decision": decision, "reasonAr": ar, "reasonEn": en, "bell": bell, "read": bell && read, "policyVersion": version, "presentationStatus": presentationStatus})
 		cursors = append(cursors, strconv.FormatInt(seq, 10)+":"+userID)
 	}
 	if err == nil {

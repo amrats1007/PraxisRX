@@ -164,9 +164,33 @@ export function inheritedNotificationValues(
       if (rule[key] !== undefined) result[key] = rule[key];
   return result;
 }
+export const allEventsEveryone: NotificationRuleSelector = {
+  scope: "all",
+  recipient: "everyone",
+};
+/** Fields the "All event types · Everyone" rule sets over the general defaults. */
+export function notificationBaselineOverrides(policy: NotificationPolicy) {
+  const rule = policy.rules.find((item) =>
+    sameNotificationSelector(item, allEventsEveryone),
+  );
+  return notificationOverrideFields.filter((key) => rule?.[key] !== undefined);
+}
+/**
+ * What every recipient starts from before category, event and recipient
+ * exceptions: the general defaults with the all-events everyone rule applied.
+ */
+export function effectiveNotificationBaseline(policy: NotificationPolicy) {
+  const result = { enabled: true, ...policy.defaults };
+  const rule = policy.rules.find((item) =>
+    sameNotificationSelector(item, allEventsEveryone),
+  );
+  for (const key of notificationOverrideFields)
+    if (rule?.[key] !== undefined) result[key] = rule[key]!;
+  return { ...result, enabled: policy.enabled && result.enabled };
+}
 export function notificationPreset(
   policy: NotificationPolicy,
-  preset: "current" | "bell" | "off",
+  preset: "bell" | "off",
 ): NotificationPolicy {
   return {
     ...policy,

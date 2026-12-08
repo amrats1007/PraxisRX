@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import {
+  effectiveNotificationBaseline,
   inheritedNotificationValues,
+  notificationBaselineOverrides,
+  notificationPreset,
   type NotificationPolicy,
   type NotificationRule,
 } from "../src/notifications/notification-settings-model";
@@ -104,4 +107,67 @@ test("specific scopes still override broad rules within the same recipient layer
     recipient,
   );
   expect(inherited).toMatchObject({ bell: true, popup: true });
+});
+
+test("effective baseline applies the all-events everyone rule over general defaults", () => {
+  const installed = policy([
+    {
+      id: "default-all-event-types",
+      scope: "all",
+      recipient: "everyone",
+      enabled: false,
+      bell: false,
+      popup: false,
+      sound: false,
+      includeOwn: false,
+    },
+  ]);
+  expect(effectiveNotificationBaseline(installed)).toMatchObject({
+    enabled: false,
+    bell: false,
+  });
+  expect(notificationBaselineOverrides(installed)).toEqual([
+    "enabled",
+    "bell",
+    "popup",
+    "sound",
+    "includeOwn",
+  ]);
+  const open = policy([
+    { id: "popup", scope: "all", recipient: "everyone", popup: true },
+    {
+      id: "role",
+      scope: "all",
+      recipient: "workspaceRole",
+      recipientId: "admin",
+      bell: false,
+    },
+  ]);
+  expect(effectiveNotificationBaseline(open)).toEqual({
+    enabled: true,
+    bell: true,
+    popup: true,
+    sound: false,
+    includeOwn: true,
+  });
+  expect(notificationBaselineOverrides(open)).toEqual(["popup"]);
+  expect(
+    effectiveNotificationBaseline({ ...open, enabled: false }).enabled,
+  ).toBe(false);
+});
+
+test("bell and all-off presets differ only in the master switch", () => {
+  const draft = policy([
+    { id: "x", scope: "all", recipient: "everyone", bell: false },
+  ]);
+  const bell = notificationPreset(draft, "bell"),
+    off = notificationPreset(draft, "off");
+  expect(bell.enabled).toBe(true);
+  expect(off.enabled).toBe(false);
+  expect(bell.rules).toEqual([]);
+  expect(effectiveNotificationBaseline(bell)).toMatchObject({
+    bell: true,
+    popup: false,
+    sound: false,
+  });
 });

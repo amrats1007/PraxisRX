@@ -187,6 +187,7 @@ async function fixture(
             reasonAr: "استثناء الحساب",
             reasonEn: "Account exception",
             read: false,
+            bell: false,
             policyVersion: 1,
             presentationStatus: "quiet",
           },
@@ -565,7 +566,75 @@ test("decision filters reach server with Cairo date bounds and structured presen
       to: "2026-10-23",
     });
   await expect(editor).toContainText("Account exception");
+  await expect(
+    editor.locator(".notification-settings-decision small"),
+  ).toContainText("Not in Notification Center");
+  await expect(
+    editor.locator(".notification-settings-decision small"),
+  ).not.toContainText("Unread");
   expect(f.writes).toHaveLength(0);
+});
+
+test("installation all-events override is explained in General Settings and can be removed", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+      initialRules: [
+        {
+          id: "default-all-event-types",
+          scope: "all",
+          recipient: "everyone",
+          enabled: false,
+          bell: false,
+          popup: false,
+          sound: false,
+          includeOwn: false,
+        },
+      ],
+    }),
+    editor = page.locator(".notification-settings");
+  const callout = editor.locator(".notification-settings-baseline-override");
+  await expect(callout).toContainText("Event Enabled, Notification Center");
+  await editor.getByRole("button", { name: "Edit", exact: true }).click();
+  await callout
+    .getByRole("button", { name: "Remove All Event Types Override" })
+    .click();
+  await expect(callout).toHaveCount(0);
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => f.writes.length).toBe(1);
+  expect(f.policy().rules).toEqual([]);
+});
+
+test("equal quiet-hour bounds are explained before anything is saved", async ({
+  page,
+}) => {
+  const f = await fixture(page),
+    editor = page.locator(".notification-settings");
+  await editor.getByRole("button", { name: "Edit", exact: true }).click();
+  await editor.getByLabel("Enable Quiet Hours", { exact: true }).check();
+  await editor.getByLabel("Quiet Hours End", { exact: true }).fill("22:00");
+  await editor.getByRole("tab", { name: "Event Rules", exact: true }).click();
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page
+      .getByText("Quiet hours must start and end at different times.")
+      .first(),
+  ).toBeVisible();
+  await expect(
+    editor.getByRole("tab", { name: "General Settings", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(f.writes).toHaveLength(0);
+});
+
+test("only the bell-only and all-off presets are offered", async ({ page }) => {
+  await fixture(page);
+  const presets = page.locator(".notification-settings");
+  await expect(
+    presets.getByRole("button", { name: "Current Behavior", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    presets.getByRole("button", { name: "Bell Only", exact: true }),
+  ).toHaveCount(1);
 });
 
 test("account event inherited label retains the broad account exception over an exact workspace event", async ({
@@ -612,7 +681,7 @@ test("account event inherited label retains the broad account exception over an 
     { exact: true },
   );
   await expect(field).toHaveValue("inherit");
-  await expect(field.locator("..")).toContainText("Inherited: Off");
+  await expect(field.locator("..")).toContainText("Inherited: Disabled");
 });
 
 for (const count of [31, 101])
@@ -782,7 +851,10 @@ test("all-off preset stays a draft until Save and retains the next-event boundar
     editor.getByLabel("Automatic Notifications", { exact: true }),
   ).not.toBeChecked();
   expect(f.writes).toHaveLength(0);
-  await expect(editor).toContainText("Saved changes apply to future events");
+  await editor
+    .getByRole("tab", { name: "Preview & Testing", exact: true })
+    .click();
+  await expect(editor).toContainText("Saving applies it to future events");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => f.writes.length).toBe(1);
   expect(f.policy().enabled).toBe(false);

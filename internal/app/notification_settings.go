@@ -62,30 +62,36 @@ func (a *App) notificationSettingsData(ctx context.Context) (map[string]any, err
 	if err != nil {
 		return nil, err
 	}
-	// Project only current rule selectors. Stored versions remain immutable for
-	// historical delivery decisions; retired targets must not block a new save.
-	rules := make([]notifications.Rule, 0, len(p.Rules))
-	for _, rule := range p.Rules {
-		if rule.Scope == "event" && !notifications.KnownEvent(rule.Target) || rule.Scope == "category" && !notifications.KnownCategory(rule.Target) {
-			continue
-		}
-		rules = append(rules, rule)
-	}
-	p.Rules = rules
 	rows, err := a.Engine.DB.QueryContext(ctx, `SELECT id,name_ar,name_en FROM access_roles ORDER BY name_ar,id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	roles := []map[string]string{}
+	existingRoles := map[string]bool{}
 	for rows.Next() {
 		var id, ar, en string
 		if err = rows.Scan(&id, &ar, &en); err != nil {
 			return nil, err
 		}
+		existingRoles[id] = true
 		roles = append(roles, map[string]string{"id": id, "nameAr": ar, "nameEn": en})
 	}
-	return map[string]any{"version": version, "policy": p, "catalog": notifications.Catalog(), "categories": notifications.Categories(), "roles": roles, "serverNow": core.Time(a.Engine.Now())}, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	// Project only current rule selectors. Stored versions remain immutable for
+	// historical delivery decisions; retired targets and deleted access roles
+	// (which no account can hold any longer) must not block a new save.
+	rules := make([]notifications.Rule, 0, len(p.Rules))
+	for _, rule := range p.Rules {
+		if rule.Scope == "event" && !notifications.KnownEvent(rule.Target) || rule.Scope == "category" && !notifications.KnownCategory(rule.Target) || rule.Recipient == "accessRole" && !existingRoles[rule.RecipientID] {
+			continue
+		}
+		rules = append(rules, rule)
+	}
+	p.Rules = rules
+	return map[string]any{"version": version, "policy": p, "catalog": notifications.Catalog(), "categories": notifications.Categories(), "roles": roles, "serverNow": core.Time(a.Engine.Now())}, nil
 }
 func (a *App) notificationSettings(w http.ResponseWriter, r *http.Request) {
 	if err := notificationAdministration(r, 1); err != nil {
@@ -95,9 +101,23 @@ func (a *App) notificationSettings(w http.ResponseWriter, r *http.Request) {
 	v, err := a.notificationSettingsData(r.Context())
 	core.Handle(w, r, v, err)
 }
-func validateNotificationRecipients(ctx context.Context, q core.AccessQueryer, p notifications.Policy) error {
+// validateNotificationPolicy names the mistakes an administrator can correct;
+// any other malformed policy stays a generic invalid input.
+func validateNotificationPolicy(p notifications.Policy) error {
+	if p.Quiet.Enabled && p.Quiet.Start == p.Quiet.End {
+		return core.E("notification_quiet_hours_invalid", 400)
+	}
+	if p.Presentation.DurationSeconds < 3 || p.Presentation.DurationSeconds > 30 {
+		return core.E("notification_duration_invalid", 400)
+	}
 	if notifications.Validate(p) != nil {
 		return core.E("invalid_input", 400)
+	}
+	return nil
+}
+func validateNotificationRecipients(ctx context.Context, q core.AccessQueryer, p notifications.Policy) error {
+	if err := validateNotificationPolicy(p); err != nil {
+		return err
 	}
 	for _, rule := range p.Rules {
 		var query string
@@ -114,7 +134,7 @@ func validateNotificationRecipients(ctx context.Context, q core.AccessQueryer, p
 			return err
 		}
 		if !exists {
-			return core.E("invalid_input", 400)
+			return core.E("notification_recipient_unavailable", 400)
 		}
 	}
 	return nil
@@ -132,8 +152,12 @@ func (a *App) saveNotificationSettings(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, err)
 		return
 	}
-	if notifications.Validate(b.Policy) != nil || b.Version < 1 {
+	if b.Version < 1 {
 		core.Fail(w, r, core.E("invalid_input", 400))
+		return
+	}
+	if err := validateNotificationPolicy(b.Policy); err != nil {
+		core.Fail(w, r, err)
 		return
 	}
 	_, err := a.Engine.Command(r.Context(), core.ActorFrom(r.Context()), core.Key(r), "notification.policy.update", "notifications", b, func(tx *sql.Tx) (any, error) {

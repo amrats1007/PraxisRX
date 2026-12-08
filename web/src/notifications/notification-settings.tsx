@@ -1,4 +1,7 @@
-import { NumericDateInput, NumericDateTimeInput } from "../shared/numeric-date-input";
+import {
+  NumericDateInput,
+  NumericDateTimeInput,
+} from "../shared/numeric-date-input";
 import { useOperationFeedback } from "../shared/operation-feedback";
 import { ActionButton } from "../shared/action-button";
 import { RequiredMark } from "../shared/required-mark";
@@ -25,8 +28,11 @@ import {
   useResource,
 } from "../shared/ui";
 import {
+  allEventsEveryone,
   cairoNotificationInput,
+  effectiveNotificationBaseline,
   inheritedNotificationValues,
+  notificationBaselineOverrides,
   notificationOverrideFields,
   notificationPreset,
   sameNotificationSelector,
@@ -144,8 +150,7 @@ function ChannelSummary({
     <div className="notification-settings-channel-list">
       {(["bell", "popup", "sound"] as const).map((key) => (
         <span key={key} data-active={channels[key]}>
-          {fieldLabels[key][ar ? 0 : 1]}:{" "}
-          {toggleStateText(ar, !!channels[key])}
+          {fieldLabels[key][ar ? 0 : 1]}: {toggleStateText(ar, !!channels[key])}
         </span>
       ))}
     </div>
@@ -204,10 +209,10 @@ function NotificationSettingsEditor({
     undefined,
   );
   const dirty = JSON.stringify(draft) !== JSON.stringify(snapshot.policy);
+  const baseline = effectiveNotificationBaseline(draft);
   const mayEdit = useApplicationOperation("settings.manage", "notifications");
   const stale = conflict || incoming.version > snapshot.version;
-  const blocked =
-    !mayEdit || refreshing || !!readError || stale;
+  const blocked = !mayEdit || refreshing || !!readError || stale;
   useEffect(() => {
     if (incoming.version <= snapshot.version) return;
     if (!dirty && !conflict) {
@@ -255,6 +260,15 @@ function NotificationSettingsEditor({
   };
   const previewSound = async () => {
     if (soundBusy) return;
+    if (draft.presentation.volume <= 0) {
+      notify(
+        ar
+          ? "مستوى الصوت 0%؛ ارفعه لسماع المعاينة."
+          : "Volume is 0%. Raise it to hear the preview.",
+        true,
+      );
+      return;
+    }
     setSoundBusy(true);
     try {
       const played = await previewNotificationSound(draft.presentation.volume);
@@ -291,14 +305,18 @@ function NotificationSettingsEditor({
     <Card className="notification-settings">
       <div aria-live="polite">
         <AdministrationSummary className="notification-settings-summary">
-          <AdministrationStatus tone={draft.enabled ? "success" : "warning"}>
-            {draft.enabled
+          <AdministrationStatus tone={baseline.enabled ? "success" : "warning"}>
+            {!draft.enabled
               ? ar
-                ? "الإشعارات التلقائية فعّالة"
-                : "Automatic Notifications Enabled"
-              : ar
                 ? "الإشعارات التلقائية متوقفة"
-                : "Automatic Notifications Disabled"}
+                : "Automatic Notifications Disabled"
+              : baseline.enabled
+                ? ar
+                  ? "الإشعارات التلقائية فعّالة"
+                  : "Automatic Notifications Enabled"
+                : ar
+                  ? "متوقفة لجميع الأنواع إلا ما تفعّله الاستثناءات"
+                  : "Off for All Event Types Except Enabled Exceptions"}
           </AdministrationStatus>
           <span>
             {ar ? "الإصدار المحفوظ" : "Saved Version"}{" "}
@@ -320,8 +338,8 @@ function NotificationSettingsEditor({
           </small>
           <ChannelSummary
             channels={
-              draft.enabled
-                ? draft.defaults
+              baseline.enabled
+                ? baseline
                 : { bell: false, popup: false, sound: false }
             }
             ar={ar}
@@ -417,6 +435,22 @@ function NotificationSettingsEditor({
           }}
           onSubmit={async () => {
             if (blocked) return;
+            const invalid =
+              draft.quiet.enabled && draft.quiet.start === draft.quiet.end
+                ? ar
+                  ? "يجب أن تختلف بداية فترة الهدوء عن نهايتها."
+                  : "Quiet hours must start and end at different times."
+                : !Number.isInteger(draft.presentation.durationSeconds) ||
+                    draft.presentation.durationSeconds < 3 ||
+                    draft.presentation.durationSeconds > 30
+                  ? ar
+                    ? "اختر مدة تنبيه من 3 إلى 30 ثانية."
+                    : "Choose an alert duration from 3 to 30 seconds."
+                  : "";
+            if (invalid) {
+              selectTab("general");
+              throw new Error(invalid);
+            }
             try {
               const saved = await api<NotificationSettingsData>(
                 "/staff/notification-settings",
@@ -537,8 +571,37 @@ function GeneralSettings({
     field: keyof NotificationPolicy["defaults"],
     value: boolean,
   ) => setDraft({ ...draft, defaults: { ...draft.defaults, [field]: value } });
+  const overridden = notificationBaselineOverrides(draft);
   return (
     <>
+      {overridden.length > 0 && (
+        <div className="callout notification-settings-baseline-override">
+          <p>
+            {ar
+              ? `قاعدة «جميع أنواع الإشعارات» في تبويب أنواع الإشعارات تتجاوز هذه الإعدادات العامة في: ${overridden.map((key) => fieldLabels[key][0]).join("، ")}.`
+              : `The "All Event Types" rule in Event Rules overrides these general settings for: ${overridden.map((key) => fieldLabels[key][1]).join(", ")}.`}
+          </p>
+          <button
+            type="button"
+            data-action="delete"
+            onClick={() =>
+              setDraft(
+                updateNotificationRule(
+                  draft,
+                  allEventsEveryone,
+                  Object.fromEntries(
+                    notificationOverrideFields.map((key) => [key, undefined]),
+                  ),
+                ),
+              )
+            }
+          >
+            {ar
+              ? "إزالة تخصيص جميع الأنواع"
+              : "Remove All Event Types Override"}
+          </button>
+        </div>
+      )}
       <div className="notification-settings-block">
         <h3>{ar ? "تشغيل الإشعارات" : "Notification Delivery"}</h3>
         <div className="notification-settings-toggles">
@@ -765,7 +828,6 @@ function GeneralSettings({
         <div className="notification-settings-presets">
           {(
             [
-              { id: "current", ar: "السلوك الحالي", en: "Current Behavior" },
               { id: "bell", ar: "مركز الإشعارات فقط", en: "Bell Only" },
               { id: "off", ar: "إيقاف الكل", en: "All Off" },
             ] as const
@@ -1634,6 +1696,7 @@ type Decision = {
   reasonAr: string;
   reasonEn: string;
   read: boolean;
+  bell?: boolean;
   policyVersion: number;
   presentationStatus?: "normal" | "quiet" | "muted";
 };
@@ -1845,7 +1908,17 @@ function DecisionHistory({
           <small>
             {date(item.createdAt, ar ? "ar" : "en")} ·{" "}
             {ar ? "إصدار السياسة" : "Policy Version"} {item.policyVersion} ·{" "}
-            {item.read ? (ar ? "مقروء" : "Read") : ar ? "غير مقروء" : "Unread"}
+            {item.bell === false
+              ? ar
+                ? "لم يدخل مركز الإشعارات"
+                : "Not in Notification Center"
+              : item.read
+                ? ar
+                  ? "مقروء"
+                  : "Read"
+                : ar
+                  ? "غير مقروء"
+                  : "Unread"}
           </small>
         </article>
       ))}
