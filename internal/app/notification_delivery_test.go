@@ -14,7 +14,7 @@ func TestNotificationProspectiveDeliveryAndClaims(t *testing.T) {
 	user := fileActor(t, a, "notice-user", "staff", []string{"clinical.read"})
 	fileStatus(t, fileJSON(t, a, admin, "GET", "/api/v1/staff/notification-settings", "", ""), 200)
 	p := notifications.DefaultPolicy()
-	p.Sound = true
+	p.Sound = false
 	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "policy-v2", core.JSON(map[string]any{"version": 1, "policy": p})), 200)
 	outboxEvent(t, a, "old-visible", "other", "test.guardian_submit", "order", core.Now())
 	p.Enabled = false
@@ -28,7 +28,7 @@ func TestNotificationProspectiveDeliveryAndClaims(t *testing.T) {
 	if len(items) != 1 || items[0].(map[string]any)["id"] != "old-visible" || items[0].(map[string]any)["policyVersion"] != float64(2) {
 		t.Fatalf("delayed policy boundary or unrelated scan failed: %s", feed.Body.String())
 	}
-	if delivery := items[0].(map[string]any)["delivery"].(map[string]any); delivery["sound"] != true || delivery["popup"] != true {
+	if delivery := items[0].(map[string]any)["delivery"].(map[string]any); delivery["sound"] != false || delivery["popup"] != true {
 		t.Fatalf("delivery follows the policy in force: %v", delivery)
 	}
 	for i, want := range []bool{true, false} {

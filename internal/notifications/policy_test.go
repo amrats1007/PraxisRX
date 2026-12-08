@@ -23,7 +23,7 @@ func TestDefaultPolicyTurnsEveryCuratedKindOn(t *testing.T) {
 	}
 	for _, k := range Kinds() {
 		d := Evaluate(p, k, time.Now())
-		if !d.Bell || !d.Popup || d.Sound {
+		if !d.Bell || !d.Popup || !d.Sound {
 			t.Fatalf("%s default delivery %+v", k.ID, d)
 		}
 	}

@@ -33,7 +33,7 @@ func TestNotificationInstallationDefaultsTurnCuratedKindsOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := settings.Data.Policy
-	if settings.Data.Version != 1 || p.Schema != notifications.PolicySchema || !p.Enabled || !p.Portals.Staff || !p.Portals.Guardian || !p.Popup || p.Sound || p.Quiet.Enabled {
+	if settings.Data.Version != 1 || p.Schema != notifications.PolicySchema || !p.Enabled || !p.Portals.Staff || !p.Portals.Guardian || !p.Popup || !p.Sound || p.Quiet.Enabled {
 		t.Fatalf("installation policy: %s", response.Body.String())
 	}
 	if len(settings.Data.Kinds) != len(notifications.Kinds()) || len(p.Kinds) != len(notifications.Kinds()) {
@@ -60,7 +60,7 @@ func TestNotificationInitializationPreservesSavedPolicy(t *testing.T) {
 	a := testApp(t)
 	admin := fileActor(t, a, "existing-admin", "staff", []string{"*"})
 	p := notifications.DefaultPolicy()
-	p.Sound = true
+	p.Sound = false
 	p.Kinds["guardian.records"] = false
 	fileStatus(t, fileJSON(t, a, admin, "PUT", "/api/v1/staff/notification-settings", "existing-policy", core.JSON(map[string]any{"version": 1, "policy": p})), 200)
 	for range 2 {

@@ -52,10 +52,10 @@ type Delivery struct {
 	Quiet bool
 }
 
-// DefaultPolicy is the installation policy: every curated kind on, in the
-// notification centre and as an on-screen popup, without sound.
+// DefaultPolicy is the installation policy: everything on (both portals, every
+// curated kind, the on-screen popup and sound) except quiet hours.
 func DefaultPolicy() Policy {
-	return Normalize(Policy{Schema: PolicySchema, Enabled: true, Portals: Portals{Staff: true, Guardian: true}, Popup: true, Quiet: Quiet{Start: "22:00", End: "08:00"}})
+	return Normalize(Policy{Schema: PolicySchema, Enabled: true, Portals: Portals{Staff: true, Guardian: true}, Popup: true, Sound: true, Quiet: Quiet{Start: "22:00", End: "08:00"}})
 }
 
 // Normalize lists every curated kind explicitly and drops unknown ones.
