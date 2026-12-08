@@ -700,6 +700,14 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
   line-height: 1.6;
   font-size: 15px;
 }
+.message-test-files {
+  display: grid;
+  gap: 6px;
+}
+.message-test-files .message-image {
+  margin-inline: 0;
+  margin-block-start: 0;
+}
 .message-child,
 .message-thread-phone {
   display: inline-flex;

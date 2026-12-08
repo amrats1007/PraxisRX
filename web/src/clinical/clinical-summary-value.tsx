@@ -36,6 +36,7 @@ export function ClinicalSummaryValue({
   detailsLabel,
   detailsDialog,
   actions,
+  fill = false,
 }: {
   text: string;
   /** Action availability comes from source data and access, never translated text. */
@@ -49,6 +50,9 @@ export function ClinicalSummaryValue({
     closeAction?: boolean;
   };
   actions?: ReactNode;
+  /** Wrap over as many whole lines as the stretched card holds, ending in
+      "…" (the layout sets the card's height, not the text). */
+  fill?: boolean;
 }) {
   const { lang } = useApp();
   const preview = useRef<HTMLParagraphElement>(null);
@@ -68,7 +72,20 @@ export function ClinicalSummaryValue({
       if (!active) return;
       // Touch screens show the whole text over several lines (touch-clinical.css);
       // there, more than one line is what one line would have cut off.
-      const wraps = getComputedStyle(node).whiteSpace !== "nowrap";
+      const style = getComputedStyle(node);
+      if (fill) {
+        const line = parseFloat(style.lineHeight) || 20;
+        node.style.setProperty(
+          "--summary-fill-lines",
+          String(Math.max(1, Math.floor((container.clientHeight + 1) / line))),
+        );
+        setOverflow(
+          node.scrollHeight > node.clientHeight + 1 ||
+            node.scrollWidth > node.clientWidth + 1,
+        );
+        return;
+      }
+      const wraps = style.whiteSpace !== "nowrap";
       setOverflow(
         (wraps ? spansLines(node) : node.scrollWidth > node.clientWidth + 1) ||
           /[\r\n]/.test(text.trim()),
@@ -83,12 +100,13 @@ export function ClinicalSummaryValue({
       active = false;
       observer.disconnect();
     };
-  }, [text, children]);
+  }, [text, children, fill]);
   return (
     <div className="clinical-summary-value">
       <p
         ref={preview}
         className="clinical-summary-preview"
+        data-fill={fill || undefined}
         data-empty-state={empty ? "compact" : undefined}
         dir={children ? undefined : "auto"}
         {...(!children ? emptyValueProps(text, lang) : {})}

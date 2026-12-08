@@ -642,7 +642,6 @@ function PrescriptionEditor({
               </select>
             </div>
             <PrescriptionPreview
-              showFeedback={false}
               template={template}
               values={values}
               medicines={medicines}

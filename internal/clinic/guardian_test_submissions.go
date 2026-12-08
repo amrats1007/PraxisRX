@@ -108,6 +108,9 @@ func (s *Service) submitGuardianTestResult(w http.ResponseWriter, r *http.Reques
 			WHERE test_order_id=? AND guardian_id=? AND linked=1 AND id NOT IN (SELECT value FROM json_each(?))`, id, guardian, keep); err != nil {
 			return nil, err
 		}
+		if err := postGuardianTestResultMessage(ctx, tx, core.ActorFrom(ctx), id, in.Result, in.AttachmentIDs, in.Revision != "", revision); err != nil {
+			return nil, err
+		}
 		result, err := one(ctx, tx, "SELECT ? AS revision"+guardianResultFilesColumn+" FROM test_orders WHERE id=?", revision, id)
 		if err != nil {
 			return nil, err

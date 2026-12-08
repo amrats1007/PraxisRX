@@ -13,20 +13,17 @@ const test = base.extend<{ offlineShellAvailable: boolean }>({
   page: async ({ page, offlineShellAvailable }, use) => {
     // These fixtures route requests inside the browser, so a real service
     // worker cannot fetch the shell. Control registration without a server.
-    await page.addInitScript(
-      (available) => {
-        const registration = Object.assign(new EventTarget(), { active: {} });
-        Object.defineProperty(navigator, "serviceWorker", {
-          value: {
-            register: async () => {
-              if (!available) throw new Error("Offline shell unavailable");
-              return registration;
-            },
+    await page.addInitScript((available) => {
+      const registration = Object.assign(new EventTarget(), { active: {} });
+      Object.defineProperty(navigator, "serviceWorker", {
+        value: {
+          register: async () => {
+            if (!available) throw new Error("Offline shell unavailable");
+            return registration;
           },
-        });
-      },
-      offlineShellAvailable,
-    );
+        },
+      });
+    }, offlineShellAvailable);
     await use(page);
   },
 });
@@ -376,7 +373,9 @@ test("collection report range shows both complete dates on narrow phones", async
       await expect(calendars).toHaveCount(2);
       for (const calendar of await calendars.all()) {
         const target = (await calendar.boundingBox())!;
-        expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+        expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(
+          44,
+        );
       }
       await shot(page, "reports-narrow-phone");
     }
@@ -450,7 +449,9 @@ async function selectRoomPatient(page: Page) {
   await expect(room).toBeVisible({ timeout: 15000 });
   await expect(page.locator("main")).not.toHaveAttribute("aria-busy", "true");
   if ((await room.getAttribute("aria-pressed")) !== "true") await room.tap();
-  await expect(room).toHaveAttribute("aria-pressed", "true", { timeout: 15000 });
+  await expect(room).toHaveAttribute("aria-pressed", "true", {
+    timeout: 15000,
+  });
 }
 
 test("doctor visit works like an app screen", async ({ page }) => {
@@ -496,7 +497,7 @@ test("doctor visit works like an app screen", async ({ page }) => {
   ).toEqual([]);
   // Phones fold the summary to the essentials; the rest is one tap away.
   const overview = page.locator(".clinical-overview");
-  const plan = page.locator(".clinical-encounter-summary-row");
+  const plan = page.locator(".clinical-plan-summary");
   if (phone) {
     await expect(overview).toHaveAttribute("data-touch-summary", "folded");
     await expect(page.locator(".clinical-allergies")).toBeVisible();

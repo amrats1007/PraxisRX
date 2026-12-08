@@ -153,6 +153,37 @@ func TestPrescriptionPatientAgeText(t *testing.T) {
 	}
 }
 
+// An estimated birth date must not blank the whole preview: the estimate is
+// worded, because neither fallback print font (Amiri, NotoSans) carries the
+// "≈" symbol, and left without tanween, whose mark rises out of a one-line
+// 9.5 mm field.
+func TestEstimatedPatientAgeRendersInFallbackPrintFonts(t *testing.T) {
+	h := fixture(t)
+	if _, err := h.s.e.DB.Exec("UPDATE patients SET dob_estimated=1 WHERE id='patient'"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
+	for _, c := range []struct{ lang, want string }{
+		{"en", "about 2 years 10 months"},
+		{"ar", "سنتان و10 أشهر تقريبا"},
+	} {
+		for _, font := range []string{"Amiri", "NotoSans"} {
+			l := flowLayout(t, 1, "none")
+			l.Fields = append(l.Fields, Field{ID: "age", Key: "patientAge", X: 15, Y: 31, Width: 118, Height: 9.5, Font: font, FontSize: 11, Alignment: "right", RTL: c.lang == "ar", Visible: true})
+			values := map[string]string{}
+			if err := addPrescriptionPatientValues(context.Background(), h.s.e.DB, l, values, "patient", "", c.lang, now); err != nil {
+				t.Fatal(err)
+			}
+			if values["patientAge"] != c.want {
+				t.Fatalf("%s estimated age = %q, want %q", c.lang, values["patientAge"], c.want)
+			}
+			if _, _, err := Render(l, values, []PrescriptionMedicine{{Name: "Synthetic syrup"}}); err != nil {
+				t.Fatalf("%s estimated age in %s: %v", c.lang, font, err)
+			}
+		}
+	}
+}
+
 func TestLineMarkerFollowsFieldAlignment(t *testing.T) {
 	for _, c := range []struct {
 		marker, name, alignment string

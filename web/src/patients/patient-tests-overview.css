@@ -1,0 +1,326 @@
+/* All of a patient's tests: filters and search above one table. */
+.patient-tests {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  container: patient-tests / inline-size;
+}
+.patient-tests-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.patient-tests-filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.patient-tests-filters > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+.patient-tests-filters > button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--teal);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--navy) 14%, transparent);
+}
+.patient-tests-count {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--teal) 12%, transparent);
+  color: var(--teal);
+  font-size: var(--font-size-small);
+  text-align: center;
+}
+/* The search box, then the date, category and status menus. */
+.patient-tests-query {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.patient-tests-select {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.patient-tests-select > select {
+  /* The shared control fills its row; here each menu fits its choice. */
+  width: auto;
+  max-width: 100%;
+  min-height: 42px;
+  padding-block: 0;
+  padding-inline: 10px;
+  border-radius: 10px;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+/* A menu narrowing the list stands out from those left on "all". */
+.patient-tests-select > select[data-active] {
+  border-color: var(--teal);
+  background-color: var(--teal-soft);
+  color: var(--teal);
+  font-weight: 600;
+}
+.patient-tests-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 300px;
+  min-width: min(100%, 220px);
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.patient-tests-search:focus-within {
+  border-color: var(--teal);
+}
+.patient-tests-search > input,
+.patient-tests-search > input:focus {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: transparent;
+  /* The box around it shows focus; the shared input ring would sit inside. */
+  box-shadow: none;
+}
+.patient-tests-table {
+  overflow-x: auto;
+  border: 1px solid var(--medical-border, var(--border));
+  border-radius: 12px;
+}
+.patient-tests-table table {
+  width: 100%;
+  border-collapse: collapse;
+  /* Names wrap; the shared table rule keeps cells on one line. */
+  white-space: normal;
+}
+.patient-tests-table th,
+.patient-tests-table td {
+  padding: 10px 12px;
+  border-block-end: 1px solid var(--medical-border, var(--border));
+  text-align: start;
+  vertical-align: top;
+}
+.patient-tests-table thead th {
+  background: var(--medical-surface, var(--bg));
+  color: var(--navy);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+.patient-tests-table tbody tr:last-child > td {
+  border-block-end: 0;
+}
+.patient-tests-table tbody tr:hover {
+  background: color-mix(in srgb, var(--teal-soft) 40%, transparent);
+}
+.patient-tests-table td:first-child {
+  white-space: nowrap;
+}
+.patient-tests-table td > strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.patient-tests-table td > small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+.patient-tests-action {
+  width: 1%;
+  white-space: nowrap;
+}
+.badge-guardian {
+  background: color-mix(in srgb, var(--navy) 9%, var(--surface));
+  color: var(--navy);
+}
+.patient-tests-empty {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+/* Narrow screens: every test becomes a labelled card. */
+@container patient-tests (max-width: 640px) {
+  .patient-tests-query {
+    display: grid;
+    /* Search in full, then date and category side by side, then status. */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-basis: 100%;
+  }
+  .patient-tests-select > select {
+    width: 100%;
+  }
+  .patient-tests-select:last-child,
+  .patient-tests-search {
+    grid-column: 1 / -1;
+    flex-basis: 100%;
+  }
+  .patient-tests-table {
+    border: 0;
+    overflow: visible;
+  }
+  .patient-tests-table thead {
+    display: none;
+  }
+  /* Outranks the patient file's 460px minimum for scrolling tables. */
+  .patient-tests .patient-tests-table[data-touch-table] table {
+    min-width: 0;
+  }
+  .patient-tests .patient-tests-table[data-touch-table] td {
+    padding: 0;
+  }
+  .patient-tests-table table,
+  .patient-tests-table tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .patient-tests-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 12px;
+    border: 1px solid var(--medical-border, var(--border));
+    border-radius: 12px;
+  }
+  .patient-tests-table td {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: baseline;
+    justify-items: start;
+    gap: 2px 8px;
+    grid-column: 1 / -1;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+  .patient-tests-table td > :not(:first-child) {
+    grid-column: 2;
+  }
+  .patient-tests-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--font-size-small);
+  }
+  .patient-tests-table td.patient-tests-action {
+    display: block;
+    width: auto;
+  }
+  .patient-tests-table td.patient-tests-action::before {
+    content: none;
+  }
+}
+
+/* Details of one test. */
+.patient-test-dialog .patient-test-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+}
+/* Label above value; outranks the dialogs' two-column definition rows. */
+.clinical-details-dialog.patient-test-dialog dl.patient-test-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 0;
+  border: 0;
+}
+.patient-test-dialog .patient-test-fields dt {
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+.patient-test-dialog .patient-test-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* Results and files read like the result screen: each label above its
+   value, the value in its own bordered box, all at the dialog's full width. */
+.patient-test-dialog
+  :is(
+    .patient-test-result,
+    .patient-test-files,
+    .clinical-ordered-test-preview,
+    .clinical-saved-test-attachments
+  ) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+  margin-block-start: 18px;
+}
+.patient-test-dialog
+  :is(
+    .patient-test-result > h3,
+    .patient-test-files > h3,
+    .clinical-ordered-test-preview > strong,
+    .clinical-saved-test-attachments > strong
+  ) {
+  align-self: start;
+  margin: 0;
+  color: var(--navy);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+.patient-test-dialog
+  :is(.patient-test-result > p, .clinical-ordered-test-preview > p) {
+  min-height: var(--control-height);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The guardian's files sit inside their result block: no second label gap. */
+.patient-test-dialog
+  .clinical-ordered-test-preview
+  > .clinical-saved-test-attachments {
+  margin-block-start: 6px;
+}
+.patient-test-dialog .patient-test-files > ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.patient-test-dialog .patient-test-files > ul > li {
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+}

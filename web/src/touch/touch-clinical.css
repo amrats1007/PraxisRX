@@ -374,8 +374,43 @@ html:is([data-device="phone"], [data-device="tablet"])
     body:has(.touch-nav)
     .clinical-workspace
     > .clinical-patient-panels
-    :is(.clinical-history-summary-row, .clinical-overview-history-grid) {
+    :is(
+      .clinical-history-summary-row,
+      .clinical-overview-history-grid,
+      .clinical-summary-care-grid
+    ) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: the cards follow one another, the plan sized by its text. */
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace
+    > .clinical-patient-panels
+    .clinical-summary-care-grid
+    section {
+    grid-area: auto;
+  }
+
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace
+    > .clinical-patient-panels
+    .clinical-summary-care-grid
+    .clinical-plan-summary
+    > div {
+    contain: none;
+  }
+
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace
+    > .clinical-patient-panels
+    .clinical-summary-care-grid
+    .clinical-summary-preview[data-fill] {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
   }
 
   html[data-device="tablet"]

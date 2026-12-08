@@ -553,6 +553,71 @@
 .clinical-encounter-summary-card > div {
   min-width: 0;
 }
+/* Diagnosis beside tests; the treatment plan under the diagnosis takes the
+   height of the measurements and next vaccination beside it. The cards'
+   own row wrappers step aside so all five share this grid. */
+.clinical-summary-care-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.clinical-summary-care-grid > div {
+  display: contents;
+}
+@media (min-width: 600px) {
+  .clinical-summary-care-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .clinical-summary-care-grid .clinical-diagnosis-summary {
+    grid-area: 1 / 1;
+  }
+  .clinical-summary-care-grid .clinical-overview-tests {
+    grid-area: 1 / 2;
+  }
+  .clinical-summary-care-grid .clinical-measurements {
+    grid-area: 2 / 2;
+  }
+  .clinical-summary-care-grid .clinical-overview-vaccines {
+    grid-area: 3 / 2;
+  }
+  .clinical-summary-care-grid
+    .clinical-history-summary-row
+    > .clinical-plan-summary {
+    grid-area: 2 / 1 / span 2;
+    grid-template-rows: minmax(0, 1fr);
+    align-self: stretch;
+    align-items: stretch;
+  }
+  .clinical-summary-care-grid .clinical-plan-summary > strong {
+    align-self: start;
+    min-height: var(--clinical-summary-value-height);
+  }
+  /* Its text never sets the rows' height: the cards beside it do. */
+  .clinical-summary-care-grid .clinical-plan-summary > div {
+    contain: size;
+    min-height: 0;
+  }
+  .clinical-summary-care-grid
+    .clinical-plan-summary
+    .clinical-summary-value:has(> .clinical-summary-preview[data-fill]) {
+    height: 100%;
+    align-items: start;
+  }
+  /* The plan as recorded, line breaks kept, over as many whole lines as the
+     card holds and ending in "…"; outranks the one-line preview rule. */
+  .clinical-patient-summary
+    .clinical-summary-care-grid
+    .clinical-summary-preview[data-fill] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--summary-fill-lines, 1);
+    line-clamp: var(--summary-fill-lines, 1);
+    overflow: hidden;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+}
 .clinical-summary-dialog {
   width: min(680px, calc(100% - 32px));
 }

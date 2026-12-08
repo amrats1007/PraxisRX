@@ -2,6 +2,7 @@ import {
   BarChart3,
   CalendarClock,
   ClipboardList,
+  FlaskConical,
   Syringe,
   Table2,
 } from "lucide-react";
@@ -12,6 +13,8 @@ import { hasPermission } from "../workspaces/workspace-model";
 import { ClinicalHistorySummary } from "../clinical/clinical-history-summary";
 import { ClinicalEncounterSummary } from "../clinical/clinical-encounter-summary";
 import { ClinicalSummaryValue } from "../clinical/clinical-summary-value";
+import { ClinicalPrescriptionSummary } from "../clinical/clinical-prescription-summary";
+import { PatientTestsOverview } from "./patient-tests-overview";
 import { ClinicalVaccinationDetails } from "../clinical/clinical-vaccination-details";
 import { VaccinationRecordDetails } from "../vaccination/vaccination-record-details";
 import { MeasurementComparisonContent } from "../measurements/measurement-comparison";
@@ -76,7 +79,16 @@ export function PatientFileMedicalData({
                   canRead={clinicalRead}
                 />
               </div>
-              <ClinicalEncounterSummary patientId={patientId} complaint />
+              {/* Diagnosis over prescription; the treatment plan beside them
+                  takes both rows. */}
+              <div className="file-medical-data-encounter">
+                <ClinicalEncounterSummary
+                  patientId={patientId}
+                  complaint
+                  fillPlan
+                />
+                <ClinicalPrescriptionSummary patientId={patientId} />
+              </div>
             </PatientFilePanel>
             <PatientFilePanel
               className="clinical-patient-summary file-medical-data-vaccines"
@@ -86,6 +98,14 @@ export function PatientFileMedicalData({
               <PatientVaccinations patientId={patientId} patient={patient} />
             </PatientFilePanel>
           </div>
+          {/* Every test: doctor-requested and external, with their results. */}
+          <PatientFilePanel
+            className="file-medical-data-tests"
+            icon={FlaskConical}
+            title={ar ? "الفحوصات" : "Tests"}
+          >
+            <PatientTestsOverview patientId={patientId} />
+          </PatientFilePanel>
           <PatientFilePanel
             className="file-medical-data-comparison"
             icon={Table2}
@@ -216,24 +236,73 @@ function PatientVaccinations({
     empty: string,
     Icon: typeof Syringe,
   ) => {
-    // Both summary lines show only the vaccine name and dose; everything else
-    // stays in the details dialog.
-    const preview =
+    // Every filled field: the vaccine name bare, the rest
+    // labelled in bold ("Dose / Stage: …"). Vaccines given together list
+    // their names and doses side by side.
+    const filled = (value: unknown) =>
+      value != null && value !== "" && value !== "—";
+    const groupJoin = (values: unknown[]) =>
+      values.filter(filled).map(String).join(" / ");
+    const rawParts: { label?: string; value: unknown }[] =
       key === "latest" && latestGroup.length > 1
         ? [
-            latestGroup.map((entry) => entry[ar ? "nameAr" : "nameEn"]),
-            latestGroup.map((entry) => entry[ar ? "doseAr" : "doseEn"]),
+            {
+              value: groupJoin(
+                latestGroup.map((entry) => entry[ar ? "nameAr" : "nameEn"]),
+              ),
+            },
+            {
+              label: fields[1].label,
+              value: groupJoin(
+                latestGroup.map((entry) => entry[ar ? "doseAr" : "doseEn"]),
+              ),
+            },
+            // Only the shared target age and date: amount, site and notes
+            // differ per vaccine and stay in the dialog.
+            ...fields.slice(2, 4),
           ]
-            .map((values) =>
-              values.filter((value) => value && value !== "—").join(" / "),
-            )
-            .filter(Boolean)
-            .join(" · ")
-        : fields
-            .slice(0, 2)
-            .map((field) => field.value)
-            .filter((value) => value !== "—")
-            .join(" · ");
+        : fields.map((field, index) =>
+            index === 0 ? { value: field.value } : field,
+          );
+    const parts = rawParts
+      .filter((part) => filled(part.value))
+      .map((part) => ({ label: part.label, value: String(part.value) }));
+    // The vaccine name gets its own line; the labelled details follow on the
+    // next one.
+    const name = parts[0] && !parts[0].label ? parts[0].value : "";
+    const details = parts.filter((part) => part.label);
+    const preview = [
+      name,
+      details.map((part) => `${part.label}: ${part.value}`).join(" · "),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const previewContent = parts.length ? (
+      <>
+        {name && (
+          <span className="file-medical-data-vaccine-name" dir="auto">
+            {name}
+          </span>
+        )}
+        {details.length > 0 && (
+          // Each "label: value" pair wraps as one, like the test details line
+          // of the results screen.
+          <span className="file-medical-data-vaccine-fields">
+            {details.map((part, index) => (
+              <span key={part.label}>
+                <strong>{part.label}:</strong> <bdi>{part.value}</bdi>
+                {/* Ends its pair, so a wrapped line starts with a label. */}
+                {index < details.length - 1 && (
+                  <span className="file-medical-data-vaccine-separator">
+                    {" · "}
+                  </span>
+                )}
+              </span>
+            ))}
+          </span>
+        )}
+      </>
+    ) : undefined;
     return (
       <section
         className={`clinical-intake-summary-card file-medical-data-vaccine-${key}`}
@@ -249,6 +318,7 @@ function PatientVaccinations({
             hasData={fields.length > 0}
             forceDetails={fields.length > 0}
             text={fields.length ? preview || "—" : empty}
+            children={fields.length ? previewContent : undefined}
             detailsDialog={
               key === "latest"
                 ? { className: "vaccination-record-dialog" }

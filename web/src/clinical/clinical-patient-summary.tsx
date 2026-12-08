@@ -58,11 +58,20 @@ export function EmptyClinicalPatientSummary() {
       data-empty="true"
       aria-label={ar ? "ملخص المريض والزيارة" : "Patient and Visit Summary"}
     >
-      {card(
-        "clinical-doctor-note",
-        ar ? "ملاحظة للطبيب" : "Note to Doctor",
-        FileText,
-      )}
+      <div className="clinical-history-summary-row clinical-note-summary-row">
+        {card(
+          "clinical-doctor-note",
+          ar ? "ملاحظة للطبيب" : "Note to Doctor",
+          FileText,
+        )}
+        {card(
+          "clinical-complaint clinical-intake-summary-card",
+          ar ? "الشكوى الرئيسية" : "Chief Complaint",
+          FileText,
+          false,
+          16,
+        )}
+      </div>
       <div className="clinical-history-summary-row">
         {card("clinical-allergies", ar ? "الحساسية" : "Allergies", ShieldAlert)}
         {card(
@@ -71,7 +80,7 @@ export function EmptyClinicalPatientSummary() {
           HeartPulse,
         )}
       </div>
-      <div className="clinical-history-summary-row clinical-encounter-summary-row">
+      <div className="clinical-summary-care-grid">
         {card(
           "clinical-intake-summary-card clinical-encounter-summary-card clinical-diagnosis-summary",
           ar ? "التشخيص" : "Diagnosis",
@@ -86,15 +95,6 @@ export function EmptyClinicalPatientSummary() {
           false,
           16,
         )}
-      </div>
-      <div className="clinical-history-summary-row clinical-intake-summary-row">
-        {card(
-          "clinical-complaint clinical-intake-summary-card",
-          ar ? "الشكوى الرئيسية" : "Chief Complaint",
-          FileText,
-          false,
-          16,
-        )}
         {card(
           "clinical-measurements clinical-intake-summary-card",
           ar ? "القياسات" : "Measurements",
@@ -102,20 +102,20 @@ export function EmptyClinicalPatientSummary() {
           false,
           16,
         )}
-      </div>
-      <div className="clinical-overview-history-grid">
-        {card(
-          "clinical-overview-tests",
-          ar ? "الفحوصات" : "Tests",
-          FlaskConical,
-          true,
-        )}
-        {card(
-          "clinical-overview-vaccines",
-          ar ? "التطعيم القادم" : "Next Vaccination",
-          CalendarClock,
-          true,
-        )}
+        <div className="clinical-overview-history-grid">
+          {card(
+            "clinical-overview-tests",
+            ar ? "الفحوصات" : "Tests",
+            FlaskConical,
+            true,
+          )}
+          {card(
+            "clinical-overview-vaccines",
+            ar ? "التطعيم القادم" : "Next Vaccination",
+            CalendarClock,
+            true,
+          )}
+        </div>
       </div>
     </section>
   );
@@ -167,47 +167,33 @@ export function ClinicalPatientSummary({
       className="clinical-patient-summary"
       aria-label={ar ? "ملخص المريض والزيارة" : "Patient and Visit Summary"}
     >
-      <section
-        className="clinical-doctor-note"
-        aria-label={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
-      >
-        <strong>
-          <FileText size={18} aria-hidden="true" />
-          {ar ? "ملاحظة للطبيب" : "Note to Doctor"}
-        </strong>
-        <ClinicalSummaryValue
-          title={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
-          hasData={!!doctorNote.trim()}
-          detailsDialog={{
-            subtitle: ar
-              ? "ملاحظة الاستقبال المسجلة لهذه الزيارة"
-              : "Reception note recorded for this visit",
-          }}
-          text={
-            doctorNote.trim()
-              ? doctorNote
-              : emptyDataText(ar, "clinicalDoctorNote")
-          }
-        />
-      </section>
-      <div className="clinical-history-summary-row">
-        <ClinicalHistorySummary
-          kind="allergy"
-          profile={profile}
-          history={history}
-          canRead={clinicalRead}
-        />
-        <ClinicalChronicConditions
-          profile={profile}
-          history={history}
-          canRead={clinicalRead}
-        />
-      </div>
-      <ClinicalEncounterSummary patientId={patientId} />
       <div
-        className="clinical-history-summary-row clinical-intake-summary-row"
-        aria-label={ar ? "الشكوى والقياسات" : "Complaint and Measurements"}
+        className="clinical-history-summary-row clinical-note-summary-row"
+        aria-label={ar ? "الملاحظة والشكوى" : "Note and Complaint"}
       >
+        <section
+          className="clinical-doctor-note"
+          aria-label={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
+        >
+          <strong>
+            <FileText size={18} aria-hidden="true" />
+            {ar ? "ملاحظة للطبيب" : "Note to Doctor"}
+          </strong>
+          <ClinicalSummaryValue
+            title={ar ? "ملاحظة للطبيب" : "Note to Doctor"}
+            hasData={!!doctorNote.trim()}
+            detailsDialog={{
+              subtitle: ar
+                ? "ملاحظة الاستقبال المسجلة لهذه الزيارة"
+                : "Reception note recorded for this visit",
+            }}
+            text={
+              doctorNote.trim()
+                ? doctorNote
+                : emptyDataText(ar, "clinicalDoctorNote")
+            }
+          />
+        </section>
         <section className="clinical-complaint clinical-intake-summary-card">
           <strong className="clinical-complaint-label">
             <FileText size={16} aria-hidden="true" />
@@ -233,6 +219,24 @@ export function ClinicalPatientSummary({
             }
           />
         </section>
+      </div>
+      <div className="clinical-history-summary-row">
+        <ClinicalHistorySummary
+          kind="allergy"
+          profile={profile}
+          history={history}
+          canRead={clinicalRead}
+        />
+        <ClinicalChronicConditions
+          profile={profile}
+          history={history}
+          canRead={clinicalRead}
+        />
+      </div>
+      {/* Diagnosis beside tests; the treatment plan under the diagnosis takes
+          the height of the measurements and next vaccination beside it. */}
+      <div className="clinical-summary-care-grid">
+        <ClinicalEncounterSummary patientId={patientId} fillPlan />
         <section className="clinical-measurements clinical-intake-summary-card">
           <strong className="clinical-complaint-label">
             <Ruler size={16} aria-hidden="true" />
@@ -289,13 +293,13 @@ export function ClinicalPatientSummary({
             )}
           </ClinicalSummaryValue>
         </section>
+        <ClinicalFollowupSummary
+          patientId={patientId}
+          visit={currentVisit}
+          birthDate={birthDate}
+          tests={tests}
+        />
       </div>
-      <ClinicalFollowupSummary
-        patientId={patientId}
-        visit={currentVisit}
-        birthDate={birthDate}
-        tests={tests}
-      />
     </section>
   );
 }

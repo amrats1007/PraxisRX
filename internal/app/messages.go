@@ -51,6 +51,8 @@ type conversationMessage struct {
 	PatientID    string       `json:"patientId,omitempty"`
 	PatientName  string       `json:"patientName,omitempty"`
 	File         *messageFile `json:"file,omitempty"`
+	// TestFiles are the files of a requested-test result this message announced.
+	TestFiles []messageFile `json:"testFiles,omitempty"`
 	CreatedAt    string       `json:"createdAt"`
 	Own          bool         `json:"own"`
 }
@@ -119,6 +121,7 @@ func (a *App) registerMessages() {
 	a.mux.Handle("POST /api/v1/guardian/messages/read", mw("", a.guardianReadMessages))
 	a.mux.Handle("POST /api/v1/guardian/messages/typing", mw("", a.guardianTyping))
 	a.mux.Handle("GET /api/v1/guardian/messages/files/{id}", mw("", a.guardianMessageFile))
+	a.mux.Handle("GET /api/v1/guardian/messages/files/{id}/test-files/{file}", mw("", a.guardianMessageTestFile))
 	a.mux.Handle("GET /api/v1/staff/messages", mw(read, a.staffInbox))
 	a.mux.Handle("GET /api/v1/staff/messages/summary", mw(read, a.staffMessageSummary))
 	a.mux.Handle("GET /api/v1/staff/messages/guardians", mw(read, a.staffMessageGuardians))
@@ -128,6 +131,7 @@ func (a *App) registerMessages() {
 	a.mux.Handle("POST /api/v1/staff/messages/{guardian}/read", mw(read, a.staffReadMessages))
 	a.mux.Handle("POST /api/v1/staff/messages/{guardian}/typing", mw(write, a.staffTyping))
 	a.mux.Handle("GET /api/v1/staff/messages/{guardian}/files/{id}", mw(read, a.staffMessageFile))
+	a.mux.Handle("GET /api/v1/staff/messages/{guardian}/files/{id}/test-files/{file}", mw(read, a.staffMessageTestFile))
 }
 
 // --- access ----------------------------------------------------------------
@@ -330,7 +334,43 @@ func (a *App) loadConversation(ctx context.Context, viewer core.Actor, guardian 
 	for i, j := 0, len(out.Messages)-1; i < j; i, j = i+1, j-1 {
 		out.Messages[i], out.Messages[j] = out.Messages[j], out.Messages[i]
 	}
-	return out, nil
+	return out, a.attachMessageTestFiles(ctx, out.Messages)
+}
+
+// messageTestFilesJoin keeps only result files that still belong to the
+// guardian's submission for the test; files the guardian later removed drop out.
+const messageTestFilesJoin = ` FROM family_conversation_message_test_files l
+ JOIN family_conversation_messages m ON m.id=l.message_id
+ JOIN guardian_test_submission_files f ON f.id=l.file_id AND f.test_order_id=l.test_order_id AND f.guardian_id=m.author_id AND f.linked=1
+ JOIN guardian_test_submissions s ON s.test_order_id=f.test_order_id AND s.guardian_id=f.guardian_id`
+
+func (a *App) attachMessageTestFiles(ctx context.Context, messages []conversationMessage) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	index := make(map[string]int, len(messages))
+	ids := make([]string, 0, len(messages))
+	for i, m := range messages {
+		index[m.ID] = i
+		ids = append(ids, m.ID)
+	}
+	rows, err := a.Engine.DB.QueryContext(ctx, `SELECT l.message_id,f.id,f.name,f.media_type,f.size`+messageTestFilesJoin+`
+ WHERE l.message_id IN (SELECT value FROM json_each(?)) ORDER BY l.message_id,l.position`, core.JSON(ids))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var message string
+		var f messageFile
+		if err := rows.Scan(&message, &f.ID, &f.Name, &f.MediaType, &f.Size); err != nil {
+			return err
+		}
+		if i, ok := index[message]; ok {
+			messages[i].TestFiles = append(messages[i].TestFiles, f)
+		}
+	}
+	return rows.Err()
 }
 
 func (a *App) guardianConversation(w http.ResponseWriter, r *http.Request) {
@@ -919,6 +959,60 @@ func (a *App) serveMessageFile(w http.ResponseWriter, r *http.Request, user core
 	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Write(content)
+}
+
+// serveMessageTestFile serves a requested-test result file to whoever can read
+// the conversation whose automatic message announced it.
+func (a *App) serveMessageTestFile(w http.ResponseWriter, r *http.Request, user core.Actor, guardian string) {
+	var name, media, blob string
+	err := a.Engine.DB.QueryRowContext(r.Context(), `SELECT f.name,f.media_type,f.blob_key`+messageTestFilesJoin+`
+ JOIN family_conversations c ON c.id=m.conversation_id WHERE l.message_id=? AND l.file_id=? AND c.guardian_id=?`,
+		r.PathValue("id"), r.PathValue("file"), guardian).Scan(&name, &media, &blob)
+	if err != nil {
+		core.Fail(w, r, core.E("not_found", 404))
+		return
+	}
+	var levels map[string]int
+	if user.Portal == "staff" {
+		levels = map[string]int{"messages": 1}
+	}
+	if err = a.Engine.AuditAccess(r.Context(), user, nil, levels, "data.download", "guardian-test-file:"+r.PathValue("file")); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	content, err := a.Vault.Get(blob)
+	if err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	disposition := "attachment"
+	if r.URL.Query().Get("inline") == "1" && strings.HasPrefix(media, "image/") {
+		disposition = "inline"
+	}
+	w.Header().Set("Content-Type", media)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": name}))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(content)
+}
+
+func (a *App) guardianMessageTestFile(w http.ResponseWriter, r *http.Request) {
+	user := core.ActorFrom(r.Context())
+	if err := requireMessaging(user, 1); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	a.serveMessageTestFile(w, r, user, user.ID)
+}
+
+func (a *App) staffMessageTestFile(w http.ResponseWriter, r *http.Request) {
+	user := core.ActorFrom(r.Context())
+	if err := requireMessaging(user, 1); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
+	a.serveMessageTestFile(w, r, user, r.PathValue("guardian"))
 }
 
 func (a *App) guardianMessageFile(w http.ResponseWriter, r *http.Request) {

@@ -43,9 +43,10 @@ export default function Modal({
   const administrative = useAdministrationDesign();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // Like the subtitle: the dialog's side, the title's own reading direction.
   const heading = (
-    <h2 id={titleId} dir="auto">
-      {title}
+    <h2 id={titleId}>
+      <bdi>{title}</bdi>
     </h2>
   );
   const [ready, setReady] = useState(false);
@@ -137,8 +138,11 @@ export default function Modal({
             ) : (
               heading
             )}
-            <p className="modal-subtitle" dir="auto">
-              {subtitle}
+            {/* The line follows the dialog's direction so it sits under the
+                title; <bdi> keeps a Latin subtitle (a date, a code) reading
+                in its own direction without moving it to the close button. */}
+            <p className="modal-subtitle">
+              <bdi>{subtitle}</bdi>
             </p>
           </div>
           <ActionButton

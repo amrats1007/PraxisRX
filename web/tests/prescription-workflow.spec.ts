@@ -1457,15 +1457,28 @@ test("prescription failed or pending preview cannot print stale content", async 
     "data-ready",
     "false",
   );
+  // A failed preview says why instead of leaving a blank paper, and can retry.
   await expect(
     page.locator(".prescription-preview-panel [role=alert]"),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "إعادة تجهيز المعاينة", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveText("Text does not fit the paper");
+  const retry = page.getByRole("button", {
+    name: "إعادة تجهيز المعاينة",
+    exact: true,
+  });
+  await expect(retry).toBeVisible();
   await expect(
     page.getByRole("button", { name: "طباعة", exact: true }),
   ).toBeDisabled();
+  f.recover();
+  await retry.click();
+  await expect(page.locator(".prescription-preview-panel")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  await expect(
+    page.locator(".prescription-preview-panel [role=alert]"),
+  ).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
 });
 
 for (const lang of ["ar", "en"] as const) {

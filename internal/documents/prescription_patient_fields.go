@@ -156,8 +156,12 @@ func addPrescriptionPatientValues(ctx context.Context, q rowQuerier, l Layout, v
 				return docError(err)
 			}
 			if age := patientAgeText(dob, cairoDay(now), language); age != "" {
-				if estimated {
-					age = "≈ " + age
+				// Worded, not "≈": no print font has that glyph, and one
+				// uncovered character fails the whole page.
+				if estimated && language == "en" {
+					age = "about " + age
+				} else if estimated {
+					age += " تقريبا"
 				}
 				values[key] = age
 			}

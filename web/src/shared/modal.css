@@ -82,8 +82,7 @@
   margin: 0 !important;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  white-space: nowrap;}
 .app-modal > .modal-heading h2 {
   color: var(--navy) !important;
   font-size: var(--font-size-section) !important;

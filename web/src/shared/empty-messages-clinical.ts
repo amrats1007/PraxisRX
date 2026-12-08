@@ -43,6 +43,10 @@ export const clinicalEmptyMessages = {
     "لم تُسجل خطة علاج للمريض.",
     "No treatment plan has been recorded for this patient.",
   ],
+  clinicalPatientPrescription: [
+    "لم تُسجل روشتة للمريض.",
+    "No prescription has been recorded for this patient.",
+  ],
   clinicalVisitTreatmentPlan: [
     "لم تُسجل خطة علاج لهذه الزيارة.",
     "A treatment plan has not been recorded for this visit.",

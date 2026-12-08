@@ -78,6 +78,8 @@ type Message = {
   patientId?: string;
   patientName?: string;
   file?: MessageFile;
+  /** Files of a requested-test result this message announced. */
+  testFiles?: MessageFile[];
   createdAt: string;
   own: boolean;
 };
@@ -992,6 +994,20 @@ function ConversationThread({
             <p dir="auto" className="message-text">
               {message.body}
             </p>
+          )}
+          {!!message.testFiles?.length && (
+            <div className="message-test-files">
+              {message.testFiles.map((file) => (
+                <Attachment
+                  key={file.id}
+                  file={file}
+                  path={`${basePath}/files/${message.id}/test-files/${file.id}`}
+                  scope={scope}
+                  lang={lang}
+                  onLoad={keepLatestInView}
+                />
+              ))}
+            </div>
           )}
           <footer className="message-meta">
             <time dateTime={message.createdAt}>

@@ -922,6 +922,21 @@ details.credential-reissue-card {
   grid-column: 1 / -1;
   order: 1;
 }
+/* Joined as one control: the box's end edge meets the button's start edge. */
+@media (min-width: 561px) {
+  /* Outranks the administration form's own column gap. */
+  .credential-reissue-form.form-grid.form-grid > fieldset {
+    column-gap: 0;
+  }
+  .credential-reissue-form [name="reason"] {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .credential-reissue-form .form-actions > button {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+}
 @media (max-width: 560px) {
   .credential-reissue-form > fieldset {
     grid-template-columns: minmax(0, 1fr);

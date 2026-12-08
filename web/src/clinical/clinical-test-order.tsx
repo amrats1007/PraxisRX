@@ -13,7 +13,10 @@ import { resultStatusLabel } from "../investigations/result-history-card";
 import { investigationCategoryLabel } from "../investigations/investigation-categories";
 import { fileDate } from "../patients/patient-file-date";
 import { useClinicalTestAttachments } from "./clinical-test-attachments";
-import { makeReceptionAttempt, runReceptionAttempt } from "../reception/reception-command";
+import {
+  makeReceptionAttempt,
+  runReceptionAttempt,
+} from "../reception/reception-command";
 import type { CommandAttempt } from "../reception/reception-state";
 import { GuardianSubmissionAttachments } from "../investigations/guardian-requested-test";
 
@@ -25,7 +28,14 @@ type TestSaveProgress = {
   signature?: string;
 };
 
-export function GuardianReportedTestResult({ order }: { order: Row }) {
+export function GuardianReportedTestResult({
+  order,
+  label,
+}: {
+  order: Row;
+  /** Replaces the default heading where the guardian is already named. */
+  label?: string;
+}) {
   const { lang } = useApp();
   const result = order.guardianReportedResult;
   const files = order.guardianResultAttachments || [];
@@ -33,9 +43,10 @@ export function GuardianReportedTestResult({ order }: { order: Row }) {
   return (
     <div className="clinical-ordered-test-preview">
       <strong>
-        {lang === "ar"
-          ? "نتيجة أرسلها ولي الأمر"
-          : "Result Reported by Guardian"}
+        {label ||
+          (lang === "ar"
+            ? "نتيجة أرسلها ولي الأمر"
+            : "Result Reported by Guardian")}
       </strong>
       {result && (
         <p className="preserve-lines clinical-result-text" dir="auto">

@@ -48,6 +48,13 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
+/* Diagnosis, treatment plan and prescription share one grid. */
+.file-medical-data-encounter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
 .file-medical-data .clinical-history-summary-row > section,
 .file-medical-data .clinical-complaint {
   --medical-card-accent: var(--teal);
@@ -164,6 +171,42 @@
   .file-medical-data .clinical-history-summary-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Diagnosis over prescription; the treatment plan beside them takes the
+     height of both and shows as much of its text as fits. */
+  .file-medical-data-encounter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .file-medical-data-encounter > .clinical-history-summary-row {
+    display: contents;
+  }
+  .file-medical-data-encounter .clinical-plan-summary {
+    grid-row: span 2;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  /* Its text never sets the rows' height: the cards beside it do. */
+  .file-medical-data-encounter .clinical-plan-summary > div {
+    contain: size;
+    align-self: stretch;
+    min-height: 0;
+  }
+  .file-medical-data-encounter
+    .clinical-plan-summary
+    .clinical-summary-value:has(> .clinical-summary-preview[data-fill]) {
+    height: 100%;
+    align-items: start;
+  }
+  /* Outranks the one-line preview rule of the clinical summary. */
+  .clinical-patient-summary
+    .file-medical-data-encounter
+    .clinical-summary-preview[data-fill] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--summary-fill-lines, 1);
+    line-clamp: var(--summary-fill-lines, 1);
+    overflow: hidden;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
 }
 @container file-medical-data (min-width: 900px) {
   .file-medical-data-clinical {
@@ -176,7 +219,10 @@
     .file-medical-data-vaccines
     > .clinical-history-summary-row {
     grid-template-columns: minmax(0, 1fr);
+    /* Equal card heights, sized by their content rather than stretched to the
+       taller clinical-summary panel beside them. */
     grid-auto-rows: 1fr;
+    align-self: start;
   }
 }
 @container file-medical-data (max-width: 539px) {
@@ -200,4 +246,39 @@
   + .vaccination-record-details {
   padding-top: 24px;
   border-top: 1px solid var(--border);
+}
+/* A vaccination card: the vaccine name on its own line, its labelled details
+   starting on the next; both wrap so nothing is cut off. */
+.file-medical-data
+  .file-medical-data-vaccines.clinical-patient-summary
+  .clinical-summary-preview:has(
+    > .file-medical-data-vaccine-name,
+    > .file-medical-data-vaccine-fields
+  ) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.file-medical-data-vaccine-name {
+  display: block;
+  font-weight: 600;
+}
+/* Same as the results screen's test details: muted text, bold labels, a
+   spaced "·" between pairs, and a pair never split across lines. */
+.file-medical-data-vaccine-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 0;
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+.file-medical-data-vaccine-fields > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-medical-data-vaccine-fields > span > strong {
+  font-weight: 700;
+}
+.file-medical-data-vaccine-separator {
+  margin-inline: 6px;
 }

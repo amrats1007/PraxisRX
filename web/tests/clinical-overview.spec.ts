@@ -33,9 +33,7 @@ const nextVaccineSchedule = [
   },
 ];
 const nextVaccineText = (ar: boolean) =>
-  ar
-    ? "تطعيم المدرسة · منشطة"
-    : "School booster · Booster";
+  ar ? "تطعيم المدرسة · منشطة" : "School booster · Booster";
 
 test.use({ serviceWorkers: "block" });
 
@@ -2668,9 +2666,7 @@ test("doctor measurement chart stays visible while scrolling the visits table", 
   await expect(rows).toHaveCount(33);
   await rows.nth(17).evaluate((row) => row.scrollIntoView({ block: "start" }));
 
-  await expect
-    .poll(async () => (await table.boundingBox())!.y)
-    .toBeLessThan(0);
+  await expect.poll(async () => (await table.boundingBox())!.y).toBeLessThan(0);
   await expect(chart).toBeInViewport({ ratio: 1 });
 });
 
@@ -2741,9 +2737,7 @@ for (const lang of ["ar", "en"] as const)
         await expect(save).toBeVisible();
         const compareWhileEditing = (await compare.boundingBox())!;
         const saveBounds = (await save.boundingBox())!;
-        expect(
-          Math.abs(compareWhileEditing.y - saveBounds.y),
-        ).toBeLessThan(8);
+        expect(Math.abs(compareWhileEditing.y - saveBounds.y)).toBeLessThan(8);
         const weight = form.locator('[name="weight"]');
         await weight.fill("20");
         await page
@@ -2806,11 +2800,13 @@ for (const lang of ["ar", "en"] as const)
         if (width === 390) {
           await expect
             .poll(() =>
-              panel.locator(".comparison-chart-plot > svg").evaluate(
-                (element: SVGSVGElement) =>
-                  element.getBoundingClientRect().width /
-                  element.viewBox.baseVal.width,
-              ),
+              panel
+                .locator(".comparison-chart-plot > svg")
+                .evaluate(
+                  (element: SVGSVGElement) =>
+                    element.getBoundingClientRect().width /
+                    element.viewBox.baseVal.width,
+                ),
             )
             .toBeGreaterThanOrEqual(0.95);
         }
@@ -5003,7 +4999,12 @@ test("a formatted ready plan keeps its lines and table through edit, cancel and 
 }) => {
   const document = JSON.stringify({
     blocks: [
-      { type: "paragraph", align: "center", rtl: true, runs: [{ text: "عنوان" }] },
+      {
+        type: "paragraph",
+        align: "center",
+        rtl: true,
+        runs: [{ text: "عنوان" }],
+      },
       { type: "rule" },
       {
         type: "table",
@@ -5011,7 +5012,11 @@ test("a formatted ready plan keeps its lines and table through edit, cancel and 
         widths: [1, 1],
         rows: [
           [
-            { blocks: [{ type: "paragraph", align: "left", runs: [{ text: "A" }] }] },
+            {
+              blocks: [
+                { type: "paragraph", align: "left", runs: [{ text: "A" }] },
+              ],
+            },
             { blocks: [{ type: "paragraph", align: "left", runs: [] }] },
           ],
         ],
@@ -5214,7 +5219,8 @@ for (const lang of ["ar", "en"] as const)
     });
     await expect(print).toBeEnabled();
     const printRequest = page.waitForRequest(
-      (request) => request.method() === "POST" && request.url().endsWith("/print"),
+      (request) =>
+        request.method() === "POST" && request.url().endsWith("/print"),
     );
     await print.click();
     expect((await printRequest).postDataJSON()).toMatchObject({
@@ -5530,7 +5536,9 @@ test("doctor examination tabs omit the previous visits and examination save divi
   const navigation = page.getByRole("navigation", {
     name: "أقسام رعاية المريض",
   });
-  const history = panel.getByRole("region", { name: "بيانات الزيارات السابقة" });
+  const history = panel.getByRole("region", {
+    name: "بيانات الزيارات السابقة",
+  });
   const examinationTab = "الفحص الطبى";
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -6283,13 +6291,11 @@ for (const lang of ["ar", "en"] as const)
     await fixture(page, { lang });
     await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
     await expect(
-      page.locator(
-        ".clinical-intake-summary-row .clinical-complaint-label svg",
-      ),
+      page.locator(".clinical-patient-summary .clinical-complaint-label svg"),
     ).toHaveCount(2);
     await expect(
       page.locator(
-        ".clinical-intake-summary-row .clinical-intake-summary-card",
+        ".clinical-patient-summary :is(.clinical-complaint, .clinical-measurements).clinical-intake-summary-card",
       ),
     ).toHaveCount(2);
     const tabs = page.locator(".clinical-workflow-tabs button");
@@ -7440,7 +7446,7 @@ for (const lang of ["ar", "en"] as const)
         ],
       });
       await page.locator('.clinical-room-list [data-visit-id="v1"]').click();
-      const row = page.locator(".clinical-encounter-summary-row");
+      const row = page.locator(".clinical-summary-care-grid");
       const diagnosis = row.locator(".clinical-diagnosis-summary");
       const plan = row.locator(".clinical-plan-summary");
       await expect(diagnosis).toContainText(
@@ -7449,18 +7455,37 @@ for (const lang of ["ar", "en"] as const)
       await expect(diagnosis).toContainText("Saved diagnosis details");
       await expect(plan).toContainText(instructions);
       await expect(row).not.toContainText("Other visit");
-      const history = await page
-        .locator(".clinical-history-summary-row")
-        .first()
-        .boundingBox();
-      const encounter = await row.boundingBox();
-      const intake = await page
-        .locator(".clinical-intake-summary-row")
-        .boundingBox();
-      expect(encounter!.y).toBeGreaterThanOrEqual(history!.y + history!.height);
-      expect(intake!.y).toBeGreaterThanOrEqual(
-        encounter!.y + encounter!.height,
+      const box = async (selector: string) =>
+        (await page.locator(selector).first().boundingBox())!;
+      const history = await box(
+        ".clinical-history-summary-row:not(.clinical-note-summary-row)",
       );
+      const note = await box(".clinical-doctor-note");
+      const complaint = await box(".clinical-complaint");
+      const diagnosisBox = (await diagnosis.boundingBox())!;
+      const planBox = (await plan.boundingBox())!;
+      const tests = await box(".clinical-overview-tests");
+      const measurements = await box(".clinical-measurements");
+      const vaccines = await box(".clinical-overview-vaccines");
+      // The doctor note and the chief complaint open the summary, ahead of
+      // the history row; the diagnosis follows it.
+      expect(history.y).toBeGreaterThanOrEqual(note.y + note.height);
+      expect(history.y).toBeGreaterThanOrEqual(complaint.y + complaint.height);
+      expect(diagnosisBox.y).toBeGreaterThanOrEqual(history.y + history.height);
+      expect(planBox.y).toBeGreaterThanOrEqual(
+        diagnosisBox.y + diagnosisBox.height,
+      );
+      if (width >= 600) {
+        // Note beside complaint, diagnosis beside tests, and the plan beside
+        // measurements and the next vaccination, as tall as both.
+        expect(Math.abs(note.y - complaint.y)).toBeLessThan(2);
+        expect(Math.abs(diagnosisBox.y - tests.y)).toBeLessThan(2);
+        expect(Math.abs(planBox.y - measurements.y)).toBeLessThan(2);
+        expect(
+          Math.abs(planBox.y + planBox.height - (vaccines.y + vaccines.height)),
+        ).toBeLessThan(2);
+        expect(Math.abs(planBox.x - diagnosisBox.x)).toBeLessThan(2);
+      }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
@@ -11621,7 +11646,10 @@ for (const lang of ["ar", "en"] as const)
               : "Latest recorded treatment plan for this patient",
           );
           const table = dialog.getByRole("table");
-          await expect(table.getByRole("cell")).toHaveText([planCell, planTime]);
+          await expect(table.getByRole("cell")).toHaveText([
+            planCell,
+            planTime,
+          ]);
           await expect(table).toHaveAttribute("dir", ar ? "rtl" : "ltr");
           await expect(dialog.getByText(planTitle, { exact: true })).toHaveCSS(
             "font-weight",

@@ -3476,23 +3476,33 @@ for (const lang of ["ar", "en"] as const)
       const next = overview.getByRole("region", {
         name: ar ? "التطعيم القادم" : "Next Vaccination",
       });
-      await expect(
-        overview.getByRole("region", {
-          name: ar ? "آخر تطعيم" : "Latest Vaccination",
-        }),
-      ).not.toContainText(ar ? "التاريخ المستهدف" : "Target Date");
       await overview.locator(".file-medical-data-vaccines").screenshot({
         path: info.outputPath(`medical-data-vaccines-${lang}.png`),
       });
-      // The next vaccination's line shows only its name and dose; the target
-      // date stays in the details.
+      // The next vaccination's line shows every filled field: the name bare,
+      // the rest labelled and separated by "·".
       const nextLine = next.locator(".clinical-summary-preview");
       await expect(nextLine).toContainText(
         ar ? "تطعيم قادم" : "Future vaccine",
       );
-      await expect(nextLine).not.toContainText(
-        ar ? "2032/05/12" : "12/05/2032",
+      await expect(nextLine).toContainText(
+        ar ? "التاريخ المستهدف: 2032/05/12" : "Target Date: 12/05/2032",
       );
+      await expect(nextLine).toContainText(
+        ar ? "مقدار الجرعة: 0.5" : "Dose Amount: 0.5",
+      );
+      await expect(nextLine).toContainText(
+        ar ? "مكان الجرعة: Left thigh" : "Dose Site: Left thigh",
+      );
+      await expect(nextLine).not.toContainText(ar ? "التطعيم:" : "Vaccine:");
+      await expect(
+        nextLine.locator(".file-medical-data-vaccine-name"),
+      ).toHaveText(ar ? "تطعيم قادم" : "Future vaccine");
+      await expect(
+        nextLine.locator("strong", {
+          hasText: ar ? "مقدار الجرعة:" : "Dose Amount:",
+        }),
+      ).toHaveCount(1);
       await next
         .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
         .click();
@@ -3781,6 +3791,91 @@ for (const lang of ["ar", "en"] as const)
         kind: "diagnosis",
         body: { description: "Recorded diagnosis" },
       },
+      {
+        ...f.record,
+        id: "older-prescription",
+        kind: "prescription",
+        createdAt: "2029-12-01T08:00:00Z",
+        body: { medicines: [{ name: "Older syrup" }], instructions: "" },
+      },
+      {
+        ...f.record,
+        id: "plan",
+        kind: "treatment_plan",
+        body: {
+          instructions:
+            "First plan line\nSecond plan line\n" +
+            "Follow up and keep a long written plan. ".repeat(40),
+        },
+      },
+      {
+        ...f.record,
+        id: "prescription",
+        kind: "prescription",
+        createdAt: "2030-01-05T08:00:00Z",
+        body: {
+          medicines: [{ name: "Amoxicillin syrup" }],
+          instructions: "After meals",
+        },
+      },
+    ];
+    f.resources["/staff/test-orders"] = [
+      {
+        id: "older-test",
+        patientId: "p",
+        visitId: "older-complaint",
+        visitDate: "2029-12-01T08:00:00Z",
+        name: "Older test",
+        status: "resulted",
+        result: { text: "Older value" },
+        createdAt: "2029-12-01T08:00:00Z",
+      },
+      {
+        id: "pending-xray",
+        patientId: "p",
+        visitId: "older-complaint",
+        visitDate: "2029-11-01T08:00:00Z",
+        name: "Pending X-ray",
+        category: "lab",
+        status: "ordered",
+        createdAt: "2029-11-01T08:00:00Z",
+      },
+      {
+        id: "cbc",
+        patientId: "p",
+        visitId: "latest-tests",
+        visitDate: "2030-01-05T08:00:00Z",
+        name: "CBC",
+        category: "lab",
+        status: "resulted",
+        result: { text: "Hemoglobin 12.1" },
+        createdAt: "2030-01-05T08:00:00Z",
+      },
+      {
+        id: "urine",
+        patientId: "p",
+        visitId: "latest-tests",
+        visitDate: "2030-01-05T08:00:00Z",
+        name: "Urine test",
+        category: "lab",
+        status: "ordered",
+        guardianReportedResult: "Clear sample reported from home",
+        createdAt: "2030-01-05T08:01:00Z",
+      },
+    ];
+    f.resources["/staff/external-results"] = [
+      {
+        id: "outside",
+        patientId: "p",
+        visitId: "older-complaint",
+        name: "Outside report",
+        category: "lab",
+        status: "captured",
+        testDate: "2029-12-02",
+        result: { text: "Outside value" },
+        attachmentIds: [],
+        createdAt: "2029-12-01T09:00:00Z",
+      },
     ];
     f.resources["/staff/visits"] = [
       {
@@ -3854,10 +3949,11 @@ for (const lang of ["ar", "en"] as const)
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
-    // Growth replaces Test Results as the last section.
+    // Tests come before measurements; growth stays the last section.
     await expect(panel.locator(".file-section > .card-title h2")).toHaveText([
       ar ? "الملخص السريري" : "Clinical Summary",
       ar ? "التطعيمات" : "Vaccinations",
+      ar ? "الفحوصات" : "Tests",
       ar ? "القياسات والعلامات الحيوية" : "Measurements and Vital Signs",
       ar ? "النمو" : "Growth",
     ]);
@@ -3869,10 +3965,239 @@ for (const lang of ["ar", "en"] as const)
         name: ar ? "عرض كل الفحوصات" : "View All Tests",
       }),
     ).toHaveCount(0);
-    expect(f.reads.some((path) => /^\/staff\/test-orders\?/.test(path))).toBe(
-      false,
+    // The latest prescription and the latest requested tests' results.
+    const prescription = panel.getByRole("region", {
+      name: ar ? "الروشتة" : "Prescription",
+      exact: true,
+    });
+    await expect(prescription).toContainText("Amoxicillin syrup");
+    // The treatment plan beside diagnosis and prescription spans both rows;
+    // its text keeps its lines and ends in "…" where the card ends.
+    const diagnosisCard = panel.getByRole("region", {
+      name: ar ? "التشخيص" : "Diagnosis",
+      exact: true,
+    });
+    const plan = panel.getByRole("region", {
+      name: ar ? "خطة العلاج" : "Treatment Plan",
+      exact: true,
+    });
+    await expect(plan).toContainText("Second plan line");
+    const [diagnosisBox, planBox, prescriptionBox] = await Promise.all(
+      [diagnosisCard, plan, prescription].map(
+        async (card) => (await card.boundingBox())!,
+      ),
     );
+    expect(Math.abs(planBox.y - diagnosisBox.y)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        planBox.y +
+          planBox.height -
+          (prescriptionBox.y + prescriptionBox.height),
+      ),
+    ).toBeLessThanOrEqual(1);
+    const planText = await plan
+      .locator(".clinical-summary-preview")
+      .evaluate((node) => ({
+        lines: Math.round(
+          node.clientHeight / parseFloat(getComputedStyle(node).lineHeight),
+        ),
+        clamped: node.scrollHeight > node.clientHeight + 1,
+        fits:
+          node.getBoundingClientRect().bottom <=
+          node.closest("section")!.getBoundingClientRect().bottom,
+      }));
+    expect(planText.lines).toBeGreaterThanOrEqual(2);
+    expect(planText).toMatchObject({ clamped: true, fits: true });
+    await expect(prescription).not.toContainText("Older syrup");
+    await prescription
+      .getByRole("button", { name: ar ? "عرض" : "View", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("After meals");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      panel.getByRole("region", {
+        name: ar ? "نتائج الفحوصات المطلوبة" : "Requested Test Results",
+      }),
+    ).toHaveCount(0);
+    // Every test, requested or external, in one table, newest first.
+    const testsSection = panel.locator(".file-medical-data-tests");
+    const testRows = testsSection.locator("tbody tr");
+    await expect(testRows).toHaveCount(5);
+    await expect(testRows.first()).toContainText("Urine test");
+    await expect(testRows.nth(1)).toContainText("CBC");
+    // A Latin name starts on the table's own side, as an Arabic one would.
+    const nameGap = await testRows
+      .nth(1)
+      .locator("td strong")
+      .evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const text = range.getBoundingClientRect(),
+          box = node.getBoundingClientRect();
+        return getComputedStyle(node.closest("table")!).direction === "rtl"
+          ? box.right - text.right
+          : text.left - box.left;
+      });
+    expect(nameGap).toBeLessThanOrEqual(1);
+    // Results stay in each test's details: the table has no result column.
+    await expect(
+      testsSection.locator("thead th", { hasText: ar ? "النتيجة" : "Result" }),
+    ).toHaveCount(0);
+    await expect(testsSection.locator("tbody")).not.toContainText(
+      "Hemoglobin 12.1",
+    );
+    await expect(
+      testsSection.locator('tr[data-status="guardian"]'),
+    ).not.toContainText("Clear sample reported from home");
+    // A test still awaiting its result has nothing to open.
+    const pending = testsSection.locator('tr[data-status="awaiting"]');
+    await expect(pending).toContainText("Pending X-ray");
+    await expect(pending.getByRole("button")).toHaveCount(0);
+    await expect(
+      testsSection.locator("tbody .patient-tests-action > button"),
+    ).toHaveCount(4);
+    await testsSection
+      .getByRole("button", { name: ar ? "خارجية" : "External" })
+      .click();
+    await expect(testRows).toHaveCount(1);
+    await expect(testRows).toContainText("Outside report");
+    await testsSection
+      .getByRole("button", { name: ar ? "الكل" : "All" })
+      .click();
+    await testsSection.getByRole("searchbox").fill("hemoglobin");
+    await expect(testRows).toHaveCount(1);
+    await testRows
+      .getByRole("button", {
+        name: ar ? "عرض تفاصيل CBC" : "View details of CBC",
+      })
+      .click();
+    const testDialog = page.getByRole("dialog");
+    await expect(testDialog).toContainText("Hemoglobin 12.1");
+    await expect(testDialog).toContainText(ar ? "مطلوب" : "Requested");
+    await page.keyboard.press("Escape");
+    await expect(testDialog).toHaveCount(0);
+    await testsSection.getByRole("searchbox").fill("");
+    await expect(testRows).toHaveCount(5);
+    // A guardian's result reads like the result screen: its label above it
+    // and the text in its own box at the dialog's full width.
+    await testRows
+      .first()
+      .getByRole("button", {
+        name: ar ? "عرض تفاصيل Urine test" : "View details of Urine test",
+      })
+      .click();
+    const guardianResult = testDialog.locator(".clinical-ordered-test-preview");
+    await expect(guardianResult).toContainText(
+      "Clear sample reported from home",
+    );
+    await expect(guardianResult.locator("> strong")).toHaveText(
+      ar ? "النتيجة" : "Result",
+    );
+    await testDialog.screenshot({});
+    const [labelBox, textBox] = await Promise.all(
+      ["strong", "p"].map(
+        async (tag) =>
+          (await guardianResult.locator(`> ${tag}`).boundingBox())!,
+      ),
+    );
+    expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(textBox.y);
+    expect(textBox.width).toBeGreaterThan(
+      (await guardianResult.boundingBox())!.width - 2,
+    );
+    await page.keyboard.press("Escape");
+    await expect(testDialog).toHaveCount(0);
+    // Date, category and status menus sit beside the search box and narrow
+    // the table together.
+    const menu = (name: string) =>
+      testsSection.getByRole("combobox", { name, exact: true });
+    const period = menu(ar ? "التاريخ" : "Date");
+    const category = menu(ar ? "الفئة" : "Category");
+    const status = menu(ar ? "الحالة" : "Status");
+    const search = (await testsSection.getByRole("searchbox").boundingBox())!;
+    for (const control of [period, category, status])
+      expect(
+        Math.abs((await control.boundingBox())!.y - search.y),
+      ).toBeLessThanOrEqual(4);
+    // The search box comes first in reading order, then the menus.
+    const periodBox = (await period.boundingBox())!;
+    expect(ar ? search.x > periodBox.x : search.x < periodBox.x).toBe(true);
+    await testsSection.locator(".patient-tests-toolbar");
+    await page.setViewportSize({ width: 380, height: 1000 });
+    await testsSection.locator(".patient-tests-toolbar");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    // Today is 2030-01-14: the last month starts on 2029-12-14.
+    await period.selectOption("1");
+    await expect(testRows).toHaveCount(2);
+    await expect(testRows.first()).toContainText("Urine test");
+    await expect(testRows.nth(1)).toContainText("CBC");
+    await status.selectOption("guardian");
+    await expect(testRows).toHaveCount(1);
+    await expect(testRows).toContainText("Urine test");
+    await status.selectOption("all");
+    await period.selectOption("all");
+    // Only categories this patient's tests use are offered.
+    await expect(category.locator("option")).toHaveCount(3);
+    await category.selectOption("other");
+    await expect(testRows).toHaveCount(1);
+    await expect(testRows).toContainText("Older test");
+    await status.selectOption("awaiting");
+    await expect(
+      testsSection.getByText(
+        ar ? "لا توجد فحوصات مطابقة." : "No matching tests.",
+      ),
+    ).toBeVisible();
+    await status.selectOption("all");
+    await category.selectOption("all");
+    await expect(testRows).toHaveCount(5);
   });
+
+test("medical data pages the patient's tests and restarts on a new filter", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  f.resources["/staff/test-orders"] = Array.from(
+    { length: 12 },
+    (_, index) => ({
+      id: `order-${index}`,
+      patientId: "p",
+      visitId: `visit-${index}`,
+      visitDate: `2030-01-${String(index + 1).padStart(2, "0")}T08:00:00Z`,
+      name: `Test ${index + 1}`,
+      category: "laboratory",
+      status: "resulted",
+      result: { text: `Value ${index + 1}` },
+      createdAt: `2030-01-${String(index + 1).padStart(2, "0")}T08:00:00Z`,
+    }),
+  );
+  f.resources["/staff/external-results"] = [
+    {
+      id: "outside",
+      patientId: "p",
+      name: "Outside report",
+      category: "laboratory",
+      status: "captured",
+      testDate: "2029-06-01",
+      result: { text: "Outside value" },
+      attachmentIds: [],
+    },
+  ];
+  await select(page);
+  await page.getByRole("tab", { name: "Medical Data", exact: true }).click();
+  const section = page.locator(".file-medical-data-tests");
+  const rows = section.locator("tbody tr");
+  await expect(rows).toHaveCount(10);
+  await expect(rows.first()).toContainText("Test 12");
+  const pagination = section.getByRole("navigation", { name: "Pagination" });
+  await pagination.getByRole("button", { name: /next/i }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.last()).toContainText("Outside report");
+  await section.getByRole("button", { name: "External" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(pagination).toHaveCount(0);
+  await section.getByRole("button", { name: "All" }).click();
+  await expect(rows.first()).toContainText("Test 12");
+});
 
 for (const lang of ["ar", "en"] as const)
   for (const width of [390, 1440])
@@ -3936,7 +4261,7 @@ for (const lang of ["ar", "en"] as const)
             title.querySelector("h2")!.getBoundingClientRect().bottom,
         ),
       );
-      expect(headingGaps).toHaveLength(4);
+      expect(headingGaps).toHaveLength(5);
       for (const gap of headingGaps) expect(gap).toBeLessThanOrEqual(13);
       const section = panel.locator(".file-medical-data-comparison");
       await expect(

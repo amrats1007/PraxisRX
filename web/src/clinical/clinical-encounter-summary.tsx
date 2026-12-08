@@ -13,10 +13,13 @@ import { PlanDocumentView } from "../treatment-plans/plan-document-editor";
 export function ClinicalEncounterSummary({
   patientId,
   complaint = false,
+  fillPlan = false,
 }: {
   patientId: string;
   /** Show the diagnosis visit's chief complaint with the diagnosis. */
   complaint?: boolean;
+  /** The plan card is stretched by its layout: wrap its text to fill it. */
+  fillPlan?: boolean;
 }) {
   const { lang } = useApp();
   return (
@@ -31,7 +34,11 @@ export function ClinicalEncounterSummary({
         patientId={patientId}
         complaint={complaint}
       />
-      <EncounterSummaryCard kind="treatment_plan" patientId={patientId} />
+      <EncounterSummaryCard
+        kind="treatment_plan"
+        patientId={patientId}
+        fill={fillPlan}
+      />
     </div>
   );
 }
@@ -40,10 +47,12 @@ function EncounterSummaryCard({
   kind,
   patientId,
   complaint = false,
+  fill = false,
 }: {
   kind: "diagnosis" | "treatment_plan";
   patientId: string;
   complaint?: boolean;
+  fill?: boolean;
 }) {
   const { lang, actor } = useApp();
   const ar = lang === "ar";
@@ -117,6 +126,7 @@ function EncounterSummaryCard({
             }}
           >
             <ClinicalSummaryValue
+              fill={fill}
               forceDetails={!!(chiefComplaint || planDocument)}
               hasData={
                 diagnosis ? !!current : !!String(body.instructions ?? "").trim()
