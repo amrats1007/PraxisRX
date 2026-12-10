@@ -273,8 +273,8 @@ func (b *Backup) snapshot(ctx context.Context, exporting, onlyIfChanged bool) (i
 	if onlyIfChanged {
 		if b.unchangedSinceLastSnapshot(ctx) {
 			b.state.Lock()
+			// A failed manual snapshot keeps its error until a snapshot succeeds.
 			b.lastUnchanged = b.e.Now()
-			b.lastError = ""
 			b.state.Unlock()
 			return "", nil
 		}

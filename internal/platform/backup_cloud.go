@@ -4,14 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/misktech/praxisrx/internal/core"
 )
 
 // The newest local snapshot goes to the bucket when the newest uploaded one is
 // at least this much older. Snapshots between uploads stay local only.
 const cloudSnapshotInterval = 6 * time.Hour
+
+// Once a day, the upload that sends a snapshot first asks the bucket for every
+// object that snapshot needs, so an object removed remotely is sent again.
+const cloudVerifyInterval = 24 * time.Hour
 
 const cloudStateAAD = "PraxisRX backup cloud v1"
 
@@ -26,43 +33,59 @@ type cloudState struct {
 	Target    string          `json:"target"`
 	Objects   map[string]bool `json:"objects"`
 	Snapshots []cloudSnapshot `json:"snapshots"`
+	// VerifiedAt is when the recorded objects were last checked against the bucket.
+	VerifiedAt string `json:"verifiedAt,omitempty"`
 }
 
+// loadCloudState reads the upload record. The record only saves repeated
+// uploads, so an unreadable one is discarded rather than stopping local
+// backups or the clinic service: the next upload starts a fresh record and
+// sends every object again. Only a redirected path is refused.
 func (b *Backup) loadCloudState() error {
 	path := filepath.Join(b.repository, "cloud.enc")
 	if err := rejectSymlink(path); err != nil {
 		return err
 	}
-	raw, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
+	state, err := readCloudState(b.key, path)
+	if err != nil {
+		slog.Warn("cloud upload record discarded", "code", "cloud_record_unreadable")
+		b.cloud = cloudState{}
 		return nil
 	}
-	if err != nil {
-		return err
-	}
-	plain, err := unseal(b.key, raw, []byte(cloudStateAAD))
-	if err != nil {
-		return ErrIntegrity
-	}
+	b.cloud = state
+	return nil
+}
+
+func readCloudState(key []byte, path string) (cloudState, error) {
 	var state cloudState
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return state, nil
+	}
+	if err != nil {
+		return state, err
+	}
+	plain, err := unseal(key, raw, []byte(cloudStateAAD))
+	if err != nil {
+		return state, ErrIntegrity
+	}
 	if json.Unmarshal(plain, &state) != nil {
-		return ErrIntegrity
+		return cloudState{}, ErrIntegrity
 	}
 	for hash := range state.Objects {
 		if !validHash(hash) {
-			return ErrIntegrity
+			return cloudState{}, ErrIntegrity
 		}
 	}
 	for _, s := range state.Snapshots {
 		if !validBlobKey(s.ID) {
-			return ErrIntegrity
+			return cloudState{}, ErrIntegrity
 		}
 		if _, err := time.Parse(time.RFC3339Nano, s.CreatedAt); err != nil {
-			return ErrIntegrity
+			return cloudState{}, ErrIntegrity
 		}
 	}
-	b.cloud = state
-	return nil
+	return state, nil
 }
 
 // saveCloudState must be called with b.mu held.
@@ -138,15 +161,23 @@ func (b *Backup) UploadR2(ctx context.Context, r *R2) (err error) {
 	}
 	// Retention can remove a local object during the upload; that produces a
 	// retryable failure instead of holding the local snapshot lock over the network.
-	pending := []string{}
+	pending, recorded := []string{}, []string{}
+	verify := false
 	if due {
 		seen := map[string]bool{}
 		for _, hash := range meta.Objects {
-			if !b.cloud.Objects[hash] && !seen[hash] {
-				seen[hash] = true
+			if seen[hash] {
+				continue
+			}
+			seen[hash] = true
+			if b.cloud.Objects[hash] {
+				recorded = append(recorded, hash)
+			} else {
 				pending = append(pending, hash)
 			}
 		}
+		checked, e := time.Parse(time.RFC3339Nano, b.cloud.VerifiedAt)
+		verify = len(recorded) > 0 && (e != nil || b.e.Now().Sub(checked) >= cloudVerifyInterval)
 	}
 	b.mu.Unlock()
 	if !due {
@@ -158,6 +189,17 @@ func (b *Backup) UploadR2(ctx context.Context, r *R2) (err error) {
 		}
 		b.state.Unlock()
 	} else {
+		if verify {
+			for _, hash := range recorded {
+				present, e := r.hasObject(ctx, "objects/"+hash+".blob")
+				if e != nil {
+					return e
+				}
+				if !present {
+					pending = append(pending, hash)
+				}
+			}
+		}
 		if err = b.uploadObjects(ctx, r, pending); err != nil {
 			return err
 		}
@@ -170,6 +212,9 @@ func (b *Backup) UploadR2(ctx context.Context, r *R2) (err error) {
 		b.mu.Lock()
 		if b.cloud.Target == target {
 			b.cloud.Snapshots = append(b.cloud.Snapshots, cloudSnapshot{ID: meta.ID, CreatedAt: meta.CreatedAt})
+			if verify {
+				b.cloud.VerifiedAt = core.Time(b.e.Now())
+			}
 			err = b.saveCloudState()
 		}
 		b.mu.Unlock()

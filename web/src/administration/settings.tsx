@@ -4,7 +4,7 @@ import { fieldPlaceholder } from "../shared/field-placeholder";
 import { ToggleState } from "../shared/toggle-state";
 import { hasOperation, resourceAccess } from "../access/permissions";
 import { useApplicationOperation } from "../access/application-access";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FormRecordStateProvider } from "../shared/form-record-state";
 import { hasSavedSetting } from "./saved-setting";
 import { AccountAccess } from "../accounts/account-access";
@@ -1451,6 +1451,17 @@ function Backups({ view }: { view?: string } = {}) {
   const showHealth = !view || view === "system-health";
   const r = useResource<Row[]>(showLocal ? "/staff/backups" : null);
   const r2 = useResource<Row>(showCloud ? "/staff/backups/r2" : null);
+  // Scheduled snapshots publish no live event, so the visible list refreshes itself.
+  const reloadBackups = useRef(r.reload);
+  reloadBackups.current = r.reload;
+  useEffect(() => {
+    if (!showLocal) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible") reloadBackups.current();
+    };
+    const timer = window.setInterval(refresh, 60000);
+    return () => window.clearInterval(timer);
+  }, [showLocal]);
   return (
     <>
       {showLocal && (

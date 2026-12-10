@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -270,5 +271,127 @@ func TestCloudUploadSendsOnlyNewDataAndPrunesSnapshots(t *testing.T) {
 	}
 	if len(b.cloud.Snapshots) != 2 {
 		t.Fatalf("remote snapshots recorded: %d", len(b.cloud.Snapshots))
+	}
+}
+
+func TestUnreadableCloudRecordDoesNotStopBackups(t *testing.T) {
+	b, v, _, e, _, dir, repo := reductionBackup(t)
+	b.cloud = cloudState{Target: "t", Objects: map[string]bool{strings.Repeat("a", 64): true}}
+	b.mu.Lock()
+	if err := b.saveCloudState(); err != nil {
+		t.Fatal(err)
+	}
+	b.mu.Unlock()
+	b.Close()
+	if err := os.WriteFile(filepath.Join(repo, "cloud.enc"), []byte("truncated"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := NewBackup(e, v, dir, repo)
+	if err != nil {
+		t.Fatalf("unreadable cloud record stopped backups: %v", err)
+	}
+	defer reopened.Close()
+	if reopened.cloud.Target != "" || len(reopened.cloud.Objects) != 0 {
+		t.Fatalf("unreadable record trusted: %+v", reopened.cloud)
+	}
+	if _, err = reopened.Snapshot(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSkippedRunKeepsEarlierSnapshotError(t *testing.T) {
+	b, _, _, _, clock, _, _ := reductionBackup(t)
+	ctx := t.Context()
+	if id, err := b.SnapshotIfChanged(ctx); err != nil || id == "" {
+		t.Fatalf("first: %q %v", id, err)
+	}
+	b.state.Lock()
+	b.lastError = "local_backup_failed"
+	b.state.Unlock()
+	clock.advance(15 * time.Minute)
+	if id, err := b.SnapshotIfChanged(ctx); err != nil || id != "" {
+		t.Fatalf("expected skip: %q %v", id, err)
+	}
+	if b.Status()["error"] != "local_backup_failed" {
+		t.Fatal("skip erased the earlier snapshot error")
+	}
+}
+
+func TestCloudUploadResendsObjectsTheBucketLost(t *testing.T) {
+	var mu sync.Mutex
+	stored := map[string]bool{}
+	heads, puts := 0, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		key := strings.TrimPrefix(r.URL.Path, "/bucket/")
+		switch r.Method {
+		case "PUT":
+			puts++
+			stored[key] = true
+		case "HEAD":
+			heads++
+			if !stored[key] {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	b, v, _, _, clock, _, _ := reductionBackup(t)
+	ctx := context.Background()
+	cfg, err := ConfigureR2(v, R2Config{Enabled: true, Endpoint: server.URL, Bucket: "bucket", AccessKey: "test-access", SecretKey: "test-secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := NewR2(v, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = v.Put([]byte("attachment")); err != nil {
+		t.Fatal(err)
+	}
+	upload := func() {
+		t.Helper()
+		if _, err := b.Snapshot(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.UploadR2(ctx, r2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	upload()
+	mu.Lock()
+	lost := ""
+	for key := range stored {
+		if strings.HasPrefix(key, "objects/") {
+			lost = key
+			delete(stored, key)
+			break
+		}
+	}
+	heads, puts = 0, 0
+	mu.Unlock()
+	if lost == "" {
+		t.Fatal("no object uploaded")
+	}
+	// The first due upload after the record exists verifies it.
+	clock.advance(cloudSnapshotInterval)
+	upload()
+	mu.Lock()
+	if heads == 0 || !stored[lost] {
+		mu.Unlock()
+		t.Fatalf("lost object not resent: heads=%d puts=%d", heads, puts)
+	}
+	heads = 0
+	mu.Unlock()
+	// Within a day the next due upload trusts the fresh record.
+	clock.advance(cloudSnapshotInterval)
+	upload()
+	mu.Lock()
+	defer mu.Unlock()
+	if heads != 0 {
+		t.Fatalf("verified again within a day: %d", heads)
 	}
 }

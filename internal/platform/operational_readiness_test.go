@@ -103,3 +103,25 @@ func TestOperationalReadinessRejectsContradictoryRecoveryEvidence(t *testing.T) 
 		})
 	}
 }
+
+func TestOperationalReadinessMeasuresAgeFromUnchangedCheck(t *testing.T) {
+	now := time.Date(2026, 11, 14, 3, 0, 0, 0, time.UTC)
+	point := now.Add(-5 * time.Hour)
+	completed := point.Add(time.Minute)
+	status := map[string]any{"ready": true, "repositoryConfigured": true, "lastSuccess": completed.Format(time.RFC3339), "lastSnapshotNotBefore": point.Format(time.RFC3339), "recoveryPointBound": "not_before", "lastUnchangedCheck": now.Add(-10 * time.Minute).Format(time.RFC3339)}
+	e := OperationalEvidence{ObservedAt: now, BackupStatus: status, LocalRecoveryPoint: &RecoveryPointEvidence{SnapshotNotBefore: point, VerifiedAt: completed.Add(time.Minute), Restorable: true}}
+	r := AssessOperationalReadiness(Runtime{}, e)
+	if r.Local.SnapshotAgeUpperBoundSeconds == nil || *r.Local.SnapshotAgeUpperBoundSeconds != 600 || r.Local.UnchangedCheckedAt == "" {
+		t.Fatalf("unchanged check ignored: %+v", r.Local)
+	}
+	if r.RPO.State != "within_target" || r.Local.SnapshotNotBefore != readinessStamp(point) {
+		t.Fatalf("RPO=%+v local=%+v", r.RPO, r.Local)
+	}
+	// A check from before the snapshot completed, or from the future, proves nothing.
+	for _, stamp := range []time.Time{point, now.Add(time.Hour)} {
+		status["lastUnchangedCheck"] = stamp.Format(time.RFC3339)
+		if got := AssessOperationalReadiness(Runtime{}, e); *got.Local.SnapshotAgeUpperBoundSeconds != 18000 || got.Local.UnchangedCheckedAt != "" {
+			t.Fatalf("invalid unchanged check accepted at %s: %+v", stamp, got.Local)
+		}
+	}
+}

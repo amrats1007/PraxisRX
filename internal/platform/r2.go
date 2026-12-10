@@ -144,15 +144,43 @@ func (r *R2) uploadObject(ctx context.Context, path, key string) error {
 
 // deleteObject removes one object. A missing object counts as removed.
 func (r *R2) deleteObject(ctx context.Context, key string) error {
+	status, err := r.emptyRequest(ctx, "DELETE", key)
+	if err != nil {
+		return err
+	}
+	if status == http.StatusNotFound || (status >= 200 && status < 300) {
+		return nil
+	}
+	return fmt.Errorf("cloud delete rejected with status %d", status)
+}
+
+// hasObject reports whether the bucket holds key. Any answer other than
+// present or missing is an error, so an outage never looks like data loss.
+func (r *R2) hasObject(ctx context.Context, key string) (bool, error) {
+	status, err := r.emptyRequest(ctx, "HEAD", key)
+	if err != nil {
+		return false, err
+	}
+	switch {
+	case status >= 200 && status < 300:
+		return true, nil
+	case status == http.StatusNotFound:
+		return false, nil
+	}
+	return false, fmt.Errorf("cloud check rejected with status %d", status)
+}
+
+// emptyRequest sends one signed request without a body and returns its status.
+func (r *R2) emptyRequest(ctx context.Context, method, key string) (int, error) {
 	if !r.Enabled() {
-		return ErrCloudDisabled
+		return 0, ErrCloudDisabled
 	}
 	u := *r.endpoint
 	u.Path = "/" + r.config.Bucket + "/" + key
 	u.RawPath = ""
-	req, err := http.NewRequestWithContext(ctx, "DELETE", u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	empty := sha256.Sum256(nil)
 	payloadHash := hex.EncodeToString(empty[:])
@@ -162,14 +190,11 @@ func (r *R2) deleteObject(ctx context.Context, key string) error {
 	signR2(req, r.config.AccessKey, r.config.SecretKey, payloadHash, stamp)
 	response, err := r.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("cloud transport failed")
+		return 0, fmt.Errorf("cloud transport failed")
 	}
 	defer response.Body.Close()
 	io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
-	if response.StatusCode == http.StatusNotFound || (response.StatusCode >= 200 && response.StatusCode < 300) {
-		return nil
-	}
-	return fmt.Errorf("cloud delete rejected with status %d", response.StatusCode)
+	return response.StatusCode, nil
 }
 
 // target identifies the bucket without credentials, so a changed endpoint or

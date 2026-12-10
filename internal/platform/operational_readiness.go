@@ -48,6 +48,7 @@ type OperationalCopyStatus struct {
 	CompletedAt                  string         `json:"completedAt,omitempty"`
 	SnapshotNotBefore            string         `json:"snapshotNotBefore,omitempty"`
 	SnapshotAgeUpperBoundSeconds *int64         `json:"snapshotAgeUpperBoundSeconds,omitempty"`
+	UnchangedCheckedAt           string         `json:"unchangedCheckedAt,omitempty"`
 	VerifiedAt                   string         `json:"verifiedAt,omitempty"`
 	DiskIndependence             ReadinessCheck `json:"diskIndependence"`
 	DiskLossSurvival             ReadinessCheck `json:"diskLossSurvival"`
@@ -148,7 +149,14 @@ func AssessOperationalReadiness(c Runtime, e OperationalEvidence) OperationalRea
 	bound, _ := e.BackupStatus["recoveryPointBound"].(string)
 	if configured && ready && !completed.IsZero() && !point.IsZero() && !point.After(completed) && bound == "not_before" {
 		r.Local.SnapshotNotBefore = readinessStamp(point)
-		r.Local.SnapshotAgeUpperBoundSeconds = readinessSeconds(now.Sub(point))
+		// A later scheduled check that found the database unchanged proves the
+		// same snapshot still holds every change up to that check.
+		current := point
+		if unchanged := readinessTime(e.BackupStatus["lastUnchangedCheck"], now); !unchanged.IsZero() && unchanged.After(completed) && !unchanged.After(now) {
+			current = unchanged
+			r.Local.UnchangedCheckedAt = readinessStamp(unchanged)
+		}
+		r.Local.SnapshotAgeUpperBoundSeconds = readinessSeconds(now.Sub(current))
 		if validRecoveryPoint(e.LocalRecoveryPoint, now) && e.LocalRecoveryPoint.SnapshotNotBefore.Equal(point) && !e.LocalRecoveryPoint.VerifiedAt.Before(completed) {
 			r.Local.VerifiedAt = readinessStamp(e.LocalRecoveryPoint.VerifiedAt)
 			r.RPO.ObservedUpperBoundSeconds = r.Local.SnapshotAgeUpperBoundSeconds

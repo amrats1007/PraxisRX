@@ -28,6 +28,9 @@ seconds) and RTO 120 minutes (7200 seconds). A target is not an achieved result.
 - `local.snapshotAgeUpperBoundSeconds` reports that bound's age at the explicit
   observation time, rounded up. It does not prove the backup can be restored.
   Older catalogs without the new bound leave this field unknown.
+  When a later scheduled check found the database unchanged
+  (`local.unchangedCheckedAt`), the age is measured from that check instead:
+  the same snapshot still holds every change up to it.
 - `rpo.observedUpperBoundSeconds` is supplied only when explicit restorable
   recovery-point evidence matches the recorded snapshot bound and has a valid
   verification timestamp at or after snapshot completion. A point older than the 15-minute target remains
@@ -47,7 +50,7 @@ do not produce a recovery measurement.
 
 | Failure | Recovery point actually available | Recovery path |
 | --- | --- | --- |
-| Damaged database, host intact | Latest local snapshot (every 15 minutes) | Restore from the local repository |
+| Damaged database, host intact | Latest local snapshot (within 15 minutes of any change) | Restore from the local repository |
 | Data disk lost, backup repository on a **different** physical disk | Latest local snapshot | Restore from the surviving repository |
 | Data and backup repository on the **same** disk, or the computer is lost | The latest portable export kept off the computer | Fresh install, **Restore clinic**, export + recovery phrase |
 | As above, with R2 enabled | Still the latest portable export | R2 receives uploads but has no download or restore path; it is not a recovery copy yet |
