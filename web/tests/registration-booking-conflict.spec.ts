@@ -89,6 +89,63 @@ for (const lang of ["ar", "en"] as const) {
       expect(writes).toHaveLength(1);
     });
   }
+  test(`${lang} same-day conflict with a closed visit says it left the waiting list`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date("2026-10-13T09:00:00Z") });
+    const f = await registrationDesignFixture(page, { lang });
+    const ar = lang === "ar";
+    await page.route("**/api/v1/staff/appointments?**", (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              id: "closed-visit-booking",
+              patientId: f.patient.id,
+              bookingDay: "2026-10-13",
+              status: "arrived",
+              arrivedAt: "2026-10-13T07:30:00Z",
+              visitClosed: 1,
+              visitType: "exam",
+              priority: "normal",
+              version: 4,
+            },
+            {
+              id: "later-booking",
+              patientId: f.patient.id,
+              bookingDay: "2026-10-15",
+              status: "scheduled",
+              visitType: "exam",
+              priority: "normal",
+              version: 1,
+            },
+          ],
+        },
+        headers: { "X-Has-More": "false" },
+      }),
+    );
+    await page.route("**/api/v1/staff/visits", (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: { code: "patient_booking_same_day", message: "x" } },
+      }),
+    );
+    const search = page.locator(".reception-patient-search");
+    await search.getByRole("combobox").fill("Nour");
+    await search
+      .getByRole("option")
+      .filter({ hasText: f.patient.name })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect(page.locator('.toast[role="alert"]')).toHaveText(
+      ar
+        ? "للمريض زيارة بتاريخ 2026/10/13 أُغلقت ولم تعد في قائمة الانتظار، ولا يُسمح بحجز آخر للمريض في نفس اليوم. اختر تاريخاً آخر."
+        : "This patient already had a visit on 13/10/2026. It is closed and no longer in the waiting list, and another booking on the same day is not allowed. Choose another date.",
+    );
+  });
   test(`${lang} walk-in rejected for an active visit shows only the server reason`, async ({
     page,
   }) => {

@@ -183,6 +183,14 @@ for (const lang of ["ar", "en"])
       });
       await expect(section).toBeVisible();
       await expect(section.getByRole("listitem")).toHaveCount(2);
+      await expect(section).not.toContainText(
+        lang === "ar" ? "الفحص:" : "Test:",
+      );
+      await expect(
+        section.getByRole("listitem").first().locator("dt"),
+      ).toHaveText(
+        lang === "ar" ? ["الفئة:", "ملاحظات:"] : ["Category:", "Notes:"],
+      );
       await expect(section).toContainText("CBC");
       await expect(section).toContainText("Morning sample");
       await expect(section).toContainText("Urinalysis");

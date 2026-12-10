@@ -28,6 +28,16 @@ type TestSaveProgress = {
   signature?: string;
 };
 
+/** An order still awaiting the clinic's result that the guardian answered. */
+export function hasGuardianReportedResult(order: Row) {
+  return (
+    order.status === "ordered" &&
+    (!!String(order.guardianReportedResult || "").trim() ||
+      (Array.isArray(order.guardianResultAttachments) &&
+        order.guardianResultAttachments.length > 0))
+  );
+}
+
 export function GuardianReportedTestResult({
   order,
   label,
@@ -41,7 +51,10 @@ export function GuardianReportedTestResult({
   const files = order.guardianResultAttachments || [];
   if (!result && !files.length) return null;
   return (
-    <div className="clinical-ordered-test-preview">
+    <div
+      className="clinical-ordered-test-preview"
+      data-guardian-reported-result="true"
+    >
       <strong>
         {label ||
           (lang === "ar"
@@ -112,8 +125,12 @@ export function ClinicalTestOrder({
   const result = test.status === "ordered" ? null : parse(test.result);
   const savedResult = test.status === "resulted";
   const text = savedResultText(result);
+  // The guardian's result reads as the recorded result, without an editor.
+  const guardianReported = !guardian && hasGuardianReportedResult(test);
+  const guardianText = String(test.guardianReportedResult || "").trim();
   const capture =
     !guardian &&
+    !guardianReported &&
     (test.status === "ordered"
       ? can("clinical.create") || can("results.create")
       : can("clinical.write") || can("results.capture") || incompleteSave) &&
@@ -309,7 +326,11 @@ export function ClinicalTestOrder({
     ));
   return (
     <Card
-      className={compact || savedResult ? "clinical-ordered-test-result" : ""}
+      className={
+        compact || savedResult || guardianReported
+          ? "clinical-ordered-test-result"
+          : ""
+      }
       title={compact ? undefined : test.name}
       aside={
         !compact && test.status !== "ordered" ? (
@@ -350,6 +371,18 @@ export function ClinicalTestOrder({
                 <bdi dir="auto">{test.instructions || "—"}</bdi>
               </dd>
             </div>
+            {guardianReported && (
+              <div data-guardian-reported-status="true">
+                <dt>{ar ? "الحالة:" : "Status:"}</dt>
+                <dd>
+                  <Badge status="completed">
+                    {ar
+                      ? "نتيجة أرسلها ولي الأمر"
+                      : "Result Reported by Guardian"}
+                  </Badge>
+                </dd>
+              </div>
+            )}
           </dl>
           <div
             className="clinical-test-result-actions"
@@ -361,37 +394,69 @@ export function ClinicalTestOrder({
       ) : null}
       <div
         className={
-          compact || savedResult ? "clinical-ordered-test-body" : undefined
+          compact || savedResult || guardianReported
+            ? "clinical-ordered-test-body"
+            : undefined
         }
       >
-        <div className="clinical-ordered-test-result-content">
-          <div
-            className="clinical-saved-test-layout"
-            data-saved-result={savedResult || undefined}
-          >
-            <div className="clinical-saved-test-value">
-              {preview}
-              {!guardian && <GuardianReportedTestResult order={test} />}
-              {!savedResult && !compact && canReadAttachments && attachments}
-              {resultForm}
-            </div>
-            {(savedResult || (compact && !capture)) &&
-              canReadAttachments &&
-              (testAttachments.retainedFileCount > 0 ||
-                editing ||
-                incompleteSave) && (
-                <section
-                  className="clinical-saved-test-attachments"
-                  aria-label={ar ? "مرفقات الفحص" : "Test Attachments"}
-                >
-                  <strong>{ar ? "المرفقات" : "Attachments"}</strong>
-                  <div className="clinical-saved-test-attachment-content">
-                    {testAttachments.list}
+        {guardianReported ? (
+          <div className="clinical-ordered-test-result-content">
+            <div
+              className="clinical-saved-test-layout"
+              data-saved-result="true"
+              data-guardian-reported-result="true"
+            >
+              <div className="clinical-saved-test-value">
+                {!!guardianText && (
+                  <div className="clinical-ordered-test-preview">
+                    <strong>{ar ? "النتيجة" : "Result"}</strong>
+                    <p
+                      className="preserve-lines clinical-result-text"
+                      dir="auto"
+                    >
+                      {guardianText}
+                    </p>
                   </div>
-                </section>
+                )}
+              </div>
+              {canReadAttachments && (
+                <GuardianSubmissionAttachments
+                  orderId={test.id}
+                  files={test.guardianResultAttachments || []}
+                  portal="staff"
+                />
               )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="clinical-ordered-test-result-content">
+            <div
+              className="clinical-saved-test-layout"
+              data-saved-result={savedResult || undefined}
+            >
+              <div className="clinical-saved-test-value">
+                {preview}
+                {!savedResult && !compact && canReadAttachments && attachments}
+                {resultForm}
+              </div>
+              {(savedResult || (compact && !capture)) &&
+                canReadAttachments &&
+                (testAttachments.retainedFileCount > 0 ||
+                  editing ||
+                  incompleteSave) && (
+                  <section
+                    className="clinical-saved-test-attachments"
+                    aria-label={ar ? "مرفقات الفحص" : "Test Attachments"}
+                  >
+                    <strong>{ar ? "المرفقات" : "Attachments"}</strong>
+                    <div className="clinical-saved-test-attachment-content">
+                      {testAttachments.list}
+                    </div>
+                  </section>
+                )}
+            </div>
+          </div>
+        )}
       </div>
     </Card>
   );

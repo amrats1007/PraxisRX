@@ -78,10 +78,25 @@ async function fixture(
     {
       ...base,
       id: "pending",
-      guardianReportedResult: "Synthetic result reported from home",
       visitId: "recent",
       visitDate: "2026-10-20T08:00:00Z",
       name: "Pending test",
+    },
+    {
+      ...base,
+      id: "guardian-reported",
+      guardianReportedResult: "Synthetic result reported from home",
+      guardianResultAttachments: [
+        {
+          id: "guardian-file",
+          name: "home-report.pdf",
+          mediaType: "application/pdf",
+          size: 12,
+        },
+      ],
+      visitId: "recent",
+      visitDate: "2026-10-20T08:00:00Z",
+      name: "Guardian reported test",
     },
     {
       ...base,
@@ -443,10 +458,10 @@ for (const lang of ["ar", "en"])
         "open",
       );
     }
-    await expect(groups.first().locator("summary")).toContainText("2");
+    await expect(groups.first().locator("summary")).toContainText("3");
     const counts = groups.first().locator(".visit-test-result-counts");
     await expect(counts.locator('[data-result-state="recorded"]')).toHaveText(
-      lang === "ar" ? "1 نتيجة مسجلة" : "1 Recorded Result",
+      lang === "ar" ? "2 نتيجة مسجلة" : "2 Recorded Results",
     );
     await expect(counts.locator('[data-result-state="pending"]')).toHaveText(
       lang === "ar" ? "1 بانتظار النتيجة" : "1 Awaiting Result",
@@ -455,10 +470,10 @@ for (const lang of ["ar", "en"])
     await expect(groups.first()).toContainText("Recorded Result");
     await expect(
       groups.first().locator(".clinical-ordered-test-meta"),
-    ).toHaveCount(2);
+    ).toHaveCount(3);
     await expect(
       groups.first().locator(".clinical-ordered-test-meta"),
-    ).not.toContainText([expectedDates[0], expectedDates[0]]);
+    ).not.toContainText([expectedDates[0], expectedDates[0], expectedDates[0]]);
     await expect(
       section.getByRole("heading", { name: "Unlinked test", exact: true }),
     ).toHaveCount(0);
@@ -472,11 +487,61 @@ for (const lang of ["ar", "en"])
     await expect(currentRequests).toContainText(
       "Synthetic result for the current visit",
     );
-    const pending = groups.first().locator('[data-order-id="pending"]');
-    await expect(pending).toContainText(
-      lang === "ar" ? "نتيجة أرسلها ولي الأمر" : "Result Reported by Guardian",
+    // The guardian's result reads as a recorded result: no editor, no actions.
+    const reported = groups
+      .first()
+      .locator('[data-order-id="guardian-reported"]');
+    await expect(
+      reported.locator(".clinical-ordered-test-preview > strong"),
+    ).toHaveText(lang === "ar" ? "النتيجة" : "Result");
+    await expect(
+      reported.getByText("Synthetic result reported from home"),
+    ).toBeVisible();
+    await expect(reported.getByText("home-report.pdf")).toBeVisible();
+    await expect(
+      reported.locator("[data-guardian-reported-status]"),
+    ).toHaveText(
+      lang === "ar"
+        ? "الحالة:نتيجة أرسلها ولي الأمر"
+        : "Status:Result Reported by Guardian",
     );
-    await expect(pending).toContainText("Synthetic result reported from home");
+    await expect(
+      groups
+        .first()
+        .locator('[data-order-id="pending"] [data-guardian-reported-status]'),
+    ).toHaveCount(0);
+    // A detail that wraps to a new line starts without a "·" or a gap: every
+    // separator sits outside its detail, in the row's gap, and the row clips.
+    await page.setViewportSize({ width: 390, height: 1000 });
+    const wrapped = await reported
+      .locator(".clinical-ordered-test-meta")
+      .evaluate((row) => {
+        const box = row.getBoundingClientRect();
+        const rtl = getComputedStyle(row).direction === "rtl";
+        const items = [...row.children].slice(1) as HTMLElement[];
+        return {
+          clipped: getComputedStyle(row).overflowX === "clip",
+          separators: items.map(
+            (item) => getComputedStyle(item, "::before").position,
+          ),
+          lineStarts: items.filter((item) => {
+            const r = item.getBoundingClientRect();
+            return Math.abs(rtl ? box.right - r.right : r.left - box.left) < 1;
+          }).length,
+        };
+      });
+    expect(wrapped.clipped).toBe(true);
+    expect(new Set(wrapped.separators)).toEqual(new Set(["absolute"]));
+    expect(wrapped.lineStarts).toBeGreaterThan(0);
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await expect(reported.getByRole("textbox")).toHaveCount(0);
+    await expect(reported.locator("input[type=file]")).toHaveCount(0);
+    await expect(
+      reported.getByRole("button", {
+        name: lang === "ar" ? /حفظ|تعديل/ : /Save|Edit/,
+      }),
+    ).toHaveCount(0);
+    const pending = groups.first().locator('[data-order-id="pending"]');
     await pending.getByRole("textbox").fill("Unsent result");
     await pending.locator("input[type=file]").setInputFiles({
       name: "retained.pdf",
@@ -870,6 +935,10 @@ for (const lang of ["ar", "en"])
       exact: true,
     });
     const row = current.locator('[data-order-id="current-order"]');
+    await expect(row.locator(".clinical-current-test-meta dt")).toHaveText(
+      ar ? ["الفئة:", "ملاحظات:"] : ["Category:", "Notes:"],
+    );
+    await expect(row).not.toContainText(ar ? "الفحص:" : "Test:");
     await row
       .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
       .click();

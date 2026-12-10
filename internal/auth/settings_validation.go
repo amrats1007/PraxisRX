@@ -68,6 +68,14 @@ func validateSetting(key string, raw json.RawMessage) bool {
 				if _, ok := x.(bool); !ok {
 					return false
 				}
+			case "guardianMessages":
+				raw, err := json.Marshal(x)
+				if err != nil {
+					return false
+				}
+				if _, err := core.ParseGuardianMessaging(raw); err != nil {
+					return false
+				}
 			case "sessionMinutes", "guardianSessionMinutes":
 				n, ok := x.(float64)
 				if !ok || n < 5 || n > 1440 || n != float64(int(n)) {

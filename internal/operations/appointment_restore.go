@@ -62,6 +62,21 @@ func (s *Service) restoreAppointment(w http.ResponseWriter, r *http.Request) {
 		if err = s.requirePatientBooking(ctx, tx, before["patientId"].(string), day, id); err != nil {
 			return nil, err
 		}
+		// A guardian request sent while this booking was cancelled now holds its
+		// day, as it does against a new reception booking.
+		policy, err := registrationPolicy(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		if !policy.AllowMultipleSameDayBookings {
+			root, err := canonicalPatient(ctx, tx, before["patientId"].(string))
+			if err != nil {
+				return nil, err
+			}
+			if err = requireNoPendingRequestOnDay(ctx, tx, root, day, ""); err != nil {
+				return nil, err
+			}
+		}
 		complaint, err := bookingPolicyComplaint(ctx, tx, id)
 		if err != nil {
 			return nil, err

@@ -260,8 +260,8 @@ export const administrationApplications: AdministrationApplication[] = [
     "team",
     ["أمان الجلسات والوصول", "Session & Access Security"],
     [
-      "تشغيل بوابة ولي الأمر والجلسات والوصول الخارجي",
-      "Guardian portal, sessions and remote access",
+      "تشغيل بوابة ولي الأمر ورسائلها والجلسات والوصول الخارجي",
+      "Guardian portal and its messages, sessions and remote access",
     ],
     KeyRound,
   ),

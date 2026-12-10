@@ -66,6 +66,7 @@ import {
 import { VisitPaymentChoice } from "../finance/visit-payment-choice";
 import { ReceptionBookingEditFields } from "../reception/reception-booking-edit";
 import {
+  registrationDateBlock,
   registrationPolicyBlock,
   useRegistrationPolicy,
 } from "./registration-policy-access";
@@ -344,6 +345,8 @@ function RegularRegistrationDialog({
     [bookingConflict, setBookingConflict] = useState<{
       patientId: string;
       mode: "arrival" | "booking";
+      code: string;
+      day?: string;
       seq: number;
     } | null>(null),
     [recoveryStage, setRecoveryStage] = useState<ReceptionCommandStage | null>(
@@ -666,7 +669,14 @@ function RegularRegistrationDialog({
             : bookingBlocked
           : pinned
             ? ""
-            : directBlocked) || (priority === "urgent" ? urgentBlocked : "");
+            : directBlocked) ||
+        (priority === "urgent" ? urgentBlocked : "") ||
+        // A saved booking kept on its own day is not re-dated.
+        (mode === "booking" &&
+        (!editingBooking ||
+          bookingDay !== receptionAppointmentDay(appointment!))
+          ? registrationDateBlock(policy, bookingDay, today, ar)
+          : "");
   const registrationResult = draft.attempts["visit.arrive"]?.result;
   const resultFiles = useRef<File[]>([]);
   const stagedResultFiles = useRef(new Map<File, StagedResultFile>());
@@ -1389,6 +1399,8 @@ function RegularRegistrationDialog({
           setBookingConflict((current) => ({
             patientId: draft.context.patientId,
             mode,
+            code: e.code,
+            day: mode === "booking" ? bookingDay : undefined,
             seq: (current?.seq ?? 0) + 1,
           }));
           if (c.booking) setError("");
@@ -2642,6 +2654,8 @@ function RegularRegistrationDialog({
               key={bookingConflict.patientId + mode + bookingConflict.seq}
               patientId={bookingConflict.patientId}
               mode={mode}
+              code={bookingConflict.code}
+              day={bookingConflict.day}
             />
           )}
         {editingBooking ? (

@@ -91,6 +91,37 @@ const blocks: Record<
   ],
 };
 
+function shiftDay(day: string, days: number) {
+  const date = new Date(day + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The booking-date rules, as the server applies them to the chosen day:
+ * no booking for today when same-day booking is off, and none outside the
+ * minimum and maximum advance days. Days are Cairo dates (YYYY-MM-DD).
+ */
+export function registrationDateBlock(
+  policy: RegistrationPolicy | undefined,
+  day: string,
+  today: string,
+  ar: boolean,
+): string {
+  if (!policy || !day || !today) return "";
+  if (policy.disableSameDayBooking && day === today)
+    return ar
+      ? "الحجز بتاريخ اليوم موقوف من قواعد تسجيل وحجز الزيارات؛ اختر تاريخاً لاحقاً."
+      : "Booking for today is turned off in Registration & Booking Rules; choose a later date.";
+  const min = Number(policy.minAdvanceDays) || 0;
+  const max = Number(policy.maxAdvanceDays) || 0;
+  if ((min > 0 && day < shiftDay(today, min)) || (max > 0 && day > shiftDay(today, max)))
+    return ar
+      ? "تاريخ الحجز خارج المدة المسموحة في قواعد تسجيل وحجز الزيارات؛ اختر تاريخاً آخر."
+      : "This booking date is outside the period allowed in Registration & Booking Rules; choose another date.";
+  return "";
+}
+
 export function registrationPolicyBlock(
   policy: RegistrationPolicy | undefined,
   action: PolicyBlockedAction,

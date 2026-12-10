@@ -2,6 +2,7 @@ import { ResourceLoadingText } from "../shared/resource-loading-boundary";
 import { loadingDataText } from "../shared/i18n";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { MessagesCardCounters } from "../messages/messages-badge";
 import { useApp } from "../shared/ui";
 import { useWorkspaceShellRole } from "../workspaces/active-workspace";
 import {
@@ -77,11 +78,22 @@ export function ReceptionApplications({ exclude }: { exclude?: string } = {}) {
             >
               <item.icon size={24} aria-hidden="true" />
               <span className="reception-app-card-copy home-app-card-copy">
-                <strong>
-                  <span data-tooltip={title} aria-description={title}>
-                    {title}
+                {item.id === "messages" ? (
+                  <span className="home-app-card-head">
+                    <strong>
+                      <span data-tooltip={title} aria-description={title}>
+                        {title}
+                      </span>
+                    </strong>
+                    <MessagesCardCounters enabled={!receptionAccessPending} />
                   </span>
-                </strong>
+                ) : (
+                  <strong>
+                    <span data-tooltip={title} aria-description={title}>
+                      {title}
+                    </span>
+                  </strong>
+                )}
                 <small
                   data-tooltip={descriptions[item.id]?.[ar ? 0 : 1]}
                   aria-description={descriptions[item.id]?.[ar ? 0 : 1]}

@@ -699,6 +699,40 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
   overflow-wrap: anywhere;
   line-height: 1.6;
   font-size: 15px;
+  text-align: start;
+}
+.message-text-line {
+  display: block;
+  text-align: start;
+}
+.message-test-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: start;
+}
+.message-test-result-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.message-test-result-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.message-test-result-label,
+.message-test-result-attachments {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: start;
+}
+.message-test-result-label {
+  font-weight: 700;
 }
 .message-test-files {
   display: grid;
@@ -721,6 +755,7 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
 }
 .message-child {
   align-self: flex-start;
+  gap: 4px;
 }
 .message-row[data-direction="out"] .message-child {
   background: color-mix(in srgb, var(--message-on-out) 16%, transparent);
@@ -1241,6 +1276,15 @@ html[dir="rtl"] .message-send svg {
   border-block-start: 1px solid var(--border);
   background: var(--info-bg);
   color: var(--info-text);
+  text-align: center;
+}
+.message-policy-note {
+  margin: 0;
+  padding: 8px 16px;
+  border-block-start: 1px solid var(--border);
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-size: 13px;
   text-align: center;
 }
 

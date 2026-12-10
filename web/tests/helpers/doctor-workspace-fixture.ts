@@ -17,6 +17,7 @@ export async function doctorFixture(
     bookings?: Record<string, unknown>[];
     bookingCount?: number;
     pageSize?: number;
+    messagesSummary?: { unread: number; awaiting: number };
   } = {},
 ) {
   const lang = options.lang || "en";
@@ -151,6 +152,8 @@ export async function doctorFixture(
     else if (path === "/staff/patients/child-1") data = child;
     else if (path === "/staff/application-access")
       data = openApplicationStates(permissions);
+    else if (path === "/staff/messages/summary")
+      data = options.messagesSummary || { unread: 0, awaiting: 0 };
     else if (path === "/staff/clinical-master-data")
       data = {
         version: 1,

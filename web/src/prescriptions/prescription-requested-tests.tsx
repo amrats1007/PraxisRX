@@ -67,7 +67,6 @@ export function PrescriptionRequestedTests({ record }: { record: Row }) {
                 <li key={test.id}>
                   <dl>
                     <div>
-                      <dt>{ar ? "الفحص:" : "Test:"}</dt>
                       <dd>
                         <strong>
                           <bdi dir="auto">{test.name || "—"}</bdi>

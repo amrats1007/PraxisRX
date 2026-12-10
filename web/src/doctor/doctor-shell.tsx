@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { MessagesCardCounters } from "../messages/messages-badge";
 import { useApp } from "../shared/ui";
 import { useWorkspaceShellRole } from "../workspaces/active-workspace";
 import {
@@ -71,9 +72,18 @@ export function DoctorApplications() {
             >
               <item.icon size={20} aria-hidden="true" />
               <span className="doctor-app-card-copy home-app-card-copy">
-                <strong data-tooltip={title} aria-description={title}>
-                  {title}
-                </strong>
+                {item.id === "messages" ? (
+                  <span className="home-app-card-head">
+                    <strong data-tooltip={title} aria-description={title}>
+                      {title}
+                    </strong>
+                    <MessagesCardCounters />
+                  </span>
+                ) : (
+                  <strong data-tooltip={title} aria-description={title}>
+                    {title}
+                  </strong>
+                )}
                 <small
                   data-tooltip={descriptions[item.id]?.[ar ? 0 : 1]}
                   aria-description={descriptions[item.id]?.[ar ? 0 : 1]}

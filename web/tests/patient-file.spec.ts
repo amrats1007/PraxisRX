@@ -3468,17 +3468,38 @@ for (const lang of ["ar", "en"] as const)
       const overviewTab = ar ? "البيانات الطبية" : "Medical Data";
       await page.getByRole("tab", { name: overviewTab, exact: true }).click();
       const overview = page.getByRole("tabpanel", { name: overviewTab });
-      await expect(
-        overview.getByRole("region", {
-          name: ar ? "آخر تطعيم" : "Latest Vaccination",
-        }),
-      ).toContainText(ar ? birthDose.nameAr : birthDose.nameEn);
+      const latest = overview.getByRole("region", {
+        name: ar ? "آخر تطعيم" : "Latest Vaccination",
+      });
+      await expect(latest).toContainText(ar ? birthDose.nameAr : birthDose.nameEn);
       const next = overview.getByRole("region", {
         name: ar ? "التطعيم القادم" : "Next Vaccination",
       });
       await overview.locator(".file-medical-data-vaccines").screenshot({
         path: info.outputPath(`medical-data-vaccines-${lang}.png`),
       });
+      for (const [card, expectedName] of [
+        [latest, ar ? birthDose.nameAr : birthDose.nameEn],
+        [next, ar ? "تطعيم قادم" : "Future vaccine"],
+      ] as const) {
+        const vaccineName = card.locator(".file-medical-data-vaccine-name");
+        await expect(vaccineName).toHaveText(expectedName);
+        expect(
+          await vaccineName.evaluate((node) => {
+            const style = getComputedStyle(node);
+            return {
+              fontSize: style.fontSize,
+              fontWeight: style.fontWeight,
+              matchesTextColor:
+                style.color === getComputedStyle(document.documentElement).color,
+            };
+          }),
+        ).toEqual({
+          fontSize: "16px",
+          fontWeight: "700",
+          matchesTextColor: true,
+        });
+      }
       // The next vaccination's line shows every filled field: the name bare,
       // the rest labelled and separated by "·".
       const nextLine = next.locator(".clinical-summary-preview");
@@ -3595,12 +3616,26 @@ for (const lang of ["ar", "en"] as const)
       const card = panel.locator(
         `.clinical-history-visit[data-visit-id="${visitId}"]`,
       );
+      const requested = card.getByRole("region", {
+        name: ar ? "الفحوصات المطلوبة" : "Requested Tests",
+        exact: true,
+      });
       await expect(
-        card.getByRole("heading", {
+        requested.getByRole("heading", {
           name: ar ? "الفحوصات المطلوبة" : "Requested Tests",
           exact: true,
         }),
       ).toBeVisible();
+      await expect(
+        requested.getByRole("heading", {
+          name: `Test ${visitId}`,
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        requested.locator(".clinical-history-test-request").first().locator("dt"),
+      ).toHaveText(ar ? ["الفئة:", "ملاحظات:"] : ["Category:", "Notes:"]);
+      await expect(requested).not.toContainText(ar ? "الفحص:" : "Test:");
       await expect(
         card.getByRole("heading", {
           name: ar ? "نتائج الفحوصات الخارجية" : "External Test Results",
@@ -7668,6 +7703,92 @@ for (const lang of ["ar", "en"] as const)
       path: testInfo.outputPath(`estimated-identity-${lang}.png`),
       fullPage: true,
       animations: "disabled",
+    });
+    expect(f.posts).toEqual([]);
+  });
+
+for (const lang of ["ar", "en"] as const)
+  test(`${lang} clinical allergies card keeps page direction and truncates before details when starting with Latin text`, async ({
+    page,
+  }, info) => {
+    const ar = lang === "ar";
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const f = await fixture(page, { lang, nativeTimers: true });
+    f.resources["/staff/records"] = [
+      {
+        ...f.record,
+        id: "allergy-history",
+        kind: "longitudinal_history",
+        status: "saved",
+        body: {
+          profile: {
+            allergyAssessment: "recorded",
+            allergies: [
+              "fdbdfb",
+              "rfgberbg",
+              "rgbergb",
+              "regsrdgv",
+              "بطه بطاطا",
+              "قعتهنت",
+              "قفتا",
+              "حساسية إضافية",
+            ].map((name) => ({
+              name,
+              reaction: "Rash",
+              severity: "moderate",
+            })),
+          },
+        },
+      },
+    ];
+    await select(page, lang);
+    const overviewTab = ar ? "البيانات الطبية" : "Medical Data";
+    await page.getByRole("tab", { name: overviewTab, exact: true }).click();
+    const overview = page.getByRole("tabpanel", { name: overviewTab });
+    const allergy = overview.locator(".clinical-allergies");
+    const preview = allergy.locator(".clinical-summary-preview");
+    const detailsButton = allergy.getByRole("button", {
+      name: ar ? "التفاصيل" : "Details",
+      exact: true,
+    });
+    await expect(preview).toBeVisible();
+    await expect(detailsButton).toBeVisible();
+    const layout = await allergy.evaluate((card) => {
+      const p = card.querySelector<HTMLElement>(".clinical-summary-preview")!;
+      const first = p.querySelector<HTMLElement>("bdi")!;
+      const btn = card.querySelector<HTMLElement>(".clinical-summary-view")!;
+      const style = getComputedStyle(p);
+      const pRect = p.getBoundingClientRect();
+      const firstRect = first.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      return {
+        direction: style.direction,
+        overflowX: style.overflowX,
+        textOverflow: style.textOverflow,
+        overflows: p.scrollWidth > p.clientWidth + 1,
+        pLeft: pRect.left,
+        pRight: pRect.right,
+        firstLeft: firstRect.left,
+        firstRight: firstRect.right,
+        btnLeft: btnRect.left,
+        btnRight: btnRect.right,
+      };
+    });
+    expect(layout.direction).toBe(ar ? "rtl" : "ltr");
+    expect(layout.overflowX).toBe("hidden");
+    expect(layout.textOverflow).toBe("ellipsis");
+    expect(layout.overflows).toBe(true);
+    if (ar) {
+      expect(Math.abs(layout.pRight - layout.firstRight)).toBeLessThanOrEqual(
+        4,
+      );
+      expect(layout.btnRight).toBeLessThanOrEqual(layout.pLeft + 1);
+    } else {
+      expect(Math.abs(layout.firstLeft - layout.pLeft)).toBeLessThanOrEqual(4);
+      expect(layout.btnLeft).toBeGreaterThanOrEqual(layout.pRight - 1);
+    }
+    await allergy.screenshot({
+      path: info.outputPath(`medical-data-allergies-${lang}.png`),
     });
     expect(f.posts).toEqual([]);
   });

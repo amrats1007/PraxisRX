@@ -89,6 +89,8 @@ type conversationDetail struct {
 	// furthest position read by any clinic team member for the guardian.
 	CounterpartReadSeq int64 `json:"counterpartReadSeq"`
 	Unread             int   `json:"unread"`
+	// Policy is what the administration's guardian messaging settings allow.
+	Policy *messagingPolicyView `json:"policy,omitempty"`
 }
 
 type inboxPreview struct {
@@ -381,6 +383,9 @@ func (a *App) guardianConversation(w http.ResponseWriter, r *http.Request) {
 	}
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
 	detail, err := a.loadConversation(r.Context(), user, user.ID, before, messageLimit(r))
+	if err == nil {
+		err = a.attachMessagingPolicy(r.Context(), user, &detail)
+	}
 	core.Handle(w, r, detail, err)
 }
 
@@ -414,6 +419,9 @@ func (a *App) staffConversation(w http.ResponseWriter, r *http.Request) {
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
 	detail, err := a.loadConversation(r.Context(), user, guardian.ID, before, messageLimit(r))
 	detail.Guardian = &guardian
+	if err == nil {
+		err = a.attachMessagingPolicy(r.Context(), user, &detail)
+	}
 	core.Handle(w, r, detail, err)
 }
 
@@ -717,7 +725,10 @@ func (a *App) sendMessage(w http.ResponseWriter, r *http.Request, user core.Acto
 		return
 	}
 	staff := user.Portal == "staff"
-	check := func(ctx context.Context, q core.AccessQueryer) error {
+	check := func(ctx context.Context, q core.AccessQueryer, now time.Time) error {
+		if err := a.requireMessagingSend(ctx, q, user, now, in.media); err != nil {
+			return err
+		}
 		if staff {
 			if _, err := a.messageGuardianAccount(ctx, q, guardian, true); err != nil {
 				return err
@@ -725,7 +736,7 @@ func (a *App) sendMessage(w http.ResponseWriter, r *http.Request, user core.Acto
 		}
 		return a.messageChildAllowed(ctx, q, guardian, in.patientID)
 	}
-	if err := check(r.Context(), a.Engine.DB); err != nil {
+	if err := check(r.Context(), a.Engine.DB, a.Engine.Now()); err != nil {
 		core.Fail(w, r, err)
 		return
 	}
@@ -737,7 +748,7 @@ func (a *App) sendMessage(w http.ResponseWriter, r *http.Request, user core.Acto
 	portal := user.Portal
 	var writtenBlob string
 	result, err := a.Engine.Command(r.Context(), user, core.Key(r), "conversation.message", guardian, payload, func(tx *sql.Tx) (any, error) {
-		if err := check(r.Context(), tx); err != nil {
+		if err := check(r.Context(), tx, a.Engine.CommandTime(tx)); err != nil {
 			return nil, err
 		}
 		if err := requireMessaging(user, 2); err != nil {
@@ -866,7 +877,20 @@ func (a *App) staffReadMessages(w http.ResponseWriter, r *http.Request) {
 	a.markConversationRead(w, r, user, r.PathValue("guardian"))
 }
 
+func (a *App) attachMessagingPolicy(ctx context.Context, user core.Actor, detail *conversationDetail) error {
+	policy, err := a.messagingPolicy(ctx, a.Engine.DB, user, a.Engine.Now())
+	if err != nil {
+		return err
+	}
+	detail.Policy = &policy
+	return nil
+}
+
 func (a *App) typing(w http.ResponseWriter, r *http.Request, user core.Actor, guardian string) {
+	if err := a.requireMessagingSend(r.Context(), a.Engine.DB, user, a.Engine.Now(), ""); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	var conversation string
 	err := a.Engine.DB.QueryRowContext(r.Context(), `SELECT id FROM family_conversations WHERE guardian_id=?`, guardian).Scan(&conversation)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {

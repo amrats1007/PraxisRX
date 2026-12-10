@@ -584,7 +584,11 @@ func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
 		where += " AND (bp.booking_day=? OR (bp.appointment_id IS NULL AND substr(a.start_at,1,19)>=substr(?,1,19) AND substr(a.start_at,1,19)<substr(?,1,19)))"
 		args = append(args, day, core.Time(start), core.Time(next))
 	}
-	out, err := pageRows(w, r, s.e.DB, "SELECT a.*,"+bookingPositionFields+",p.name AS patient_name,"+patientNumberFields+" FROM appointments a JOIN patients p ON p.id=a.patient_id"+bookingPositionJoin+" WHERE "+where+" ORDER BY a.created_at DESC,a.id DESC", args...)
+	// A closed attended visit (finished, or closed by a workday rollover) has
+	// left the waiting list but still holds its booking day for the patient.
+	visitClosed := `(EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id)
+ AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.appointment_id=a.id AND ` + core.OpenVisitSQL("v") + `)) AS visit_closed`
+	out, err := pageRows(w, r, s.e.DB, "SELECT a.*,"+bookingPositionFields+",p.name AS patient_name,"+patientNumberFields+","+visitClosed+" FROM appointments a JOIN patients p ON p.id=a.patient_id"+bookingPositionJoin+" WHERE "+where+" ORDER BY a.created_at DESC,a.id DESC", args...)
 	if err == nil {
 		err = addAppointmentDoctorNotes(r.Context(), s.e.DB, a, out)
 	}
@@ -601,6 +605,7 @@ func (s *Service) appointments(w http.ResponseWriter, r *http.Request) {
 		for _, x := range out {
 			delete(x, "actorId")
 			delete(x, "cancelledReason")
+			delete(x, "visitClosed")
 		}
 	}
 	core.Handle(w, r, out, err)

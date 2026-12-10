@@ -126,11 +126,14 @@
 /* On wide screens the visit cards sit two per row, an opened visit takes the
    full row, and the tests inside it sit two per row (see the min-width rule
    below). */
+/* Each separator sits in the gap before its detail, and the row clips at its
+   edges, so a detail that starts a wrapped line shows no "·" or leading space. */
 .clinical-ordered-test-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px 12px;
+  overflow-x: clip;
   margin: 0 0 16px;
   font-size: var(--font-size-small);
   line-height: var(--line-body);
@@ -165,6 +168,7 @@
   border: 0;
 }
 .clinical-ordered-test-meta > div {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -175,7 +179,12 @@
 }
 .clinical-ordered-test-meta > div + div::before {
   content: "·";
-  margin-inline-end: 6px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 100%;
+  inline-size: 12px;
+  margin: 0;
+  text-align: center;
   color: var(--muted);
 }
 .clinical-ordered-test-meta dt {
@@ -312,10 +321,12 @@
   ) {
   display: none;
 }
+/* The open editor replaces the clinic's own saved result, but a result the
+   guardian reported stays in view as the reference staff record from. */
 .clinical-saved-test-value:has(
     > .clinical-test-result-form:not([data-edit-locked="true"])
   )
-  > .clinical-ordered-test-preview {
+  > .clinical-ordered-test-preview:not([data-guardian-reported-result]) {
   display: none;
 }
 .clinical-test-attachments {

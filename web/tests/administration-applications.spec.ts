@@ -421,9 +421,7 @@ test("a working day can be saved with more than one period", async ({
   await row.locator('input[type="time"]').nth(3).fill("21:00");
   const save = content.getByRole("button", { name: /^حفظ/ });
   await save.click();
-  await expect(page.getByRole("alert")).toContainText(
-    "متداخلة أو متصلة",
-  );
+  await expect(page.getByRole("alert")).toContainText("متداخلة أو متصلة");
   expect(f.requests.filter((r) => r.method === "PUT")).toEqual([]);
   await row.locator('input[type="time"]').nth(2).fill("17:00");
   for (const width of [1440, 768, 390]) {
@@ -741,15 +739,16 @@ for (const lang of ["ar", "en"] as const) {
       lang === "ar" ? "تشغيل بوابة ولي الأمر" : "Enable Guardian Portal",
       { exact: true },
     );
+    const portalForm = page.locator("form").filter({ has: control });
     await expect(control).toHaveValue("false");
-    await page
+    await portalForm
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
         exact: true,
       })
       .click();
     await control.selectOption("true");
-    await page
+    await portalForm
       .getByRole("button", {
         name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
@@ -765,14 +764,14 @@ for (const lang of ["ar", "en"] as const) {
       remoteGuardianEnabled: false,
     });
     await expect(control).toHaveValue("true");
-    await page
+    await portalForm
       .getByRole("button", {
         name: lang === "ar" ? "تعديل" : "Edit",
         exact: true,
       })
       .click();
     await control.selectOption("false");
-    await page
+    await portalForm
       .getByRole("button", {
         name: lang === "ar" ? "حفظ" : "Save",
         exact: true,
@@ -789,6 +788,67 @@ for (const lang of ["ar", "en"] as const) {
         )
         .map((r) => r.body.value.guardianPortalEnabled),
     ).toEqual([true, false]);
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`${lang} administration controls guardian portal messages from the security app`, async ({
+    page,
+  }) => {
+    const f = await administration(page, {
+      lang,
+      path: "/staff/admin/security",
+    });
+    const ar = lang === "ar";
+    const mode = page.getByLabel(ar ? "حالة الرسائل" : "Messages Status", {
+      exact: true,
+    });
+    const form = page.locator("form").filter({ has: mode });
+    await expect(mode).toHaveValue("enabled");
+    await form
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await form
+      .getByLabel(ar ? "الرسائل الصوتية" : "Voice Messages", { exact: true })
+      .selectOption("false");
+    await form
+      .getByLabel(ar ? "مواعيد الإرسال" : "Sending Hours", { exact: true })
+      .selectOption("true");
+    await form
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(() => f.settings.security.guardianMessages)
+      .toEqual({
+        mode: "enabled",
+        photos: true,
+        files: true,
+        voice: false,
+        workingHoursOnly: true,
+      });
+    expect(f.settings.security).toMatchObject({
+      sessionMinutes: 480,
+      guardianSessionMinutes: 240,
+    });
+
+    await form
+      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
+      .click();
+    await mode.selectOption("disabled");
+    await expect(
+      form.getByLabel(ar ? "إرسال الصور" : "Send Photos", { exact: true }),
+    ).toBeDisabled();
+    await form
+      .getByRole("button", { name: ar ? "حفظ" : "Save", exact: true })
+      .click();
+    await expect
+      .poll(() => f.settings.security.guardianMessages?.mode)
+      .toBe("disabled");
+    // Restricted modes keep the saved attachment and hours choices.
+    expect(f.settings.security.guardianMessages).toMatchObject({
+      voice: false,
+      workingHoursOnly: true,
+    });
   });
 }
 
@@ -2034,8 +2094,12 @@ test("workflow settings preview both losses and restored access with overlapping
   const confirmation = page.getByRole("dialog", {
     name: "Confirm Workflow Change",
   });
-  await expect(confirmation).toContainText("2 active accounts will lose access");
-  await expect(confirmation).toContainText("1 active account will regain access");
+  await expect(confirmation).toContainText(
+    "2 active accounts will lose access",
+  );
+  await expect(confirmation).toContainText(
+    "1 active account will regain access",
+  );
 });
 
 for (const lang of ["ar", "en"] as const) {

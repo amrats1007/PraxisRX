@@ -462,34 +462,16 @@ html:is([data-device="phone"], [data-device="tablet"])
 
 /* Edit and cancel on booking requests are full tap targets. */
 html:is([data-device="phone"], [data-device="tablet"])
-  :is(
-    .guardian-booking-request-actions,
-    .guardian-booking-request-item > header,
-    .guardian-confirmed-item
-  )
-  button.system-action {
+  .guardian-booking-request-actions
+  > button.system-action {
   --action-height: 44px;
   min-height: 44px;
-}
-
-html[data-device="phone"] .guardian-booking-request-actions {
-  flex: 1 1 100%;
 }
 
 html[data-device="phone"]
   .guardian-booking-request-actions
   > button.system-action {
-  flex: 1 1 auto;
-  margin: 0;
   padding-inline: 10px;
-  white-space: nowrap;
-}
-
-html[data-device="phone"]
-  .guardian-booking-request-item
-  > header
-  > button.system-action.guardian-booking-cancel {
-  flex: 1 1 100%;
 }
 
 /* Patient cards: more room for each fact, so a phone number stays whole. */
@@ -505,8 +487,10 @@ html[data-device="phone"] .guardian-children .guardian-child-card dl > div {
    a wrapped line. */
 html[data-device="phone"]
   :is(.guardian-records, .guardian-visits)
-  :is(.clinical-history-test-request, .prescription-requested-tests li)
-  > dl {
+  :is(
+    .clinical-history-test-request > .clinical-history-test-summary,
+    .prescription-requested-tests li > dl
+  ) {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
@@ -514,10 +498,10 @@ html[data-device="phone"]
 
 html[data-device="phone"]
   :is(.guardian-records, .guardian-visits)
-  :is(.clinical-history-test-request, .prescription-requested-tests li)
-  > dl
-  > div
-  + div::before {
+  :is(
+    .clinical-history-test-request .clinical-history-test-metadata > div,
+    .prescription-requested-tests li > dl > div + div
+  )::before {
   content: none;
 }
 

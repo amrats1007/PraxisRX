@@ -47,6 +47,13 @@ import { displayLocale } from "../shared/i18n";
 import { messagesScope, messagingLevel } from "./messages-access";
 import { useWorkspaceShellRole } from "../workspaces/active-workspace";
 import { useApp, useResource } from "../shared/ui";
+import {
+  parseGuardianTestResultMessage,
+  parseGuardianTestResultPreview,
+  splitDirectionalLines,
+  textDirection,
+  type ParsedTestResultMessage,
+} from "./test-result-message";
 import "./messages.css";
 
 type Lang = "ar" | "en";
@@ -96,6 +103,18 @@ type Detail = {
   readSeq: number;
   counterpartReadSeq: number;
   unread: number;
+  /** What the administration's guardian messaging settings allow now. */
+  policy?: MessagingPolicy;
+};
+type MessagingPolicy = {
+  mode: "enabled" | "readOnly" | "disabled";
+  canSend: boolean;
+  reason?: "readOnly" | "outsideHours" | "guardianMessagesDisabled";
+  photos: boolean;
+  files: boolean;
+  voice: boolean;
+  workingHoursOnly: boolean;
+  changesAt?: string;
 };
 type InboxItem = {
   id: string;
@@ -153,6 +172,48 @@ function clock(value: string, lang: Lang) {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(value));
+}
+/** The next opening time, as a weekday and clock in clinic time. */
+function openingLabel(value: string, lang: Lang) {
+  const key = dayKey(value);
+  const time = clock(value, lang);
+  if (key === dayKey(new Date().toISOString()))
+    return (lang === "ar" ? "اليوم " : "today ") + time;
+  const day = new Intl.DateTimeFormat(displayLocale(lang), {
+    timeZone: TIME_ZONE,
+    weekday: "long",
+  }).format(new Date(value));
+  return `${day} ${time}`;
+}
+function readOnlyText(
+  reason: MessagingPolicy["reason"] | undefined,
+  viewer: Portal,
+  changesAt: string | undefined,
+  lang: Lang,
+) {
+  const ar = lang === "ar";
+  if (reason === "guardianMessagesDisabled")
+    return ar
+      ? "رسائل بوابة ولي الأمر متوقفة من الإدارة؛ يمكنك قراءة الرسائل السابقة فقط."
+      : "Guardian portal messages are turned off by administration; you can only read earlier messages.";
+  if (reason === "readOnly" && viewer === "guardian")
+    return ar
+      ? "المراسلة متاحة للقراءة فقط حاليًا. للتواصل العاجل اتصل بالعيادة."
+      : "Messaging is read-only right now. For urgent matters, call the clinic.";
+  if (reason === "outsideHours")
+    return (
+      (ar
+        ? "يمكنك إرسال الرسائل خلال ساعات عمل العيادة فقط."
+        : "You can send messages during clinic working hours only.") +
+      (changesAt
+        ? (ar ? " يمكنك الإرسال بدءًا من " : " You can send from ") +
+          openingLabel(changesAt, lang) +
+          (ar ? "." : ".")
+        : "")
+    );
+  return ar
+    ? "صلاحيتك تسمح بقراءة الرسائل فقط."
+    : "Your access lets you read messages only.";
 }
 function dayLabel(value: string, lang: Lang) {
   const key = dayKey(value);
@@ -524,6 +585,106 @@ function Avatar({
   );
 }
 
+function TestResultHeading({
+  updated,
+  testName,
+  lang,
+}: {
+  updated: boolean;
+  testName: string;
+  lang: Lang;
+}) {
+  const ar = lang === "ar";
+  if (ar) {
+    return updated ? (
+      <>
+        تحديث نتيجة الفحص المطلوب «<bdi>{testName}</bdi>»
+      </>
+    ) : (
+      <>
+        نتيجة الفحص المطلوب «<bdi>{testName}</bdi>»
+      </>
+    );
+  }
+  return updated ? (
+    <>
+      Updated result for the requested test “<bdi>{testName}</bdi>”
+    </>
+  ) : (
+    <>
+      Result for the requested test “<bdi>{testName}</bdi>”
+    </>
+  );
+}
+
+function DirectionalText({
+  text,
+  lang,
+  className,
+}: {
+  text: string;
+  lang: Lang;
+  className?: string;
+}) {
+  const fallback = lang === "ar" ? "rtl" : "ltr";
+  const { blockDir, lines } = splitDirectionalLines(text, fallback);
+  if (lines) {
+    return (
+      <div className={className} dir={blockDir}>
+        {lines.map((line, index) => (
+          <span key={index} className="message-text-line" dir={line.dir}>
+            {line.text || <br />}
+          </span>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <p dir={blockDir} className={className}>
+      {text}
+    </p>
+  );
+}
+
+function MessageTestResult({
+  parsed,
+  lang,
+}: {
+  parsed: ParsedTestResultMessage;
+  lang: Lang;
+}) {
+  const ar = lang === "ar";
+  return (
+    <div className="message-test-result">
+      <p className="message-test-result-heading">
+        <TestResultHeading
+          updated={parsed.updated}
+          testName={parsed.testName}
+          lang={lang}
+        />
+      </p>
+      {parsed.result && (
+        <div className="message-test-result-section">
+          <strong className="message-test-result-label">
+            {ar ? "النتيجة:" : "Result:"}
+          </strong>
+          <DirectionalText
+            text={parsed.result}
+            lang={lang}
+            className="message-text message-test-result-value"
+          />
+        </div>
+      )}
+      {parsed.attachments !== undefined && parsed.attachments > 0 && (
+        <p className="message-test-result-attachments">
+          <strong>{ar ? "المرفقات:" : "Attachments:"}</strong>{" "}
+          <bdi dir="ltr">{parsed.attachments}</bdi>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** A live conversation: history, read receipts, typing and the composer. */
 function MessageSubjectPicker({
   children,
@@ -670,7 +831,7 @@ function ConversationThread({
   canSend: boolean;
   scope?: string | null;
   header?: (detail: Detail | null) => ReactNode;
-  intro?: ReactNode;
+  intro?: ReactNode | ((detail: Detail | null) => ReactNode);
 }) {
   const { lang, actor, notify, online } = useApp();
   const ar = lang === "ar";
@@ -678,6 +839,29 @@ function ConversationThread({
     applicationScope: scope,
   });
   const detail = resource.data;
+  const policy = detail?.policy;
+  // The administration's guardian messaging policy narrows the composer; the
+  // server enforces the same decision on every send.
+  const sendable = canSend && (policy?.canSend ?? true);
+  const photosAllowed = policy?.photos ?? true;
+  const filesAllowed = policy?.files ?? true;
+  const voiceAllowed = policy?.voice ?? true;
+  const attachAccept = [
+    ...(photosAllowed ? ["image/jpeg", "image/png", "image/webp"] : []),
+    ...(filesAllowed ? ["application/pdf"] : []),
+  ].join(",");
+  const attachLabel =
+    photosAllowed && filesAllowed
+      ? lang === "ar"
+        ? "إرفاق صورة أو ملف PDF"
+        : "Attach a Photo or PDF"
+      : photosAllowed
+        ? lang === "ar"
+          ? "إرفاق صورة"
+          : "Attach a Photo"
+        : lang === "ar"
+          ? "إرفاق ملف PDF"
+          : "Attach a PDF";
   const [older, setOlder] = useState<Message[]>([]);
   const [olderMore, setOlderMore] = useState<boolean | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -711,8 +895,19 @@ function ConversationThread({
   );
 
   useEffect(() => {
-    if (!canSend) cancel();
-  }, [canSend, cancel]);
+    if (!sendable) cancel();
+  }, [sendable, cancel]);
+
+  // Working-hours limits open and close the composer on their own schedule.
+  const changesAt = policy?.changesAt;
+  const reload = resource.reload;
+  useEffect(() => {
+    if (!changesAt) return;
+    const delay = new Date(changesAt).getTime() - Date.now();
+    if (!Number.isFinite(delay) || delay > 2 ** 31 - 1) return;
+    const timer = setTimeout(reload, Math.max(0, delay) + 1000);
+    return () => clearTimeout(timer);
+  }, [changesAt, reload]);
 
   useEffect(() => {
     setOlder([]);
@@ -857,7 +1052,7 @@ function ConversationThread({
       sending ||
       preparingFile ||
       phase ||
-      !canSend ||
+      !sendable ||
       !online
     )
       return;
@@ -958,7 +1153,7 @@ function ConversationThread({
         >
           {showAuthor && (
             <header className="message-author">
-              {author}
+              <bdi>{author}</bdi>
               {message.authorPortal === "staff" && viewer === "guardian" && (
                 <span> · {ar ? "فريق العيادة" : "Clinic team"}</span>
               )}
@@ -967,7 +1162,7 @@ function ConversationThread({
           {message.patientName && (
             <span className="message-child">
               {ar ? "بخصوص: " : "About: "}
-              {message.patientName}
+              <bdi>{message.patientName}</bdi>
             </span>
           )}
           {message.file &&
@@ -990,11 +1185,23 @@ function ConversationThread({
                 onLoad={keepLatestInView}
               />
             ))}
-          {message.body && (
-            <p dir="auto" className="message-text">
-              {message.body}
-            </p>
-          )}
+          {(() => {
+            const testResult =
+              message.authorPortal === "guardian" && message.body
+                ? parseGuardianTestResultMessage(message.body)
+                : null;
+            if (testResult)
+              return <MessageTestResult parsed={testResult} lang={lang} />;
+            return (
+              message.body && (
+                <DirectionalText
+                  text={message.body}
+                  lang={lang}
+                  className="message-text"
+                />
+              )
+            );
+          })()}
           {!!message.testFiles?.length && (
             <div className="message-test-files">
               {message.testFiles.map((file) => (
@@ -1048,7 +1255,7 @@ function ConversationThread({
           {item.patientName && (
             <span className="message-child">
               {ar ? "بخصوص: " : "About: "}
-              {item.patientName}
+              <bdi>{item.patientName}</bdi>
             </span>
           )}
           {item.fileName && (
@@ -1068,9 +1275,11 @@ function ConversationThread({
             </span>
           )}
           {item.body && (
-            <p dir="auto" className="message-text">
-              {item.body}
-            </p>
+            <DirectionalText
+              text={item.body}
+              lang={lang}
+              className="message-text"
+            />
           )}
           <footer className="message-meta">
             <time>{clock(item.createdAt, lang)}</time>
@@ -1080,7 +1289,7 @@ function ConversationThread({
       </div>,
     );
 
-  const disabled = !canSend || !online || sending;
+  const disabled = !sendable || !online || sending;
   const recordAction =
     phase === "recording"
       ? ar
@@ -1130,7 +1339,9 @@ function ConversationThread({
             </button>
           </div>
         ) : !resource.loading && !messages.length && !pending.length ? (
-          <div className="message-empty">{intro}</div>
+          <div className="message-empty">
+            {typeof intro === "function" ? intro(detail || null) : intro}
+          </div>
         ) : (
           rows
         )}
@@ -1153,7 +1364,14 @@ function ConversationThread({
           </div>
         )}
       </div>
-      {canSend ? (
+      {sendable && viewer === "staff" && policy?.mode === "readOnly" && (
+        <p className="message-policy-note" role="note">
+          {ar
+            ? "ولي الأمر لا يستطيع الرد حاليًا؛ المراسلة في بوابته للقراءة فقط."
+            : "The guardian cannot reply right now; messaging in their portal is read-only."}
+        </p>
+      )}
+      {sendable ? (
         <form className="message-composer" onSubmit={send}>
           {phase && (
             <div className="message-voice-bar">
@@ -1239,7 +1457,7 @@ function ConversationThread({
               ref={fileInput}
               type="file"
               hidden
-              accept="image/jpeg,image/png,image/webp,application/pdf"
+              accept={attachAccept}
               onChange={async (event) => {
                 const picked = event.target.files?.[0];
                 event.target.value = "";
@@ -1265,20 +1483,18 @@ function ConversationThread({
               className="message-field"
               data-disabled={disabled || undefined}
             >
-              <button
-                type="button"
-                className="message-icon-button"
-                onClick={() => fileInput.current?.click()}
-                disabled={disabled || !!phase || !!voiceDraft}
-                aria-label={
-                  ar ? "إرفاق صورة أو ملف PDF" : "Attach a Photo or PDF"
-                }
-                data-tooltip={
-                  ar ? "إرفاق صورة أو ملف PDF" : "Attach a Photo or PDF"
-                }
-              >
-                <Paperclip size={20} />
-              </button>
+              {(photosAllowed || filesAllowed) && (
+                <button
+                  type="button"
+                  className="message-icon-button"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={disabled || !!phase || !!voiceDraft}
+                  aria-label={attachLabel}
+                  data-tooltip={attachLabel}
+                >
+                  <Paperclip size={20} />
+                </button>
+              )}
               <textarea
                 ref={textarea}
                 rows={1}
@@ -1302,25 +1518,27 @@ function ConversationThread({
                 }}
                 onKeyDown={onKeyDown}
               />
-              <button
-                type="button"
-                className="message-icon-button"
-                data-recording={phase === "recording" || undefined}
-                onClick={phase === "recording" ? stop : start}
-                disabled={
-                  phase
-                    ? phase !== "recording"
-                    : disabled || !!file || preparingFile
-                }
-                aria-label={recordAction}
-                data-tooltip={recordAction}
-              >
-                {phase === "recording" ? (
-                  <Square size={18} fill="currentColor" aria-hidden="true" />
-                ) : (
-                  <Mic size={20} aria-hidden="true" />
-                )}
-              </button>
+              {voiceAllowed && (
+                <button
+                  type="button"
+                  className="message-icon-button"
+                  data-recording={phase === "recording" || undefined}
+                  onClick={phase === "recording" ? stop : start}
+                  disabled={
+                    phase
+                      ? phase !== "recording"
+                      : disabled || !!file || preparingFile
+                  }
+                  aria-label={recordAction}
+                  data-tooltip={recordAction}
+                >
+                  {phase === "recording" ? (
+                    <Square size={18} fill="currentColor" aria-hidden="true" />
+                  ) : (
+                    <Mic size={20} aria-hidden="true" />
+                  )}
+                </button>
+              )}
             </div>
             <button
               type="submit"
@@ -1340,10 +1558,13 @@ function ConversationThread({
           </small>
         </form>
       ) : (
-        <p className="message-readonly">
-          {ar
-            ? "صلاحيتك تسمح بقراءة الرسائل فقط."
-            : "Your access lets you read messages only."}
+        <p className="message-readonly" data-reason={policy?.reason}>
+          {readOnlyText(
+            canSend ? policy?.reason : undefined,
+            viewer,
+            policy?.changesAt,
+            lang,
+          )}
         </p>
       )}
     </section>
@@ -1402,21 +1623,29 @@ function GuardianMessages() {
             </div>
           </header>
         )}
-        intro={
-          <>
-            <span className="message-illustration" aria-hidden="true">
-              <MessagesSquare size={34} />
-            </span>
-            <strong>
-              {ar ? "راسل فريق العيادة" : "Message the Clinic Team"}
-            </strong>
-            <p>
-              {ar
-                ? "اسأل عن المواعيد أو الأدوية أو النتائج، وأرفق صورة أو ملف PDF عند الحاجة. للحالات الطارئة اتصل بالعيادة أو توجه إلى أقرب طوارئ."
-                : "Ask about appointments, medicines or results, and attach a photo or PDF when needed. For emergencies, call the clinic or go to the nearest emergency department."}
-            </p>
-          </>
-        }
+        intro={(detail) => {
+          const attach =
+            (detail?.policy?.photos ?? true) || (detail?.policy?.files ?? true);
+          return (
+            <>
+              <span className="message-illustration" aria-hidden="true">
+                <MessagesSquare size={34} />
+              </span>
+              <strong>
+                {ar ? "راسل فريق العيادة" : "Message the Clinic Team"}
+              </strong>
+              <p>
+                {ar
+                  ? attach
+                    ? "اسأل عن المواعيد أو الأدوية أو النتائج، وأرفق صورة أو ملف PDF عند الحاجة. للحالات الطارئة اتصل بالعيادة أو توجه إلى أقرب طوارئ."
+                    : "اسأل عن المواعيد أو الأدوية أو النتائج. للحالات الطارئة اتصل بالعيادة أو توجه إلى أقرب طوارئ."
+                  : attach
+                    ? "Ask about appointments, medicines or results, and attach a photo or PDF when needed. For emergencies, call the clinic or go to the nearest emergency department."
+                    : "Ask about appointments, medicines or results. For emergencies, call the clinic or go to the nearest emergency department."}
+              </p>
+            </>
+          );
+        }}
       />
     </div>
   );
@@ -1620,6 +1849,10 @@ function StaffMessages() {
                   ? "العيادة: "
                   : "Clinic: "
                 : "";
+            const testResultPreview =
+              preview?.authorPortal === "guardian" && preview.body
+                ? parseGuardianTestResultPreview(preview.body)
+                : null;
             return (
               <li key={item.id}>
                 <button
@@ -1638,18 +1871,65 @@ function StaffMessages() {
                       </time>
                     </span>
                     <span className="message-inbox-line">
-                      <span className="message-inbox-preview" dir="auto">
-                        {author}
-                        {preview?.body ||
-                          (preview?.fileMediaType === voiceMessageType
-                            ? ar
-                              ? "رسالة صوتية"
-                              : "Voice Message"
-                            : preview?.fileName
-                              ? (ar ? "📎 مرفق: " : "📎 Attachment: ") +
-                                preview.fileName
-                              : "")}
-                      </span>
+                      {testResultPreview ? (
+                        <span className="message-inbox-preview">
+                          <TestResultHeading
+                            updated={testResultPreview.updated}
+                            testName={testResultPreview.testName}
+                            lang={lang}
+                          />
+                          {testResultPreview.result ? (
+                            <>
+                              {" · "}
+                              {ar ? "النتيجة: " : "Result: "}
+                              <bdi>
+                                {testResultPreview.result
+                                  .replace(/\s+/g, " ")
+                                  .trim()}
+                              </bdi>
+                            </>
+                          ) : testResultPreview.attachments !== undefined &&
+                            testResultPreview.attachments > 0 ? (
+                            <>
+                              {" · "}
+                              {ar ? "المرفقات: " : "Attachments: "}
+                              <bdi dir="ltr">
+                                {testResultPreview.attachments}
+                              </bdi>
+                            </>
+                          ) : null}
+                        </span>
+                      ) : author || !preview?.body ? (
+                        <span className="message-inbox-preview">
+                          {author}
+                          {preview?.body ? (
+                            <bdi>{preview.body}</bdi>
+                          ) : preview?.fileMediaType === voiceMessageType ? (
+                            ar ? (
+                              "رسالة صوتية"
+                            ) : (
+                              "Voice Message"
+                            )
+                          ) : preview?.fileName ? (
+                            <>
+                              {ar ? "📎 مرفق: " : "📎 Attachment: "}
+                              <bdi>{preview.fileName}</bdi>
+                            </>
+                          ) : (
+                            ""
+                          )}
+                        </span>
+                      ) : (
+                        <span
+                          className="message-inbox-preview"
+                          dir={textDirection(
+                            preview.body,
+                            ar ? "rtl" : "ltr",
+                          )}
+                        >
+                          {preview.body}
+                        </span>
+                      )}
                       {item.unread > 0 ? (
                         <span
                           className="message-unread"

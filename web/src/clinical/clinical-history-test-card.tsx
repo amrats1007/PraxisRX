@@ -113,7 +113,6 @@ export function ClinicalHistoryTestGroups({
   previousVisitResults,
   showOrderResults = false,
   expandOrderResults = false,
-  showRequestNameLabel = true,
   paginate = true,
 }: {
   patientId: string;
@@ -127,7 +126,6 @@ export function ClinicalHistoryTestGroups({
   previousVisitResults?: HistoryResource;
   showOrderResults?: boolean;
   expandOrderResults?: boolean;
-  showRequestNameLabel?: boolean;
   paginate?: boolean;
 }) {
   const { lang } = useApp();
@@ -215,7 +213,6 @@ export function ClinicalHistoryTestGroups({
                 order={order}
                 patientId={patientId}
                 showResult={showOrderResults}
-                showNameLabel={showRequestNameLabel}
               />
             ),
           )}
@@ -235,7 +232,6 @@ export function ClinicalHistoryTestGroups({
             <ClinicalHistoryTestRequest
               key={record.id}
               record={record}
-              showNameLabel={showRequestNameLabel}
             />
           ))}
       </section>
@@ -330,7 +326,6 @@ export function ClinicalHistoryTestResult({
                 {" · "}
               </>
             )}
-            {ar ? "الفحص: " : "Test: "}
             <bdi dir="auto">{order.name || "—"}</bdi>
           </>
         }
@@ -385,13 +380,11 @@ export function ClinicalHistoryTestRequest({
   record,
   patientId,
   showResult = false,
-  showNameLabel,
   statusBadge,
   actions,
 }: ({ order: Row; record?: never } | { record: Row; order?: never }) & {
   patientId?: string;
   showResult?: boolean;
-  showNameLabel: boolean;
   statusBadge?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -407,12 +400,6 @@ export function ClinicalHistoryTestRequest({
   );
   const metadata = (
     <dl className="clinical-history-test-metadata">
-      {showNameLabel && (
-        <div>
-          <dt>{ar ? "الفحص:" : "Test:"}</dt>
-          <dd>{name}</dd>
-        </div>
-      )}
       <div>
         <dt>{ar ? "الفئة:" : "Category:"}</dt>
         <dd>
@@ -440,14 +427,10 @@ export function ClinicalHistoryTestRequest({
       className="clinical-history-detail-record clinical-history-test-request"
       data-record-kind={record?.kind || "test_order"}
     >
-      {showNameLabel ? (
-        metadata
-      ) : (
-        <div className="clinical-history-test-summary">
-          {name}
-          {metadata}
-        </div>
-      )}
+      <div className="clinical-history-test-summary">
+        {name}
+        {metadata}
+      </div>
       {actions}
       {showResult && order && (
         <div className="clinical-history-test-saved-result clinical-ordered-test-result">

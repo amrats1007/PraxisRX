@@ -81,13 +81,17 @@ export function PortalEntry({
             ? "السجلات المحفوظة ونتائج الفحوصات."
             : "Saved records and test results.",
         },
-        {
-          icon: MessagesSquare,
-          title: arabic ? "الرسائل" : "Messages",
-          body: arabic
-            ? "تواصل مع العيادة وتابع ردودها."
-            : "Contact the clinic and follow its replies.",
-        },
+        ...(clinic.guardianMessagesEnabled === false
+          ? []
+          : [
+              {
+                icon: MessagesSquare,
+                title: arabic ? "الرسائل" : "Messages",
+                body: arabic
+                  ? "تواصل مع العيادة وتابع ردودها."
+                  : "Contact the clinic and follow its replies.",
+              },
+            ]),
       ]
     : [
         {

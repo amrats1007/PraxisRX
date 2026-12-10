@@ -316,7 +316,7 @@ test("guardian Arabic booking uses visit labels and no booking notice", async ({
     .locator(".guardian-booking-requests-card")
     .getByRole("article");
   const cancelRequest = pendingRequest
-    .locator("header")
+    .locator(".guardian-booking-request-actions")
     .getByRole("button", { name: "إلغاء الطلب", exact: true });
   await expect(pendingSummary).toBeVisible();
   await expect(pendingRequest).toBeVisible();
@@ -480,7 +480,7 @@ test("approved legacy booking remains confirmed and cancellable", async ({
     calendar.locator('.guardian-booking-tag[data-tone="position"]'),
   ).toHaveCount(0);
   await calendar
-    .getByRole("button", { name: "Cancel Appointment", exact: true })
+    .getByRole("button", { name: "Cancel Booking", exact: true })
     .click();
   await page.getByLabel("Reason", { exact: true }).fill("Family cancellation");
   await page
@@ -838,6 +838,59 @@ test("guardian edits a pending request and opens its test report on demand", asy
   for (const group of [request, confirmed]) {
     await expect(group.locator(".booking-test-result-summary-text")).toContainText("مصدر النتيجة: تقرير المعمل · جهة الفحص: مختبر الاختبار");
   }
+  await expect(confirmed.locator(".guardian-confirmed-item > header button")).toHaveCount(0);
+  await expect(request.locator("header button")).toHaveCount(0);
+  const confirmedCancel = confirmed.getByRole("button", {
+    name: "إلغاء الحجز",
+    exact: true,
+  });
+  await expect(confirmedCancel).toBeVisible();
+  const confirmedResultsBox = (await confirmed
+    .locator(".guardian-booking-test-results")
+    .boundingBox())!;
+  const confirmedActionsBox = (await confirmed
+    .locator(".guardian-booking-request-actions")
+    .boundingBox())!;
+  const confirmedCancelBox = (await confirmedCancel.boundingBox())!;
+  expect(confirmedCancelBox.y).toBeGreaterThanOrEqual(
+    confirmedResultsBox.y + confirmedResultsBox.height - 1,
+  );
+  expect(confirmedCancelBox.width).toBeCloseTo(confirmedActionsBox.width, 0);
+  expect(confirmedCancelBox.width).toBeCloseTo(confirmedResultsBox.width, 0);
+
+  const requestEdit = request.getByRole("button", {
+    name: "تعديل الطلب",
+    exact: true,
+  });
+  const requestCancel = request.getByRole("button", {
+    name: "إلغاء الطلب",
+    exact: true,
+  });
+  const requestResultsBox = (await request
+    .locator(".guardian-booking-test-results")
+    .boundingBox())!;
+  const requestActionsBox = (await request
+    .locator(".guardian-booking-request-actions")
+    .boundingBox())!;
+  const requestEditBox = (await requestEdit.boundingBox())!;
+  const requestCancelBox = (await requestCancel.boundingBox())!;
+  expect(requestEditBox.y).toBeGreaterThanOrEqual(
+    requestResultsBox.y + requestResultsBox.height - 1,
+  );
+  expect(requestCancelBox.y).toBeGreaterThanOrEqual(
+    requestResultsBox.y + requestResultsBox.height - 1,
+  );
+  expect(Math.abs(requestEditBox.y - requestCancelBox.y)).toBeLessThanOrEqual(
+    1,
+  );
+  expect(requestEditBox.width).toBeCloseTo(requestCancelBox.width, 0);
+  const combinedRowWidth =
+    Math.max(
+      requestEditBox.x + requestEditBox.width,
+      requestCancelBox.x + requestCancelBox.width,
+    ) - Math.min(requestEditBox.x, requestCancelBox.x);
+  expect(combinedRowWidth).toBeCloseTo(requestActionsBox.width, 0);
+  expect(combinedRowWidth).toBeCloseTo(requestResultsBox.width, 0);
   await page.route("**/api/v1/guardian/booking-requests/files/report", (route) => route.fulfill({
     contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/C6UAAAAASUVORK5CYII=", "base64"),

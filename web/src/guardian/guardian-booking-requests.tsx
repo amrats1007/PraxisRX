@@ -199,8 +199,8 @@ function GuardianBookingCancellation({
             ? "إلغاء طلب الحجز"
             : "Cancel Booking Request"
           : ar
-            ? "إلغاء الموعد"
-            : "Cancel Appointment"
+            ? "إلغاء الحجز"
+            : "Cancel Booking"
       }
       subtitle={
         ar
@@ -757,25 +757,7 @@ export function GuardianBookingRequests({
           >
             <header>
               <strong>{patientIdentity(row)}</strong>
-              {row.effectiveStatus === "pending" ? (
-                <div className="guardian-booking-request-actions">
-                  <ActionButton
-                    action="edit"
-                    disabled={busy || uncertain || !!editing}
-                    onClick={() => openEdit(row)}
-                  >
-                    {ar ? "تعديل الطلب" : "Edit Request"}
-                  </ActionButton>
-                  <ActionButton
-                    action="cancel"
-                    className="guardian-booking-cancel"
-                    disabled={editing?.id === row.id}
-                    onClick={() => setCancel({ row, request: true })}
-                  >
-                    {ar ? "إلغاء الطلب" : "Cancel Request"}
-                  </ActionButton>
-                </div>
-              ) : (
+              {row.effectiveStatus !== "pending" && (
                 <span
                   className={`badge badge-${row.effectiveStatus}`}
                   data-tooltip={
@@ -838,6 +820,25 @@ export function GuardianBookingRequests({
             />
             {!cancelled && row.reason && (
               <p className="guardian-booking-request-reason">{row.reason}</p>
+            )}
+            {row.effectiveStatus === "pending" && (
+              <div className="guardian-booking-request-actions">
+                <ActionButton
+                  action="edit"
+                  disabled={busy || uncertain || !!editing}
+                  onClick={() => openEdit(row)}
+                >
+                  {ar ? "تعديل الطلب" : "Edit Request"}
+                </ActionButton>
+                <ActionButton
+                  action="cancel"
+                  className="guardian-booking-cancel"
+                  disabled={editing?.id === row.id}
+                  onClick={() => setCancel({ row, request: true })}
+                >
+                  {ar ? "إلغاء الطلب" : "Cancel Request"}
+                </ActionButton>
+              </div>
             )}
           </article>
         );
@@ -1209,17 +1210,6 @@ export function GuardianBookingRequests({
                             >
                               <header>
                                 <strong>{patientIdentity(row)}</strong>
-                                {row.status === "scheduled" ? (
-                                  <ActionButton
-                                    action="cancel"
-                                    className="guardian-booking-cancel"
-                                    onClick={() =>
-                                      setCancel({ row, request: false })
-                                    }
-                                  >
-                                    {ar ? "إلغاء الموعد" : "Cancel Appointment"}
-                                  </ActionButton>
-                                ) : null}
                               </header>
                               <div className="guardian-booking-request-meta">
                                 <p className="guardian-booking-request-day">
@@ -1282,6 +1272,19 @@ export function GuardianBookingRequests({
                                 portal="guardian"
                                 className="guardian-booking-test-results"
                               />
+                              {row.status === "scheduled" ? (
+                                <div className="guardian-booking-request-actions">
+                                  <ActionButton
+                                    action="cancel"
+                                    className="guardian-booking-cancel"
+                                    onClick={() =>
+                                      setCancel({ row, request: false })
+                                    }
+                                  >
+                                    {ar ? "إلغاء الحجز" : "Cancel Booking"}
+                                  </ActionButton>
+                                </div>
+                              ) : null}
                             </article>
                           </li>
                         );

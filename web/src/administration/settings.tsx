@@ -18,6 +18,7 @@ import { TreatmentPlanSettings } from "../treatment-plans/treatment-plan-setting
 import { ExaminationSettings } from "../clinical/examination-settings";
 import { VaccinationSettings } from "../vaccination/vaccination-settings";
 import { SystemHealth } from "./system-health";
+import { GuardianMessagingSettings } from "./guardian-messaging-settings";
 import { InternetAccess } from "./internet-access";
 import { WorkflowModeSettings } from "../workspaces/workflow-mode-settings";
 import { RegistrationSourcesSettings } from "../registration/registration-sources-settings";
@@ -46,7 +47,10 @@ import "./administration-settings.css";
 import { LogoPicker, uploadClinicLogo } from "../clinic-settings/branding";
 import { ClinicEmailFields } from "../clinic-settings/clinic-email-fields";
 import { ClinicServicesSettings } from "../clinic-settings/clinic-services-settings";
-import { clinicEmails, clinicEmailValue } from "../clinic-settings/clinic-email";
+import {
+  clinicEmails,
+  clinicEmailValue,
+} from "../clinic-settings/clinic-email";
 import {
   ClinicContactFields,
   ClinicSloganFields,
@@ -67,7 +71,14 @@ import {
   portalCapacityDrafts,
   portalCapacityValue,
 } from "../scheduling/portal-capacity-fields";
-import { api, downloadCommand, field, list, parse, type Row } from "../shared/api";
+import {
+  api,
+  downloadCommand,
+  field,
+  list,
+  parse,
+  type Row,
+} from "../shared/api";
 import {
   Action,
   Badge,
@@ -717,6 +728,25 @@ function SettingEditor({
               </AdministrationSection>
             </CommandForm>
           </Card>
+        )}
+        {applicationId === "security" && (
+          <GuardianMessagingSettings
+            security={values.security}
+            version={values._versions?.security ?? 0}
+            canEdit={canEdit}
+            locked={
+              !!actor?.applicationLevels &&
+              !canEdit &&
+              (values._versions?.security || 0) > 0
+            }
+            hasWorkingHours={
+              (values.schedule?.weeklyHours?.length ?? 0) > 0 ||
+              ((values.schedule?.days?.length ?? 0) > 0 &&
+                !!values.schedule?.opens &&
+                !!values.schedule?.closes)
+            }
+            onSave={(value) => update("security", value)}
+          />
         )}
       </>
     );

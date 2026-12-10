@@ -152,7 +152,7 @@ func TestGuardianTestResultIsSentToTheClinicTeamAsAMessage(t *testing.T) {
 		t.Fatalf("want one clinic message, got %d", len(sent))
 	}
 	if m := sent[0]; m.author != guardianID || m.portal != "guardian" || m.patient != "child" ||
-		!strings.Contains(m.body, "CBC-sentinel") || !strings.Contains(m.body, "Hemoglobin 12.1") || strings.Contains(m.body, "تحديث") {
+		!strings.Contains(m.body, "CBC-sentinel") || !strings.Contains(m.body, "النتيجة:\nHemoglobin 12.1") || strings.Contains(m.body, "تحديث") {
 		t.Fatalf("clinic message does not carry the result: %+v", m)
 	}
 	var events int
@@ -163,7 +163,7 @@ func TestGuardianTestResultIsSentToTheClinicTeamAsAMessage(t *testing.T) {
 	second := fileJSON(t, a, guardian, "POST", path, "update-result", `{"result":"Hemoglobin 12.4","revision":"`+revision+`"}`)
 	fileStatus(t, second, 200)
 	sent = messages()
-	if len(sent) != 2 || !strings.Contains(sent[1].body, "تحديث") || !strings.Contains(sent[1].body, "Hemoglobin 12.4") {
+	if len(sent) != 2 || !strings.Contains(sent[1].body, "تحديث") || !strings.Contains(sent[1].body, "النتيجة:\nHemoglobin 12.4") {
 		t.Fatalf("updated result was not sent to the clinic: %+v", sent)
 	}
 
@@ -189,7 +189,8 @@ func TestGuardianTestResultIsSentToTheClinicTeamAsAMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := detail.Messages[len(detail.Messages)-1]
-	if len(last.TestFiles) != 1 || last.TestFiles[0].ID != fileID || strings.Contains(last.Body, "ملف المريض") {
+	if len(last.TestFiles) != 1 || last.TestFiles[0].ID != fileID || strings.Contains(last.Body, "ملف المريض") ||
+		!strings.Contains(last.Body, "المرفقات: 1") || strings.Contains(last.Body, "النتيجة:") {
 		t.Fatalf("result files are not shown in the message: %+v", last)
 	}
 	filePath := "/files/" + last.ID + "/test-files/" + fileID

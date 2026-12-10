@@ -838,6 +838,12 @@ func (s *Service) publicClinic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result["guardianPortalEnabled"] = enabled
+	messaging, messagingErr := core.ReadGuardianMessaging(r.Context(), s.e.DB)
+	if messagingErr != nil {
+		core.Fail(w, r, messagingErr)
+		return
+	}
+	result["guardianMessagesEnabled"] = messaging.Mode != core.GuardianMessagingDisabled
 	if schedule.Validate() == nil {
 		result["schedule"] = map[string]any{"opens": schedule.Opens, "closes": schedule.Closes, "days": schedule.Days, "weeklyHours": schedule.WeeklyHours}
 	}
@@ -1192,7 +1198,8 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		var version int64
-		err := tx.QueryRow("SELECT version FROM settings WHERE key=?", key).Scan(&version)
+		var previousSecurity string
+		err := tx.QueryRow("SELECT version,value FROM settings WHERE key=?", key).Scan(&version, &previousSecurity)
 		if errors.Is(err, sql.ErrNoRows) {
 			version = 0
 		} else if err != nil {
@@ -1223,9 +1230,20 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 		if err == nil && key == "schedule" {
 			_, err = tx.ExecContext(ctx, "INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,?,'holiday.calendar.changed','availability',?)", core.ID(), a.ID, core.Time(s.e.CommandTime(tx)))
 		}
+		if err == nil && key == "security" && guardianMessagingChanged(previousSecurity, value) {
+			// Open guardian and team conversations refresh the composer policy.
+			_, err = tx.ExecContext(ctx, "INSERT INTO outbox(id,actor_id,action,resource,created_at) VALUES(?,?,'messaging.policy.changed','messages',?)", core.ID(), a.ID, core.Time(s.e.CommandTime(tx)))
+		}
 		return map[string]any{"version": version + 1, "value": value}, err
 	})
 	core.Handle(w, r, projectSettingResult(a, key, result), err)
+}
+// guardianMessagingChanged compares the effective guardian messaging policy of
+// two stored security values; an unreadable previous value counts as a change.
+func guardianMessagingChanged(previous string, next json.RawMessage) bool {
+	before, errBefore := core.GuardianMessagingFromSecurity(previous)
+	after, errAfter := core.GuardianMessagingFromSecurity(string(next))
+	return errBefore != nil || errAfter != nil || before != after
 }
 func (s *Service) users(w http.ResponseWriter, r *http.Request) { s.managedUsers(w, r) }
 

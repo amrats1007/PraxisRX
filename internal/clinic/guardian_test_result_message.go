@@ -66,7 +66,8 @@ func guardianTestResultMessageBody(ar bool, name, result string, attachments int
 	if name == "" {
 		name = "—"
 	}
-	var heading, files string
+	result = strings.TrimSpace(result)
+	var heading, resultLabel, files string
 	// The files themselves appear under the message; the count keeps the
 	// inbox preview and notification text meaningful.
 	switch {
@@ -79,6 +80,11 @@ func guardianTestResultMessageBody(ar bool, name, result string, attachments int
 	default:
 		heading = fmt.Sprintf("Result for the requested test “%s”", name)
 	}
+	if ar {
+		resultLabel = "النتيجة:"
+	} else {
+		resultLabel = "Result:"
+	}
 	if attachments > 0 {
 		if ar {
 			files = fmt.Sprintf("المرفقات: %d", attachments)
@@ -88,13 +94,24 @@ func guardianTestResultMessageBody(ar bool, name, result string, attachments int
 	}
 	parts := []string{heading}
 	if result != "" {
-		parts = append(parts, result)
+		parts = append(parts, resultLabel+"\n"+result)
 	}
 	if files != "" {
 		parts = append(parts, files)
 	}
 	body := strings.Join(parts, "\n\n")
 	if utf8.RuneCountInString(body) > guardianResultMessageRunes {
+		if result != "" && files != "" {
+			prefix := heading + "\n\n" + resultLabel + "\n"
+			suffix := "\n\n" + files
+			budget := guardianResultMessageRunes - utf8.RuneCountInString(prefix) - utf8.RuneCountInString(suffix) - 1
+			if budget > 0 {
+				resultRunes := []rune(result)
+				if len(resultRunes) > budget {
+					return prefix + string(resultRunes[:budget]) + "…" + suffix
+				}
+			}
+		}
 		runes := []rune(body)
 		body = string(runes[:guardianResultMessageRunes-1]) + "…"
 	}

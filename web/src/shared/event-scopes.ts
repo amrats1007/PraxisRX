@@ -65,7 +65,10 @@ function baseEventScopes(action: string): string[] {
   if (action === "notification.policy.update")
     return ["notification-settings", "notifications"];
   if (action === "workflow.mode.changed") return ["settings"];
-  if (action === "holiday.calendar.changed") return ["holiday-availability"];
+  // Working hours decide when guardians may send messages.
+  if (action === "holiday.calendar.changed")
+    return ["holiday-availability", "messages"];
+  if (action === "messaging.policy.changed") return ["messages"];
   // Notification exceptions list access roles and accounts by name.
   if (action.startsWith("access_role."))
     return ["settings", "identity", "notification-settings"];

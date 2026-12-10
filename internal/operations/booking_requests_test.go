@@ -10,6 +10,7 @@ import (
 	"github.com/misktech/praxisrx/internal/workday"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -566,6 +567,21 @@ func TestReceptionBookingRejectedWhenRequestPendingSameDay(t *testing.T) {
 	h.post("appointments", patientBookingBody("p", "2026-10-06"), "after-cancel", 200)
 }
 
+func TestBookingRestoreRejectedWhenRequestPendingSameDay(t *testing.T) {
+	h := bookingRequestHarness(t)
+	booking := h.post("appointments", patientBookingBody("p", "2026-10-06"), "booking", 200)["data"].(map[string]any)
+	id := booking["id"].(string)
+	h.post("appointments/"+id+"/cancel", `{"version":1,"reason":"cancel"}`, "cancel", 200)
+	// The cancelled booking frees its day, and the guardian requests it.
+	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
+	requireBookingLimit(t, h, "POST", "appointments/"+id+"/restore", `{"version":2}`, "restore", "patient_booking_request_same_day")
+	// Once the request is no longer pending, the booking may be restored.
+	if _, err := h.db.Exec(`UPDATE booking_requests SET status='cancelled' WHERE id=?`, request["id"]); err != nil {
+		t.Fatal(err)
+	}
+	h.post("appointments/"+id+"/restore", `{"version":2}`, "restore-after-cancel", 200)
+}
+
 func TestWalkInRejectedWhenRequestPendingToday(t *testing.T) {
 	h := bookingRequestHarness(t)
 	request := createBookingRequest(t, h, "p", "2026-10-06T13:00:00+03:00", "request")
@@ -613,4 +629,73 @@ func TestStoppedBookingsStillAllowApprovingGuardianRequests(t *testing.T) {
 	}
 	// New reception bookings stay stopped.
 	requireBookingLimit(t, h, "POST", "appointments", patientBookingBody("q", "2026-10-08"), "new", "booking_disabled")
+}
+
+func TestGuardianBookingRequestHistoryReversesOrder(t *testing.T) {
+	h := bookingRequestHarness(t)
+	cancelRequest := func(start, key string) string {
+		t.Helper()
+		req := createBookingRequest(t, h, "p", start, key)
+		id := req["id"].(string)
+		code, out := h.call("guardian", "POST", "booking-requests/"+id+"/cancel", `{"version":1,"reason":"Changed plans"}`, key+"-cancel")
+		if code != 200 {
+			t.Fatalf("cancel %s: %d %v", id, code, out)
+		}
+		return id
+	}
+	r1 := cancelRequest("2026-10-06T13:00:00+03:00", "r1")
+	r2 := cancelRequest("2026-10-07T13:00:00+03:00", "r2")
+	r3 := cancelRequest("2026-10-08T13:00:00+03:00", "r3")
+	r4 := cancelRequest("2026-10-08T13:00:00+03:00", "r4")
+	r5 := cancelRequest("2026-10-09T13:00:00+03:00", "r5")
+	r6Req := createBookingRequest(t, h, "p", "2026-10-10T13:00:00+03:00", "r6")
+	r6 := r6Req["id"].(string)
+	h.post("booking-requests/"+r6+"/approve", `{"version":1}`, "r6-approve", 200)
+
+	pLate := createBookingRequest(t, h, "p", "2026-10-12T13:00:00+03:00", "pLate")["id"].(string)
+	pEarly := createBookingRequest(t, h, "p", "2026-10-11T13:00:00+03:00", "pEarly")["id"].(string)
+
+	sameDayFirst, sameDaySecond := r3, r4
+	if r4 > r3 {
+		sameDayFirst, sameDaySecond = r4, r3
+	}
+	requestIDs := func(items []any) []string {
+		ids := make([]string, len(items))
+		for i, item := range items {
+			ids[i] = item.(map[string]any)["id"].(string)
+		}
+		return ids
+	}
+
+	code, out := h.call("guardian", "GET", "booking-requests?status=history&limit=5&offset=0", "", "")
+	if code != 200 {
+		t.Fatalf("history page 1: %d %v", code, out)
+	}
+	page1 := out["data"].(map[string]any)
+	gotPage1 := requestIDs(page1["requests"].([]any))
+	wantPage1 := []string{r6, r5, sameDayFirst, sameDaySecond, r2}
+	if page1["total"] != float64(6) || !slices.Equal(gotPage1, wantPage1) {
+		t.Fatalf("history page 1 = total %v ids %v, want total 6 ids %v", page1["total"], gotPage1, wantPage1)
+	}
+
+	code, out = h.call("guardian", "GET", "booking-requests?status=history&limit=5&offset=5", "", "")
+	if code != 200 {
+		t.Fatalf("history page 2: %d %v", code, out)
+	}
+	page2 := out["data"].(map[string]any)
+	gotPage2 := requestIDs(page2["requests"].([]any))
+	wantPage2 := []string{r1}
+	if page2["total"] != float64(6) || !slices.Equal(gotPage2, wantPage2) {
+		t.Fatalf("history page 2 = total %v ids %v, want total 6 ids %v", page2["total"], gotPage2, wantPage2)
+	}
+
+	code, out = h.call("guardian", "GET", "booking-requests?status=pending&limit=25", "", "")
+	if code != 200 {
+		t.Fatalf("pending requests: %d %v", code, out)
+	}
+	gotPending := requestIDs(out["data"].([]any))
+	wantPending := []string{pEarly, pLate}
+	if !slices.Equal(gotPending, wantPending) {
+		t.Fatalf("pending order = %v, want %v", gotPending, wantPending)
+	}
 }

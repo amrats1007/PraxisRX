@@ -397,3 +397,50 @@ func (s Schedule) Configured(id string) bool {
 	_, ok := s.ConfiguredType(id)
 	return ok
 }
+
+// HasWorkingHours reports whether weekly opening periods were saved.
+func (s Schedule) HasWorkingHours() bool {
+	return len(s.WeeklyHours) > 0 || len(s.Days) > 0 && s.Opens != "" && s.Closes != ""
+}
+
+// MessagingWindow reports whether now falls inside the clinic's opening periods
+// in Cairo time, treating holidays as closed days, and the next instant the
+// answer changes. A zero changesAt means no change within the next eight days.
+func (s Schedule) MessagingWindow(now time.Time) (open bool, changesAt time.Time) {
+	loc := workday.Location()
+	local := now.In(loc)
+	type period struct{ open, close time.Time }
+	var periods []period
+	for offset := 0; offset <= 8; offset++ {
+		// Noon arithmetic keeps the civil date stable across DST changes.
+		date := time.Date(local.Year(), local.Month(), local.Day()+offset, 12, 0, 0, 0, loc)
+		if s.HolidayCalendar != nil && len(s.HolidayCalendar.Entries) > 0 {
+			if result, err := s.HolidayCalendar.Evaluate(date.Format("2006-01-02")); err == nil && result.Holiday {
+				continue
+			}
+		}
+		at := func(value string) time.Time {
+			minutes := clockMinutes(value)
+			return time.Date(date.Year(), date.Month(), date.Day(), minutes/60, minutes%60, 0, 0, loc)
+		}
+		for _, hours := range s.HoursForDay(date.Weekday()) {
+			periods = append(periods, period{at(hours.Opens), at(hours.Closes)})
+		}
+	}
+	for i, p := range periods {
+		if !now.Before(p.open) && now.Before(p.close) {
+			end := p.close
+			// Adjacent periods (for example across midnight) stay open.
+			for j := i + 1; j < len(periods) && !periods[j].open.After(end); j++ {
+				if periods[j].close.After(end) {
+					end = periods[j].close
+				}
+			}
+			return true, end
+		}
+		if p.open.After(now) {
+			return false, p.open
+		}
+	}
+	return false, time.Time{}
+}

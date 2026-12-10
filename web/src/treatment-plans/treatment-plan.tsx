@@ -417,6 +417,9 @@ export function TreatmentPlan({
         )}
         {showPrint && printURL && (
           <iframe
+            // A fresh frame per print: Chrome ignores repeated scripted
+            // print() calls from one frame, so reusing it blocks reprints.
+            key={printURL}
             title={ar ? "ملف طباعة خطة العلاج" : "Treatment Plan Print Output"}
             className="prescription-print-frame"
             src={printURL}

@@ -260,7 +260,10 @@
 }
 .file-medical-data-vaccine-name {
   display: block;
-  font-weight: 600;
+  color: var(--text);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  line-height: var(--line-body);
 }
 /* Same as the results screen's test details: muted text, bold labels, a
    spaced "·" between pairs, and a pair never split across lines. */

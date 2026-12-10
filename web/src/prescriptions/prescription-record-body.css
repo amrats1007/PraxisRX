@@ -69,7 +69,10 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
 }
+/* Each separator sits in the gap before its detail, and the row clips at its
+   edges, so a detail that starts a wrapped line shows no "·" or leading space. */
 .record-body-prescription .prescription-requested-tests li > dl {
+  overflow-x: clip;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -80,6 +83,7 @@
   line-height: var(--line-label);
 }
 .record-body-prescription .prescription-requested-tests li > dl > div {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -90,7 +94,12 @@
 }
 .prescription-requested-tests li > dl > div + div::before {
   content: "·";
-  margin-inline-end: 6px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 100%;
+  inline-size: 12px;
+  margin: 0;
+  text-align: center;
   color: var(--muted);
 }
 .prescription-requested-tests dt {

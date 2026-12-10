@@ -97,8 +97,7 @@ export function ClinicalVisitTestRequest({
     <Card>
       <div className="clinical-current-test-request-heading">
         <dl className="clinical-ordered-test-meta clinical-current-test-meta">
-          <div>
-            <dt>{ar ? "الفحص:" : "Test:"}</dt>
+          <div className="clinical-ordered-test-name">
             <dd>
               <h4 dir="auto">{order.name}</h4>
             </dd>

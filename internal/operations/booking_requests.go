@@ -311,7 +311,11 @@ func (s *Service) bookingRequests(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	args = append(args, limit+1, offset)
-	cursor, err := tx.QueryContext(r.Context(), bookingRequestSelect+" WHERE "+where+" ORDER BY r.start_at,r.id LIMIT ? OFFSET ?", args...)
+	orderBy := "r.start_at,r.id"
+	if history {
+		orderBy = "r.start_at DESC,r.id DESC"
+	}
+	cursor, err := tx.QueryContext(r.Context(), bookingRequestSelect+" WHERE "+where+" ORDER BY "+orderBy+" LIMIT ? OFFSET ?", args...)
 	if err != nil {
 		core.Fail(w, r, err)
 		return

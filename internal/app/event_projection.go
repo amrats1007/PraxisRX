@@ -32,6 +32,12 @@ func (a *App) projectEventWithApplications(ctx context.Context, user core.Actor,
 		event.Resource = "notifications"
 		return event, user.ID != "" && (user.Portal == "staff" || user.Portal == "guardian"), nil
 	}
+	if event.Action == "messaging.policy.changed" {
+		// Administration changed what guardian messaging allows; open
+		// conversations refetch their policy through the authorized routes.
+		event.Resource = "messages"
+		return event, user.ID != "" && (user.Portal == "guardian" || user.Portal == "staff" && core.MessagingLevel(user) >= 1), nil
+	}
 	if event.Action == "holiday.calendar.changed" {
 		event.Resource = "availability"
 		return event, user.Portal == "guardian" || (user.Portal == "staff" && core.CanAny(user, core.ReadPermissionEntry(core.HolidayAvailabilityPermissions))), nil

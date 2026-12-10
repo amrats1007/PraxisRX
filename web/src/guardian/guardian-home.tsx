@@ -308,7 +308,7 @@ export function GuardianHome({
         <div className="guardian-welcome-text">
           <span className="guardian-kicker">
             <ShieldCheck size={16} aria-hidden="true" />
-            {arabic ? "رعاية متصلة بعيادتك" : "Connected to Your Clinic"}
+            {arabic ? "متابعة آمنة مع العيادة" : "Connected to Your Clinic"}
           </span>
           <h2 id="guardian-welcome-title">
             {greeting}

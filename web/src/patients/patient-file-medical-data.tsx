@@ -280,8 +280,8 @@ function PatientVaccinations({
     const previewContent = parts.length ? (
       <>
         {name && (
-          <span className="file-medical-data-vaccine-name" dir="auto">
-            {name}
+          <span className="file-medical-data-vaccine-name">
+            <bdi>{name}</bdi>
           </span>
         )}
         {details.length > 0 && (

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { HeartPulse, ShieldAlert } from "lucide-react";
 import { type Row } from "../shared/api";
 import { emptyDataText, isEmptyDataText } from "../shared/i18n";
@@ -248,7 +249,16 @@ export function ClinicalHistorySummary({
                 ))}
               </div>
             }
-          />
+          >
+            {names.length > 0
+              ? names.map((name, index) => (
+                  <Fragment key={name}>
+                    {index > 0 && " · "}
+                    <bdi dir="auto">{name}</bdi>
+                  </Fragment>
+                ))
+              : undefined}
+          </ClinicalSummaryValue>
           <State resource={resource}>{null}</State>
         </div>
       )}

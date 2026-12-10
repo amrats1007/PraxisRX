@@ -95,17 +95,10 @@ export function GuardianRequestedTest({
     <ResultHistoryCard
       external
       visitSymbol={ar ? "<" : ">"}
-      title={
-        <>
-          <span className="external-result-title-label">
-            {ar ? "الفحص:" : "Test:"}
-          </span>{" "}
-          <bdi dir="auto">{order.name || "—"}</bdi>
-        </>
-      }
+      title={<bdi dir="auto">{order.name || "—"}</bdi>}
       meta={
         <span className="external-result-summary">
-          <span>
+          <span className="external-result-category">
             {ar ? "الفئة: " : "Category: "}
             <bdi dir="auto">
               {investigationCategoryLabel(order.category || "other", ar)}

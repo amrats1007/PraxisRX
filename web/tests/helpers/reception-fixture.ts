@@ -69,6 +69,7 @@ export async function receptionFixture(
     applicationScopes,
     appointmentRows,
     workflowMode,
+    messagesSummary,
   }: {
     permissions: string[];
     lang?: string;
@@ -81,6 +82,7 @@ export async function receptionFixture(
     applicationScopes?: Record<string, Record<string, number>>;
     appointmentRows?: any[];
     workflowMode?: "separate" | "combined";
+    messagesSummary?: { unread: number; awaiting: number };
   },
 ) {
   await page.addInitScript(
@@ -157,6 +159,9 @@ export async function receptionFixture(
   };
   let conflict = false;
   let appointmentHasMore = false;
+  let messageSummary = messagesSummary
+    ? { ...messagesSummary }
+    : { unread: 0, awaiting: 0 };
   await page.route("**/api/v1/**", async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
@@ -288,6 +293,7 @@ export async function receptionFixture(
     else if (path.endsWith("/register")) data = null;
     else if (path.endsWith("/preparation")) data = { visit: day.rows[0] };
     else if (path.endsWith("/financial-summary")) data = {};
+    else if (path.endsWith("/staff/messages/summary")) data = messageSummary;
     await route.fulfill({
       json: { data },
       headers: {
@@ -319,6 +325,9 @@ export async function receptionFixture(
       socket?.close({ code: 1012, reason: "Synthetic restart" }),
     setDay: (value: any) => {
       day = value;
+    },
+    setMessagesSummary: (value: { unread: number; awaiting: number }) => {
+      messageSummary = value;
     },
     day: () => day,
     preferences: () => structuredClone(prefs),

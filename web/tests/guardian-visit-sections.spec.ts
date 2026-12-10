@@ -402,7 +402,7 @@ for (const lang of ["ar", "en"] as const) {
       .locator("details")
       .filter({ hasText: "Sentinel ESR" });
     await expect(
-      cbc.getByRole("heading", { name: /Sentinel CBC/ }),
+      cbc.getByRole("heading", { name: "Sentinel CBC", exact: true }),
     ).toBeVisible();
     await expect(
       requested.getByText("Sentinel test notes", { exact: true }),
@@ -493,5 +493,91 @@ for (const lang of ["ar", "en"] as const) {
           : /Other Medical Records|Visit Charges|Test Results/,
       }),
     ).toHaveCount(0);
+  });
+
+  test(`${lang} guardian requested tests show test names without a test label prefix`, async ({
+    page,
+  }) => {
+    const ar = lang === "ar";
+    await guardianWorkspaceFixture(page, { lang });
+    await page.route("**/api/v1/guardian/visits?**", (route) =>
+      route.fulfill({ json: { data: [visit] } }),
+    );
+    await page.route("**/api/v1/guardian/test-orders?**", (route) => {
+      const requested =
+        new URL(route.request().url()).searchParams.get("requested") === "1";
+      return route.fulfill({
+        json: {
+          data: requested
+            ? [
+                {
+                  id: "crp",
+                  patientId: visit.patientId,
+                  visitId: visit.id,
+                  name: "Sentinel CRP",
+                  category: "laboratory",
+                  instructions: "Sentinel resulted notes",
+                  status: "resulted",
+                  result: { text: "CRP normal" },
+                  createdAt: "2026-10-12T08:11:00Z",
+                },
+                {
+                  id: "esr",
+                  patientId: visit.patientId,
+                  visitId: visit.id,
+                  name: "Sentinel ESR",
+                  category: "laboratory",
+                  instructions: "Sentinel pending notes",
+                  status: "ordered",
+                  createdAt: "2026-10-12T08:12:00Z",
+                },
+                {
+                  id: "cbc",
+                  patientId: visit.patientId,
+                  visitId: visit.id,
+                  name: "Sentinel CBC",
+                  category: "laboratory",
+                  instructions: "Sentinel submitted notes",
+                  status: "ordered",
+                  guardianResultSubmitted: true,
+                  guardianResultRevision: "rev-1",
+                  guardianReportedResult: "Guardian submitted result",
+                  guardianResultAttachments: [],
+                  createdAt: "2026-10-12T08:13:00Z",
+                },
+              ]
+            : [],
+        },
+      });
+    });
+    await page.goto("/guardian/visits");
+    await page
+      .getByRole("button", { name: ar ? /^تفاصيل زيارة / : /^Visit Details / })
+      .click();
+
+    const requested = page.locator(".guardian-visit-section").filter({
+      has: page.locator(".guardian-visit-section-title", {
+        hasText: ar ? "الفحوصات المطلوبة" : "Requested Tests",
+      }),
+    });
+    for (const name of ["Sentinel CRP", "Sentinel ESR", "Sentinel CBC"]) {
+      const card = requested.locator("details").filter({ hasText: name });
+      await expect(
+        card.getByRole("heading", { name, exact: true }),
+      ).toBeVisible();
+    }
+    await expect(requested).not.toContainText(ar ? "الفحص:" : "Test:");
+    expect(
+      await requested
+        .locator(".external-result-category")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => getComputedStyle(node, "::before").content),
+        ),
+    ).toEqual(['"·"', '"·"']);
+    const crp = requested
+      .locator("details")
+      .filter({ hasText: "Sentinel CRP" });
+    await crp.locator("summary").click();
+    await expect(crp.getByText("CRP normal", { exact: true })).toBeVisible();
   });
 }

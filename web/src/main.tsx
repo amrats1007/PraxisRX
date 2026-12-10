@@ -622,6 +622,7 @@ function App() {
           staffOrigin: data.staffOrigin,
           guardianOrigin: data.guardianOrigin,
           guardianPortalEnabled: data.guardianPortalEnabled === true,
+          guardianMessagesEnabled: data.guardianMessagesEnabled !== false,
           policies: data.policies,
         });
         if (

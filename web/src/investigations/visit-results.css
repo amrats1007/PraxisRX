@@ -208,6 +208,7 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 2px 12px;
+  overflow-x: clip;
 }
 .external-result-card .visit-result-name > h4 {
   margin: 0;
@@ -223,9 +224,6 @@
   > .visit-results-meta
   > .external-result-summary {
   display: contents;
-}
-.external-result-title-label {
-  font-weight: 400;
 }
 .external-result-heading-actions {
   flex-shrink: 0;
@@ -270,7 +268,10 @@
     grid-column: 3;
   }
 }
+/* Each separator sits in the gap before its detail, and the row clips at its
+   edges, so a detail that starts a wrapped line shows no "·" or leading space. */
 .external-result-summary {
+  overflow-x: clip;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -279,12 +280,18 @@
   font-size: var(--font-size-label);
 }
 .external-result-summary > span {
+  position: relative;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .external-result-summary > :is(.external-result-category, span + span)::before {
   content: "\00b7";
-  margin-inline-end: 12px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 100%;
+  inline-size: 12px;
+  margin: 0;
+  text-align: center;
 }
 .external-result-summary .external-result-preview {
   overflow: hidden;

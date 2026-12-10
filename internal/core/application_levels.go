@@ -325,8 +325,19 @@ func ApplyApplicationAccess(ctx context.Context, q AccessQueryer, a *Actor) erro
 		if err != nil {
 			return err
 		}
+		messaging, err := ReadGuardianMessaging(ctx, q)
+		if err != nil {
+			return err
+		}
+		levels := make(map[string]int, len(role.Levels))
+		for id, level := range role.Levels {
+			levels[id] = level
+		}
+		if messaging.Mode == GuardianMessagingDisabled {
+			levels["guardian-messages"] = 0
+		}
 		a.Permissions = []string{}
-		a.ApplicationLevels = role.Levels
+		a.ApplicationLevels = levels
 		return nil
 	}
 	if a.Portal != "staff" {
