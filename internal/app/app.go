@@ -216,6 +216,9 @@ func (a *App) ensureDefaultPolicies(ctx context.Context) error {
 func (a *App) Close() error {
 	a.internet.Close()
 	a.cancel()
+	if a.Backup != nil {
+		a.Backup.Close()
+	}
 	err := a.Engine.DB.Close()
 	lockErr := a.instance.Close()
 	if err != nil {
@@ -388,7 +391,7 @@ func (a *App) Background(ctx context.Context) {
 	ticker := time.NewTicker(15 * time.Minute)
 	defer ticker.Stop()
 	runBackupSchedule(ctx, ticker.C, func() bool { return a.updateWorkAllowed() && a.Backup.Ready() }, a.updateWriter(func(ctx context.Context) error {
-		_, err := a.Backup.Snapshot(ctx)
+		_, err := a.Backup.SnapshotIfChanged(ctx)
 		return err
 	}), a.updateWriter(func(ctx context.Context) error {
 		client, err := a.cloud(ctx)

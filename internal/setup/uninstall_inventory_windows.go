@@ -56,7 +56,7 @@ func uninstallOwnedObject(p Plan, e platform.UninstallEntry) bool {
 		if e.Directory {
 			return r == "." || r == "snapshots" || r == "objects"
 		}
-		return r == ".praxisrx-owner" || r == "catalog.enc" || match(`snapshots/`+uninstallUUID+`\.enc|objects/[0-9a-f]{64}\.blob|catalog\.enc\.`+uninstallUUID+`\.tmp`, r)
+		return r == ".praxisrx-owner" || r == "catalog.enc" || r == "cloud.enc" || match(`snapshots/`+uninstallUUID+`\.enc|objects/[0-9a-f]{64}\.blob|(?:catalog|cloud)\.enc\.`+uninstallUUID+`\.tmp`, r)
 	}
 	if r, ok := rel(p.Runtime.StateDir); ok {
 		if e.Directory {

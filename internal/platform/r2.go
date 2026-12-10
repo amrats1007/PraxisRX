@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -142,6 +141,44 @@ func (r *R2) uploadObject(ctx context.Context, path, key string) error {
 	}
 	return nil
 }
+
+// deleteObject removes one object. A missing object counts as removed.
+func (r *R2) deleteObject(ctx context.Context, key string) error {
+	if !r.Enabled() {
+		return ErrCloudDisabled
+	}
+	u := *r.endpoint
+	u.Path = "/" + r.config.Bucket + "/" + key
+	u.RawPath = ""
+	req, err := http.NewRequestWithContext(ctx, "DELETE", u.String(), nil)
+	if err != nil {
+		return err
+	}
+	empty := sha256.Sum256(nil)
+	payloadHash := hex.EncodeToString(empty[:])
+	stamp := time.Now().UTC()
+	req.Header.Set("x-amz-date", stamp.Format("20060102T150405Z"))
+	req.Header.Set("x-amz-content-sha256", payloadHash)
+	signR2(req, r.config.AccessKey, r.config.SecretKey, payloadHash, stamp)
+	response, err := r.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("cloud transport failed")
+	}
+	defer response.Body.Close()
+	io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
+	if response.StatusCode == http.StatusNotFound || (response.StatusCode >= 200 && response.StatusCode < 300) {
+		return nil
+	}
+	return fmt.Errorf("cloud delete rejected with status %d", response.StatusCode)
+}
+
+// target identifies the bucket without credentials, so a changed endpoint or
+// bucket starts a fresh upload record instead of trusting the old one.
+func (r *R2) target() string {
+	h := sha256.Sum256([]byte(r.endpoint.String() + "\n" + r.config.Bucket))
+	return hex.EncodeToString(h[:])
+}
+
 func signR2(req *http.Request, access, secret, payloadHash string, stamp time.Time) {
 	day := stamp.Format("20060102")
 	scope := day + "/auto/s3/aws4_request"
@@ -161,53 +198,4 @@ func hmacSHA(key []byte, text string) []byte {
 	h := hmac.New(sha256.New, key)
 	h.Write([]byte(text))
 	return h.Sum(nil)
-}
-
-// UploadR2 uploads all objects and the encrypted snapshot manifest before its recovery envelope.
-// Successful objects are addressed by ciphertext hash; a failed call can safely be retried later.
-func (b *Backup) UploadR2(ctx context.Context, r *R2) (err error) {
-	if !r.Enabled() {
-		b.cloudEnabled.Store(false)
-		return ErrCloudDisabled
-	}
-	b.cloudEnabled.Store(true)
-	defer func() {
-		b.state.Lock()
-		defer b.state.Unlock()
-		if err != nil {
-			b.lastCloudError = "cloud_upload_failed"
-		} else {
-			b.lastCloudError = ""
-			b.lastCloudSuccess = b.e.Now()
-		}
-	}()
-	b.mu.Lock()
-	if !b.Ready() || len(b.catalog) == 0 {
-		b.mu.Unlock()
-		return fmt.Errorf("local snapshot required")
-	}
-	meta := b.catalog[0]
-	for _, m := range b.catalog {
-		if m.CreatedAt > meta.CreatedAt {
-			meta = m
-		}
-	}
-	// The immutable objects may be uploaded without holding the local snapshot
-	// lock. Retention can remove an older object during an upload; that produces
-	// a retryable cloud failure instead of stopping mandatory local backups.
-	objects := make(map[string]string, len(meta.Objects))
-	for key, hash := range meta.Objects {
-		objects[key] = hash
-	}
-	meta.Objects = objects
-	b.mu.Unlock()
-	for _, hash := range meta.Objects {
-		if err := r.uploadObject(ctx, filepath.Join(b.repository, "objects", hash+".blob"), "objects/"+hash+".blob"); err != nil {
-			return err
-		}
-	}
-	if err := r.uploadObject(ctx, filepath.Join(b.repository, "snapshots", meta.ID+".enc"), "snapshots/"+meta.ID+".enc"); err != nil {
-		return err
-	}
-	return r.uploadObject(ctx, filepath.Join(b.v.StateDir(), "keys", "recovery.pkg"), "recovery/"+b.v.Fingerprint("recovery envelope v1")+".pkg")
 }

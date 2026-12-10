@@ -48,6 +48,14 @@ type Backup struct {
 	cloudEnabled          atomic.Bool
 	lastCloudSuccess      time.Time
 	lastCloudError        string
+	// Guarded by mu: change detection for scheduled snapshots.
+	watch      *changeWatch
+	baseline   int64
+	baselineOK bool
+	// Guarded by state: the last scheduled check that found nothing new.
+	lastUnchanged time.Time
+	// Guarded by mu: what this repository has placed in the configured bucket.
+	cloud cloudState
 }
 
 type backupCommandKey struct{}
@@ -159,6 +167,9 @@ func NewBackup(e *core.Engine, v *Vault, dataDir, repository string) (*Backup, e
 		} else if entries, e := os.ReadDir(filepath.Join(repo, "snapshots")); e != nil || len(entries) > 0 {
 			return nil, fmt.Errorf("backup catalog missing while snapshots exist")
 		}
+		if e := b.loadCloudState(); e != nil {
+			return nil, e
+		}
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
@@ -185,13 +196,37 @@ func (b *Backup) Status() map[string]any {
 		bound = core.Time(b.lastSnapshotNotBefore)
 		boundKind = "not_before"
 	}
-	return map[string]any{"ready": b.Ready(), "lastSuccess": last, "lastSnapshotNotBefore": bound, "recoveryPointBound": boundKind, "stale": b.lastSuccess.IsZero() || b.e.Now().Sub(b.lastSuccess) > 30*time.Minute, "error": b.lastError, "repositoryConfigured": true, "cloudEnabled": b.cloudEnabled.Load(), "lastCloudSuccess": cloudLast, "cloudError": b.lastCloudError}
+	// A check that proved the newest snapshot still current keeps it fresh.
+	checked, unchanged := b.lastSuccess, ""
+	if !b.lastUnchanged.IsZero() && !b.lastSuccess.IsZero() && b.lastUnchanged.After(b.lastSuccess) {
+		checked = b.lastUnchanged
+		unchanged = core.Time(b.lastUnchanged)
+	}
+	return map[string]any{"ready": b.Ready(), "lastSuccess": last, "lastUnchangedCheck": unchanged, "lastSnapshotNotBefore": bound, "recoveryPointBound": boundKind, "stale": checked.IsZero() || b.e.Now().Sub(checked) > 30*time.Minute, "error": b.lastError, "repositoryConfigured": true, "cloudEnabled": b.cloudEnabled.Load(), "lastCloudSuccess": cloudLast, "cloudError": b.lastCloudError}
 }
 func (b *Backup) Snapshot(ctx context.Context) (id string, err error) {
-	return b.snapshot(ctx, false)
+	return b.snapshot(ctx, false, false)
 }
 
-func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err error) {
+// SnapshotIfChanged is the scheduled form of Snapshot. It returns an empty id,
+// without writing anything, while the database is unchanged since the newest
+// published snapshot and that snapshot is younger than unchangedSnapshotLimit.
+func (b *Backup) SnapshotIfChanged(ctx context.Context) (id string, err error) {
+	return b.snapshot(ctx, false, true)
+}
+
+// Close releases the change watch connection.
+func (b *Backup) Close() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.watch != nil {
+		b.watch.close()
+		b.watch = nil
+	}
+	b.baselineOK = false
+}
+
+func (b *Backup) snapshot(ctx context.Context, exporting, onlyIfChanged bool) (id string, err error) {
 	commandAction := "backup.snapshot"
 	if exporting && core.ActorFrom(ctx).ApplicationLevels != nil {
 		commandAction = "backup.export.snapshot"
@@ -232,6 +267,21 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 	}
 	if !b.Ready() {
 		return "", fmt.Errorf("portable recovery setup required")
+	}
+	var before int64
+	watched := false
+	if onlyIfChanged {
+		if b.unchangedSinceLastSnapshot(ctx) {
+			b.state.Lock()
+			b.lastUnchanged = b.e.Now()
+			b.lastError = ""
+			b.state.Unlock()
+			return "", nil
+		}
+		// Read before VACUUM INTO starts its read transaction: any commit after
+		// this point either is in the snapshot or changes the version again.
+		b.baselineOK = false
+		before, watched = b.currentVersion(ctx)
 	}
 	defer func() {
 		b.state.Lock()
@@ -456,10 +506,41 @@ func (b *Backup) snapshot(ctx context.Context, exporting bool) (id string, err e
 	if commandKey == "" {
 		commandKey = id
 	}
-	_, err = b.e.Command(ctx, actor, commandKey, commandAction, "clinic", map[string]any{}, func(tx *sql.Tx) (any, error) {
-		_, e := tx.ExecContext(ctx, "INSERT INTO backups(id,path,hash,status,created_at,detail) VALUES(?,?,?,'complete',?,'encrypted consistent SQLite snapshot and referenced blobs')", id, destination, hash, meta.CreatedAt)
-		return map[string]string{"id": id}, e
-	})
+	const recordBackup = "INSERT INTO backups(id,path,hash,status,created_at,detail) VALUES(?,?,?,'complete',?,'encrypted consistent SQLite snapshot and referenced blobs')"
+	if onlyIfChanged {
+		// A scheduled snapshot records its history row and audit row without a
+		// command receipt or outbox event. An event would make every connected
+		// session advance its notification cursor, which is itself a change and
+		// would force another snapshot on every run.
+		err = b.e.WithWriterLock(ctx, func() error {
+			current, ok := b.currentVersion(ctx)
+			clean := watched && ok && current == before
+			tx, e := b.e.DB.BeginTx(ctx, nil)
+			if e != nil {
+				return e
+			}
+			defer tx.Rollback()
+			if _, e = tx.ExecContext(ctx, recordBackup, id, destination, hash, meta.CreatedAt); e != nil {
+				return e
+			}
+			if _, e = tx.ExecContext(ctx, "INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES(?,?,?,?,?,?)", core.ID(), actor.ID, commandAction, "clinic", meta.CreatedAt, core.RequestID(ctx)); e != nil {
+				return e
+			}
+			if e = tx.Commit(); e != nil {
+				return e
+			}
+			// Still under the writer lock: only this commit separates the two reads.
+			if after, ok := b.currentVersion(ctx); clean && ok {
+				b.baseline, b.baselineOK = after, true
+			}
+			return nil
+		})
+	} else {
+		_, err = b.e.Command(ctx, actor, commandKey, commandAction, "clinic", map[string]any{}, func(tx *sql.Tx) (any, error) {
+			_, e := tx.ExecContext(ctx, recordBackup, id, destination, hash, meta.CreatedAt)
+			return map[string]string{"id": id}, e
+		})
+	}
 	if err != nil {
 		return "", err
 	}
@@ -556,24 +637,18 @@ func atomicFile(path string, b []byte) error {
 func (b *Backup) retain() error {
 	sort.Slice(b.catalog, func(i, j int) bool { return b.catalog[i].CreatedAt > b.catalog[j].CreatedAt })
 	keep := []backupMeta{}
-	days, months := map[string]bool{}, map[string]bool{}
-	now := b.e.Now()
 	removed := []backupMeta{}
-	for _, m := range b.catalog {
+	stamps := make([]time.Time, len(b.catalog))
+	for i, m := range b.catalog {
 		stamp, err := time.Parse(time.RFC3339Nano, m.CreatedAt)
 		if err != nil {
 			return ErrIntegrity
 		}
-		day, month := stamp.Format("2006-01-02"), stamp.Format("2006-01")
-		daily := !days[day] && len(days) < 30
-		monthly := !months[month] && len(months) < 12
-		if daily {
-			days[day] = true
-		}
-		if monthly {
-			months[month] = true
-		}
-		if now.Sub(stamp) <= 48*time.Hour || daily || monthly {
+		stamps[i] = stamp
+	}
+	plan := retentionPlan(stamps, b.e.Now())
+	for i, m := range b.catalog {
+		if plan[i] {
 			keep = append(keep, m)
 		} else {
 			removed = append(removed, m)
@@ -629,7 +704,7 @@ func validHash(s string) bool {
 	return err == nil && len(b) == 32 && s == strings.ToLower(s)
 }
 func (b *Backup) Export(ctx context.Context, w io.Writer) error {
-	id, err := b.snapshot(ctx, true)
+	id, err := b.snapshot(ctx, true, false)
 	if err != nil {
 		return err
 	}

@@ -43,6 +43,16 @@ func (g *writerGate) Lock(ctx context.Context) error {
 }
 func (g *writerGate) Unlock() { <-g.held }
 
+// WithWriterLock runs fn while no Command, Exec, WriteTransaction or read audit
+// can commit. fn may write through e.DB directly but must not call those methods.
+func (e *Engine) WithWriterLock(ctx context.Context, fn func() error) error {
+	if err := e.mu.Lock(ctx); err != nil {
+		return err
+	}
+	defer e.mu.Unlock()
+	return fn()
+}
+
 type WriterStats struct {
 	Waiting          int64   `json:"waiting"`
 	WaitCount        uint64  `json:"waitCount"`
