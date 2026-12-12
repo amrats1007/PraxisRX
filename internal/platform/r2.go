@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -154,33 +155,90 @@ func (r *R2) deleteObject(ctx context.Context, key string) error {
 	return fmt.Errorf("cloud delete rejected with status %d", status)
 }
 
-// hasObject reports whether the bucket holds key. Any answer other than
-// present or missing is an error, so an outage never looks like data loss.
-func (r *R2) hasObject(ctx context.Context, key string) (bool, error) {
-	status, err := r.emptyRequest(ctx, "HEAD", key)
-	if err != nil {
-		return false, err
+// Bounds for one bucket listing: a page holds at most 1000 keys, so 4 MiB is
+// ample, and 1000 pages cover a million objects.
+const (
+	cloudListPageLimit = 4 << 20
+	cloudListMaxPages  = 1000
+)
+
+// listObjects returns every key under prefix, a thousand per request
+// (ListObjectsV2). Any failure returns an error, never a partial answer, so an
+// outage never looks like data loss.
+func (r *R2) listObjects(ctx context.Context, prefix string) (map[string]bool, error) {
+	keys := map[string]bool{}
+	token := ""
+	for page := 0; page < cloudListMaxPages; page++ {
+		query := url.Values{"list-type": {"2"}, "prefix": {prefix}, "max-keys": {"1000"}}
+		if token != "" {
+			query.Set("continuation-token", token)
+		}
+		response, err := r.signedRequest(ctx, "GET", "", query)
+		if err != nil {
+			return nil, err
+		}
+		body, err := io.ReadAll(io.LimitReader(response.Body, cloudListPageLimit+1))
+		response.Body.Close()
+		if err != nil {
+			return nil, fmt.Errorf("cloud transport failed")
+		}
+		if response.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("cloud listing rejected with status %d", response.StatusCode)
+		}
+		if len(body) > cloudListPageLimit {
+			return nil, fmt.Errorf("cloud listing page too large")
+		}
+		var result struct {
+			IsTruncated           bool   `xml:"IsTruncated"`
+			NextContinuationToken string `xml:"NextContinuationToken"`
+			Contents              []struct {
+				Key string `xml:"Key"`
+			} `xml:"Contents"`
+		}
+		if xml.Unmarshal(body, &result) != nil {
+			return nil, fmt.Errorf("cloud listing unreadable")
+		}
+		for _, c := range result.Contents {
+			keys[c.Key] = true
+		}
+		if !result.IsTruncated {
+			return keys, nil
+		}
+		if result.NextContinuationToken == "" || result.NextContinuationToken == token {
+			return nil, fmt.Errorf("cloud listing did not advance")
+		}
+		token = result.NextContinuationToken
 	}
-	switch {
-	case status >= 200 && status < 300:
-		return true, nil
-	case status == http.StatusNotFound:
-		return false, nil
-	}
-	return false, fmt.Errorf("cloud check rejected with status %d", status)
+	return nil, fmt.Errorf("cloud listing exceeded %d pages", cloudListMaxPages)
 }
 
 // emptyRequest sends one signed request without a body and returns its status.
 func (r *R2) emptyRequest(ctx context.Context, method, key string) (int, error) {
-	if !r.Enabled() {
-		return 0, ErrCloudDisabled
-	}
-	u := *r.endpoint
-	u.Path = "/" + r.config.Bucket + "/" + key
-	u.RawPath = ""
-	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+	response, err := r.signedRequest(ctx, method, key, nil)
 	if err != nil {
 		return 0, err
+	}
+	defer response.Body.Close()
+	io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
+	return response.StatusCode, nil
+}
+
+// signedRequest sends one signed request without a body to key in the bucket,
+// or to the bucket itself when key is empty. The caller closes the body.
+func (r *R2) signedRequest(ctx context.Context, method, key string, query url.Values) (*http.Response, error) {
+	if !r.Enabled() {
+		return nil, ErrCloudDisabled
+	}
+	u := *r.endpoint
+	u.Path = "/" + r.config.Bucket
+	if key != "" {
+		u.Path += "/" + key
+	}
+	u.RawPath = ""
+	u.RawQuery = query.Encode()
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+	if err != nil {
+		return nil, err
 	}
 	empty := sha256.Sum256(nil)
 	payloadHash := hex.EncodeToString(empty[:])
@@ -190,11 +248,9 @@ func (r *R2) emptyRequest(ctx context.Context, method, key string) (int, error) 
 	signR2(req, r.config.AccessKey, r.config.SecretKey, payloadHash, stamp)
 	response, err := r.client.Do(req)
 	if err != nil {
-		return 0, fmt.Errorf("cloud transport failed")
+		return nil, fmt.Errorf("cloud transport failed")
 	}
-	defer response.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
-	return response.StatusCode, nil
+	return response, nil
 }
 
 // target identifies the bucket without credentials, so a changed endpoint or

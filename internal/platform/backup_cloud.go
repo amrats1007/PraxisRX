@@ -16,8 +16,8 @@ import (
 // at least this much older. Snapshots between uploads stay local only.
 const cloudSnapshotInterval = 6 * time.Hour
 
-// Once a day, the upload that sends a snapshot first asks the bucket for every
-// object that snapshot needs, so an object removed remotely is sent again.
+// Once a day, the upload that sends a snapshot first lists the bucket's objects,
+// so an object removed remotely is sent again.
 const cloudVerifyInterval = 24 * time.Hour
 
 const cloudStateAAD = "PraxisRX backup cloud v1"
@@ -190,13 +190,18 @@ func (b *Backup) UploadR2(ctx context.Context, r *R2) (err error) {
 		b.state.Unlock()
 	} else {
 		if verify {
-			for _, hash := range recorded {
-				present, e := r.hasObject(ctx, "objects/"+hash+".blob")
-				if e != nil {
-					return e
-				}
-				if !present {
-					pending = append(pending, hash)
+			// One paged listing, a thousand keys per request, instead of one
+			// request per object. A failed listing proves nothing: the snapshot
+			// is still uploaded and the check runs again with the next one.
+			held, e := r.listObjects(ctx, "objects/")
+			if e != nil {
+				slog.Warn("cloud object check deferred", "code", "cloud_check_failed")
+				verify = false
+			} else {
+				for _, hash := range recorded {
+					if !held["objects/"+hash+".blob"] {
+						pending = append(pending, hash)
+					}
 				}
 			}
 		}

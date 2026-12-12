@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -317,30 +318,93 @@ func TestSkippedRunKeepsEarlierSnapshotError(t *testing.T) {
 	}
 }
 
-func TestCloudUploadResendsObjectsTheBucketLost(t *testing.T) {
-	var mu sync.Mutex
-	stored := map[string]bool{}
-	heads, puts := 0, 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		key := strings.TrimPrefix(r.URL.Path, "/bucket/")
-		switch r.Method {
-		case "PUT":
-			puts++
-			stored[key] = true
-		case "HEAD":
-			heads++
-			if !stored[key] {
-				w.WriteHeader(http.StatusNotFound)
-				return
+// fakeBucket answers PUT, DELETE and paged ListObjectsV2 like R2. Listings
+// return one key per page, so every check walks continuation tokens.
+type fakeBucket struct {
+	mu        sync.Mutex
+	stored    map[string]bool
+	lists     int
+	puts      int
+	failLists bool
+}
+
+func (f *fakeBucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.Method == "GET" && r.URL.Path == "/bucket" {
+		f.lists++
+		if f.failLists {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		q := r.URL.Query()
+		if q.Get("list-type") != "2" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		keys := []string{}
+		for key := range f.stored {
+			if strings.HasPrefix(key, q.Get("prefix")) {
+				keys = append(keys, key)
 			}
 		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer server.Close()
+		sort.Strings(keys)
+		start := 0
+		if token := q.Get("continuation-token"); token != "" {
+			start = sort.SearchStrings(keys, token)
+		}
+		page, next := keys[start:], ""
+		if len(page) > 1 {
+			next, page = page[1], page[:1]
+		}
+		var out strings.Builder
+		out.WriteString("<ListBucketResult>")
+		for _, key := range page {
+			out.WriteString("<Contents><Key>" + key + "</Key></Contents>")
+		}
+		if next != "" {
+			out.WriteString("<IsTruncated>true</IsTruncated><NextContinuationToken>" + next + "</NextContinuationToken>")
+		} else {
+			out.WriteString("<IsTruncated>false</IsTruncated>")
+		}
+		out.WriteString("</ListBucketResult>")
+		w.Write([]byte(out.String()))
+		return
+	}
+	key := strings.TrimPrefix(r.URL.Path, "/bucket/")
+	switch r.Method {
+	case "PUT":
+		f.puts++
+		f.stored[key] = true
+	case "DELETE":
+		delete(f.stored, key)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	case "HEAD":
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func (f *fakeBucket) count(prefix string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for key := range f.stored {
+		if strings.HasPrefix(key, prefix) {
+			n++
+		}
+	}
+	return n
+}
+
+func fakeBucketBackup(t *testing.T) (*Backup, *Vault, *R2, *fakeBucket, *testClock) {
+	t.Helper()
+	bucket := &fakeBucket{stored: map[string]bool{}}
+	server := httptest.NewServer(bucket)
+	t.Cleanup(server.Close)
 	b, v, _, _, clock, _, _ := reductionBackup(t)
-	ctx := context.Background()
 	cfg, err := ConfigureR2(v, R2Config{Enabled: true, Endpoint: server.URL, Bucket: "bucket", AccessKey: "test-access", SecretKey: "test-secret"})
 	if err != nil {
 		t.Fatal(err)
@@ -349,8 +413,16 @@ func TestCloudUploadResendsObjectsTheBucketLost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = v.Put([]byte("attachment")); err != nil {
-		t.Fatal(err)
+	return b, v, r2, bucket, clock
+}
+
+func TestCloudUploadResendsObjectsTheBucketLost(t *testing.T) {
+	b, v, r2, bucket, clock := fakeBucketBackup(t)
+	ctx := context.Background()
+	for _, body := range []string{"first attachment", "second attachment", "third attachment"} {
+		if _, err := v.Put([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	upload := func() {
 		t.Helper()
@@ -362,36 +434,94 @@ func TestCloudUploadResendsObjectsTheBucketLost(t *testing.T) {
 		}
 	}
 	upload()
-	mu.Lock()
+	bucket.mu.Lock()
 	lost := ""
-	for key := range stored {
+	for key := range bucket.stored {
 		if strings.HasPrefix(key, "objects/") {
 			lost = key
-			delete(stored, key)
+			delete(bucket.stored, key)
 			break
 		}
 	}
-	heads, puts = 0, 0
-	mu.Unlock()
-	if lost == "" {
-		t.Fatal("no object uploaded")
+	objects := len(b.cloud.Objects)
+	bucket.lists, bucket.puts = 0, 0
+	bucket.mu.Unlock()
+	if lost == "" || objects < 3 {
+		t.Fatalf("objects uploaded: %d", objects)
 	}
-	// The first due upload after the record exists verifies it.
+	// The first due upload after the record exists lists the bucket, walking
+	// every page, and sends the lost object again.
 	clock.advance(cloudSnapshotInterval)
 	upload()
-	mu.Lock()
-	if heads == 0 || !stored[lost] {
-		mu.Unlock()
-		t.Fatalf("lost object not resent: heads=%d puts=%d", heads, puts)
+	bucket.mu.Lock()
+	if !bucket.stored[lost] || bucket.lists != objects-1 {
+		bucket.mu.Unlock()
+		t.Fatalf("lost object not resent: lists=%d objects=%d", bucket.lists, objects)
 	}
-	heads = 0
-	mu.Unlock()
+	bucket.lists = 0
+	bucket.mu.Unlock()
 	// Within a day the next due upload trusts the fresh record.
 	clock.advance(cloudSnapshotInterval)
 	upload()
-	mu.Lock()
-	defer mu.Unlock()
-	if heads != 0 {
-		t.Fatalf("verified again within a day: %d", heads)
+	bucket.mu.Lock()
+	defer bucket.mu.Unlock()
+	if bucket.lists != 0 {
+		t.Fatalf("listed again within a day: %d", bucket.lists)
+	}
+}
+
+func TestCloudCheckFailureStillUploadsTheSnapshot(t *testing.T) {
+	b, v, r2, bucket, clock := fakeBucketBackup(t)
+	ctx := context.Background()
+	if _, err := v.Put([]byte("attachment")); err != nil {
+		t.Fatal(err)
+	}
+	upload := func() {
+		t.Helper()
+		if _, err := b.Snapshot(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.UploadR2(ctx, r2); err != nil {
+			t.Fatalf("a failed check stopped the upload: %v", err)
+		}
+	}
+	upload()
+	bucket.mu.Lock()
+	bucket.failLists = true
+	bucket.mu.Unlock()
+	clock.advance(cloudSnapshotInterval)
+	upload()
+	if bucket.count("snapshots/") != 2 || b.cloud.VerifiedAt != "" {
+		t.Fatalf("snapshots=%d verifiedAt=%q", bucket.count("snapshots/"), b.cloud.VerifiedAt)
+	}
+	// The check is not recorded as done, so the next due upload runs it.
+	bucket.mu.Lock()
+	bucket.failLists, bucket.lists = false, 0
+	bucket.mu.Unlock()
+	clock.advance(cloudSnapshotInterval)
+	upload()
+	bucket.mu.Lock()
+	defer bucket.mu.Unlock()
+	if bucket.lists == 0 || b.cloud.VerifiedAt == "" {
+		t.Fatalf("deferred check never ran: lists=%d", bucket.lists)
+	}
+}
+
+func TestCloudListingRejectsAStalledToken(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>same</NextContinuationToken></ListBucketResult>"))
+	}))
+	defer server.Close()
+	_, v, _, _, _, _, _ := reductionBackup(t)
+	cfg, err := ConfigureR2(v, R2Config{Enabled: true, Endpoint: server.URL, Bucket: "bucket", AccessKey: "a", SecretKey: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := NewR2(v, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = r2.listObjects(context.Background(), "objects/"); err == nil {
+		t.Fatal("a listing that never advances was accepted")
 	}
 }
