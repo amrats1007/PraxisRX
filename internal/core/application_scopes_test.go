@@ -31,6 +31,9 @@ func TestSettingsApplicationsSeparateSharedStorage(t *testing.T) {
 		{"growth standards", "growthStandards", `{"defaultReference":"who","defaultMetric":"weight","references":[]}`, `{"defaultReference":"cdc","defaultMetric":"weight","references":[]}`, []string{"growth-standards"}},
 		{"growth standards unchanged", "growthStandards", `{"references":[]}`, `{"references":[]}`, nil},
 		{"security", "security", `{}`, `{"sessionMinutes":30}`, []string{"security"}},
+		{"portal messages only", "security", `{"guardianPortalEnabled":true}`, `{"guardianPortalEnabled":true,"guardianMessages":{"mode":"readOnly"}}`, []string{"portal-messages"}},
+		{"security and portal messages", "security", `{"guardianPortalEnabled":false,"guardianMessages":{"mode":"enabled"}}`, `{"guardianPortalEnabled":true,"guardianMessages":{"mode":"disabled"}}`, []string{"portal-messages", "security"}},
+		{"unknown security field", "security", `{}`, `{"futureProperty":true}`, []string{"portal-messages", "security"}},
 		{"retired metrics have no application", "growth.optionalMetrics", `[]`, `["bmi"]`, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {

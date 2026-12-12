@@ -1,6 +1,7 @@
 import { useOperationFeedback } from "../shared/operation-feedback";
 import { useEffect, useId, useRef, useState } from "react";
 import { GripVertical, LoaderCircle, RefreshCw } from "lucide-react";
+import { ActionButton } from "../shared/action-button";
 import { ApiError } from "../shared/api";
 import { useApp } from "../shared/ui";
 import {
@@ -141,6 +142,7 @@ export function useReceptionListReorder(options: Options) {
     [error, setError, reportError, inlineError] = useOperationFeedback(),
     [message, setMessage] = useState(""),
     [selection, setSelection] = useState<Selection | null>(null),
+    [touchSelection, setTouchSelection] = useState(false),
     [, render] = useState(0);
   const [review, setReview] = useState<{
     snapshot: unknown;
@@ -211,6 +213,7 @@ export function useReceptionListReorder(options: Options) {
   const cancel = (announce = true) => {
     releasePointer();
     setSelection(null);
+    setTouchSelection(false);
     if (announce) setMessage(ar ? "أُلغي النقل." : "Move cancelled.");
   };
   useEffect(() => {
@@ -511,8 +514,18 @@ export function useReceptionListReorder(options: Options) {
                 index: options.rows.findIndex((item) => item.id === id),
               },
             );
-            if (event.clientY < 40) window.scrollBy(0, -16);
-            else if (event.clientY > innerHeight - 40) window.scrollBy(0, 16);
+            const headerBottom =
+              document
+                .querySelector<HTMLElement>(".system-header")
+                ?.getBoundingClientRect().bottom ?? 0;
+            const navTop =
+              document
+                .querySelector<HTMLElement>(".touch-nav")
+                ?.getBoundingClientRect().top ?? innerHeight;
+            const topEdge = Math.max(40, headerBottom + 24);
+            const bottomEdge = Math.min(innerHeight - 40, navTop - 24);
+            if (event.clientY < topEdge) window.scrollBy(0, -16);
+            else if (event.clientY > bottomEdge) window.scrollBy(0, 16);
           }}
           onPointerUp={(event) => {
             const previous = gesture.current;
@@ -522,8 +535,39 @@ export function useReceptionListReorder(options: Options) {
                 ? hit(event.clientX, event.clientY, id)
                 : null;
             releasePointer();
-            if (target) commit(target);
-            else cancel(previous.moved);
+            if (target) {
+              setTouchSelection(false);
+              commit(target);
+            } else if (
+              !previous.moved &&
+              event.pointerType === "touch" &&
+              previous.identity === live.current.identity &&
+              live.current.ready
+            ) {
+              if (selection?.sourceId === id) {
+                cancel();
+              } else {
+                const index = live.current.options.rows.findIndex(
+                  (row) => row.id === id,
+                );
+                if (index >= 0) {
+                  setTouchSelection(true);
+                  setSelection({
+                    sourceId: id,
+                    targetId: null,
+                    placement: "before",
+                    index,
+                  });
+                  setMessage(
+                    ar
+                      ? "تم تحديد العنصر للنقل؛ استخدم أزرار التحريك ثم تأكيد."
+                      : "Row selected to move; use Move Up or Move Down, then Confirm.",
+                  );
+                }
+              }
+            } else {
+              cancel(previous.moved);
+            }
           }}
           onPointerCancel={() => cancel()}
           onLostPointerCapture={() => {
@@ -638,6 +682,73 @@ export function useReceptionListReorder(options: Options) {
                 )}
               </p>
               {inlineError && <p role="alert">{inlineError}</p>}
+              {touchSelection && selection && ready && (
+                <div
+                  className="reception-reorder-controls"
+                  role="group"
+                  aria-label={ar ? "تحريك الصف المحدد" : "Move selected row"}
+                >
+                  {(() => {
+                    const sourceIndex = options.rows.findIndex(
+                      (row) => row.id === selection.sourceId,
+                    );
+                    const stepTouch = (delta: -1 | 1) => {
+                      const nextIndex = selection.index + delta;
+                      if (nextIndex < 0 || nextIndex >= options.rows.length)
+                        return;
+                      const targetRow = options.rows[nextIndex];
+                      if (!targetRow) return;
+                      if (nextIndex === sourceIndex) {
+                        setSelection({
+                          sourceId: selection.sourceId,
+                          targetId: null,
+                          placement: "before",
+                          index: nextIndex,
+                        });
+                        return;
+                      }
+                      setSelection({
+                        sourceId: selection.sourceId,
+                        targetId: targetRow.id,
+                        placement: nextIndex < sourceIndex ? "before" : "after",
+                        index: nextIndex,
+                      });
+                    };
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          disabled={selection.index <= 0}
+                          onClick={() => stepTouch(-1)}
+                        >
+                          {ar ? "تحريك لأعلى" : "Move Up"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={selection.index >= options.rows.length - 1}
+                          onClick={() => stepTouch(1)}
+                        >
+                          {ar ? "تحريك لأسفل" : "Move Down"}
+                        </button>
+                        <ActionButton
+                          action="confirm"
+                          className="primary"
+                          disabled={!selection.targetId}
+                          onClick={() => {
+                            setTouchSelection(false);
+                            commit(selection);
+                          }}
+                        >
+                          {ar ? "تأكيد النقل" : "Confirm Move"}
+                        </ActionButton>
+                        <ActionButton action="cancel" onClick={() => cancel()}>
+                          {ar ? "إلغاء" : "Cancel"}
+                        </ActionButton>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
               {uncertain && (
                 <button
                   type="button"

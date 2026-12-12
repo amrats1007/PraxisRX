@@ -3,7 +3,7 @@
 }
 .system-roles .system-role-navigation .admin-table .admin-status {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .system-role-heading-icon,
@@ -49,7 +49,7 @@
   align-items: center;
   gap: var(--space-3, 0.75rem);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .system-role-heading-icon {
   width: 44px;
@@ -150,7 +150,7 @@
   vertical-align: middle;
 }
 .system-role-accounts-table :is(th, td) {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 /* The email column carries the widest unbreakable token, so it keeps the
    extra room instead of letting every column share an equal slice. */
@@ -162,6 +162,9 @@
 }
 .system-role-accounts-table :is(th, td):nth-child(3) {
   width: 32%;
+}
+.system-role-accounts-table td:nth-child(3) {
+  overflow-wrap: anywhere;
 }
 .system-role-accounts-table :is(th, td):nth-child(4) {
   width: 18%;
@@ -203,10 +206,7 @@
   margin: 0;
   line-height: 1.8;
 }
-@media (max-width: 480px) {
-  .app-modal.system-role-accounts-dialog > :is(.modal-heading, .modal-content) {
-    padding: 16px;
-  }
+@media (max-width: 768px) {
   .system-role-accounts-list {
     overflow-x: auto;
     overflow-y: hidden;
@@ -216,6 +216,11 @@
   }
   .system-role-accounts-table :is(th, td) {
     padding: 12px;
+  }
+}
+@media (max-width: 480px) {
+  .app-modal.system-role-accounts-dialog > :is(.modal-heading, .modal-content) {
+    padding: 16px;
   }
 }
 
@@ -297,7 +302,7 @@
   min-width: 0;
   margin: 0;
   font-size: inherit;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .system-role-workspace-chevron {
   flex-shrink: 0;
@@ -366,7 +371,7 @@
   display: grid;
   gap: var(--space-1, 0.25rem);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .system-role-application-selection {
   display: inline-flex;
@@ -424,7 +429,7 @@
     grid-column: 1 / -1;
   }
   .system-role-permission-row {
-    gap: 0;
+    gap: var(--space-2, 0.5rem);
     padding-block: var(--space-3, 0.75rem);
   }
   .system-role-workspace-disclosure > summary {

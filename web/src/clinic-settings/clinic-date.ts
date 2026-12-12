@@ -31,3 +31,39 @@ export function parseNumericDate(value: string, lang = "en") {
       : `${match[3]}-${match[2]}-${match[1]}`;
   return validISODate(iso) ? iso : "";
 }
+
+/** Auto-inserts slashes as a user types digits on mobile numeric keypads (no `/` key on iOS). */
+export function formatNumericDateInput(
+  raw: string,
+  previous: string,
+  lang = "en",
+) {
+  const ascii = raw.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  if (ascii.length <= previous.length) return ascii;
+  if (/[^0-9/]/.test(ascii)) return ascii;
+  if (ascii.includes("/")) {
+    const validShape =
+      lang === "ar"
+        ? /^\d{4}(?:\/\d{0,2}(?:\/\d{0,4})?)?$/
+        : /^\d{2}(?:\/\d{0,2}(?:\/\d{0,4})?)?$/;
+    if (!validShape.test(ascii)) return ascii;
+    if (ascii.endsWith("/") && ascii.length === previous.length + 1)
+      return ascii;
+  }
+  const digits = ascii.replace(/\D/g, "").slice(0, 8);
+  if (digits.length < 2) return ascii;
+  if (lang === "ar") {
+    if (digits.length <= 4) return digits.length === 4 ? `${digits}/` : digits;
+    if (digits.length <= 6)
+      return digits.length === 6
+        ? `${digits.slice(0, 4)}/${digits.slice(4)}/`
+        : `${digits.slice(0, 4)}/${digits.slice(4)}`;
+    return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6)}`;
+  }
+  if (digits.length === 2) return `${digits}/`;
+  if (digits.length <= 4)
+    return digits.length === 4
+      ? `${digits.slice(0, 2)}/${digits.slice(2)}/`
+      : `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}

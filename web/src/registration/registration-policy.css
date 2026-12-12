@@ -46,7 +46,7 @@ html[data-theme="dark"] .registration-policy-intro {
   min-block-size: var(--action-height);
   text-align: start;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   padding: var(--space-3);
   background: var(--admin-soft, var(--bg));
 }
@@ -158,4 +158,19 @@ html[data-theme="dark"] .registration-policy-intro {
 
 .registration-policy-days input[aria-invalid="true"] {
   border-color: var(--danger);
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .registration-policy-group
+  h2 {
+  scroll-margin-block-start: calc(
+    var(--system-header-height, 0px) + var(--space-4)
+  );
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:has(.touch-nav)
+  .registration-policy-form
+  .form-actions {
+  inset-block-end: var(--touch-nav-offset, 0px);
 }

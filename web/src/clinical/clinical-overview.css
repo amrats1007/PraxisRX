@@ -909,7 +909,7 @@
 .clinical-overview-vaccine > strong {
   min-width: 0;
   flex: 1 1 50px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-size: var(--font-size-small);
 }
 .clinical-overview-test > button {
@@ -939,7 +939,7 @@
   max-width: 850px;
 }
 .clinical-result-text {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .clinical-history-entry {
   padding-block: 14px;
@@ -1003,6 +1003,11 @@
   .clinical-overview-test > button {
     min-height: 40px;
   }
+}
+
+html[data-finger]:is([data-device="phone"], [data-device="tablet"])
+  :is(.clinical-overview .clinical-overview-link, .clinical-overview-test > button) {
+  min-height: 44px;
 }
 @media (prefers-reduced-motion: reduce) {
   .clinical-room-scroll {

@@ -98,3 +98,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+html:is([data-device="phone"], [data-device="tablet"])
+  #reception-refund-dialog[open] {
+  width: min(
+    640px,
+    calc(100% - var(--touch-dialog-start, 16px) - var(--touch-dialog-end, 16px))
+  );
+  max-width: calc(
+    100% - var(--touch-dialog-start, 16px) - var(--touch-dialog-end, 16px)
+  );
+  max-height: calc(
+    100dvh - var(--touch-dialog-top, 16px) - var(--touch-dialog-bottom, 16px)
+  );
+}
+html[data-device="phone"] #reception-refund-dialog[open] {
+  width: 100%;
+  max-width: calc(
+    100% - var(--touch-dialog-start, 8px) - var(--touch-dialog-end, 8px)
+  );
+  margin-block: auto 0;
+}

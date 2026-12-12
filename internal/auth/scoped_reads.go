@@ -123,7 +123,7 @@ func scopedSetting(a core.Actor, key string, value any) (any, bool) {
 		return value, true
 	}
 	fields, shared := value.(map[string]any)
-	if shared && (key == "schedule" || key == "clinicalMasterData") {
+	if shared && (key == "schedule" || key == "clinicalMasterData" || key == "security") {
 		out := map[string]any{}
 		if key == "clinicalMasterData" && (core.ApplicationLevel(a, "medical-history") >= 1 || core.ApplicationLevel(a, "allergy-conditions") >= 1) {
 			projected := []any{}
@@ -151,7 +151,8 @@ func scopedSetting(a core.Actor, key string, value any) (any, bool) {
 		}
 		// An investigation creator needs the shared version before their first
 		// owned field exists. Expose an empty projection, never denied siblings.
-		return out, len(out) > 0 || key == "clinicalMasterData" && (core.ApplicationLevel(a, "investigations") >= 1 || core.ApplicationLevel(a, "treatment-plans") >= 1)
+		// Guardian messaging likewise saves into the existing security version.
+		return out, len(out) > 0 || key == "clinicalMasterData" && (core.ApplicationLevel(a, "investigations") >= 1 || core.ApplicationLevel(a, "treatment-plans") >= 1) || key == "security" && (core.ApplicationLevel(a, "security") >= 1 || core.ApplicationLevel(a, "portal-messages") >= 1)
 	}
 	apps := core.SettingsApplications(key, nil, value)
 	for _, app := range apps {

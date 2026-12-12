@@ -179,7 +179,7 @@ html[data-device="phone"]
   margin: 0;
   font-size: 20px;
   line-height: var(--line-heading);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   min-width: 0;
   padding: 0;
 }
@@ -191,7 +191,7 @@ html[data-device="phone"]
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .workspace-page-heading .page-heading-eyebrow {
   flex-basis: 100%;

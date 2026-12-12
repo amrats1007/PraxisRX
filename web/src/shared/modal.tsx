@@ -28,6 +28,8 @@ export interface ModalProps {
   loading?: boolean;
 }
 
+let openModalCount = 0;
+
 export default function Modal({
   title,
   titleAccessory,
@@ -57,6 +59,8 @@ export default function Modal({
     const element = dialog.current!;
     const trigger = document.activeElement;
     element.showModal();
+    openModalCount += 1;
+    document.documentElement.dataset.modalOpen = String(openModalCount);
     const close = element.querySelector<HTMLElement>(".modal-close");
     // Leave the form visible until a touch user chooses a field to edit.
     const firstInput = document.documentElement.hasAttribute("data-finger")
@@ -76,6 +80,10 @@ export default function Modal({
     (firstInput || close)?.focus({ preventScroll: true });
     return () => {
       element.close();
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount > 0)
+        document.documentElement.dataset.modalOpen = String(openModalCount);
+      else delete document.documentElement.dataset.modalOpen;
       if (trigger instanceof HTMLElement && trigger.isConnected)
         trigger.focus({ preventScroll: true });
     };

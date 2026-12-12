@@ -60,7 +60,7 @@
   font-variant-numeric: tabular-nums;
 }
 .clinical-tab-details > .card-title h2 {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .clinical-tab-description {
   margin-block: 0 var(--space-4);
@@ -131,4 +131,16 @@
     flex-direction: column;
     align-items: center;
   }
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .clinical-tab-icon-picker
+  button {
+  width: 44px;
+  min-height: 44px;
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .clinical-tab-field-tools
+  > button {
+  width: 44px;
+  min-height: 44px;
 }

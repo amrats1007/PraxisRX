@@ -664,9 +664,18 @@
   }
 }
 @media (max-width: 699px) {
-  .clinical-ordered-test-preview {
+  .clinical-ordered-test-preview,
+  .clinical-saved-test-attachments {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+  .clinical-test-attachment-list li,
+  .external-result-attachments .clinical-test-attachment-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .clinical-test-attachment-list .result-attachment-actions {
+    flex-wrap: wrap;
   }
   .clinical-investigations .clinical-ordered-test-result .clinical-result-text {
     margin-block-start: 0;

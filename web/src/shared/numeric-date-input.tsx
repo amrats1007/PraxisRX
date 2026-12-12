@@ -10,6 +10,7 @@ import { CalendarDays } from "lucide-react";
 import { useApp } from "./ui";
 import {
   clinicDatePattern,
+  formatNumericDateInput,
   numericDate,
   parseNumericDate,
 } from "../clinic-settings/clinic-date";
@@ -105,13 +106,30 @@ export function NumericDateInput({
       form?.removeEventListener("reset", reset);
     };
   }, [defaultValue, lang]);
-  const change = (next: string) => {
-    const day = parseNumericDate(next, lang);
+  const change = (next: string, formatTyped = false) => {
+    const formatted = formatTyped
+      ? formatNumericDateInput(next, text, lang)
+      : next;
+    const day = parseNumericDate(formatted, lang);
     emitted.current = day;
     // Update before the input event bubbles to CommandForm's draft capture.
     if (canonical.current) canonical.current.value = day;
-    setText(next);
+    setText(formatted);
     onValue?.(day);
+  };
+  const openPicker = () => {
+    const element = picker.current;
+    if (!element) return;
+    try {
+      if (typeof element.showPicker === "function") {
+        element.showPicker();
+        return;
+      }
+    } catch {
+      // Fall back to focus/click when a browser rejects or lacks showPicker().
+    }
+    element.focus({ preventScroll: true });
+    element.click();
   };
   return (
     <>
@@ -146,7 +164,7 @@ export function NumericDateInput({
           max={max}
           value={text}
           aria-invalid={!!error || props["aria-invalid"] || undefined}
-          onChange={(event) => change(event.target.value)}
+          onChange={(event) => change(event.target.value, true)}
         />
         {calendar && (
           <>
@@ -170,7 +188,8 @@ export function NumericDateInput({
                 canonical.current?.dispatchEvent(
                   new Event("change", { bubbles: true }),
                 );
-                input.current?.focus();
+                if (!document.documentElement.hasAttribute("data-finger"))
+                  input.current?.focus();
               }}
             />
             <button
@@ -181,7 +200,7 @@ export function NumericDateInput({
                   ? `فتح تقويم ${props["aria-label"] || "التاريخ"}`
                   : `Open ${props["aria-label"] || "date"} calendar`
               }
-              onClick={() => picker.current?.showPicker()}
+              onClick={openPicker}
             >
               <CalendarDays size={18} aria-hidden="true" />
             </button>

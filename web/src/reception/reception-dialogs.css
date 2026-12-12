@@ -356,6 +356,9 @@
 .reception-visit-refunds .form-grid > fieldset {
   display: contents;
 }
+.reception-visit-refunds .form-grid :is(.wide, .field:has(textarea)) {
+  grid-column: 1 / -1;
+}
 .reception-visit-refunds .form-grid button[type="submit"] {
   grid-column: 1 / -1;
 }
@@ -370,6 +373,11 @@
   .app-modal:has(.reception-visit-refunds)
     :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
     font-size: var(--font-size-control);
+  }
+}
+@media (max-width: 520px) {
+  .reception-visit-refunds .form-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 430px) {

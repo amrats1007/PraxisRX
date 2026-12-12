@@ -34,6 +34,10 @@
   color: var(--danger);
   margin-top: 24px;
 }
+html:is([data-device="phone"], [data-device="tablet"]) .encounter-remove {
+  min-width: 44px;
+  min-height: 44px;
+}
 .encounter-findings > button {
   justify-self: start;
   display: inline-flex;
@@ -71,6 +75,16 @@
   }
   .encounter-diagnosis-read dl {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .encounter-diagnosis-pick {
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+  .encounter-diagnosis-pick > .field {
+    flex-basis: 100%;
+  }
+  .encounter-diagnosis-add {
+    min-height: 44px;
   }
 }
 .diagnosis-identity {

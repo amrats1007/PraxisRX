@@ -88,6 +88,14 @@
     "administrationId": "security"
   },
   {
+    "id": "portal-messages",
+    "nameAr": "رسائل بوابة ولي الأمر",
+    "nameEn": "Guardian Portal Messages",
+    "edit": "settings.manage",
+    "delete": "settings.delete",
+    "administrationId": "portal-messages"
+  },
+  {
     "id": "system-health",
     "nameAr": "حالة النظام والتخزين",
     "nameEn": "System & Storage Health",

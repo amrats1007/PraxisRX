@@ -58,6 +58,13 @@ func commandApplicationLevels(ctx context.Context, tx *sql.Tx, a Actor, action, 
 				continue
 			}
 			before, after := settingsApplicationValue(resource, id, old), settingsApplicationValue(resource, id, next)
+			// First-time creation of an owned partition inside the shared security
+			// setting (e.g. adding guardianMessages after setup created session
+			// settings) requires Create (level 2), not Edit (level 3).
+			if resource == "security" && len(applicationMap(before)) == 0 && len(applicationMap(after)) > 0 {
+				levels[id] = 2
+				continue
+			}
 			changes := JSONChanges(before, after)
 			level := 1
 			if changes.Create {
@@ -120,6 +127,8 @@ func settingsApplicationValue(key, id string, value any) any {
 		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "workday": "hours", "holidayCalendar": "hours", "visitTypes": "visit-types", "dailyLimits": "booking-capacity", "portalLimits": "booking-capacity"}
 	case "clinicalMasterData":
 		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "clinicalTabs": "clinical-tabs", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationSchedule": "vaccinations", "treatmentPlans": "treatment-plans"}
+	case "security":
+		fields = securitySettingFields
 	default:
 		return value
 	}

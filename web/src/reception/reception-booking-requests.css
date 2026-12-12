@@ -127,7 +127,7 @@
   grid-column: 1;
   grid-row: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .reception-request-patient h2 {
   margin: 0;
@@ -182,7 +182,7 @@
   color: var(--text);
   font-size: var(--font-size-control);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .reception-request-notes bdi {
   white-space: pre-wrap;
@@ -191,6 +191,11 @@
   min-height: 36px;
   padding-inline: 10px;
   font-size: var(--font-size-control);
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .reception-request-tests
+  button {
+  min-height: 44px;
 }
 /* Shrinks to the date's width so the status badge centres beneath it. */
 .reception-followup-request dd.reception-request-booking-ended {
@@ -482,5 +487,10 @@
   .reception-followup-request[data-ended]:last-child {
     border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
     border-inline-start: 3px solid var(--danger);
+  }
+}
+@media (max-width: 420px) {
+  .reception-followup-request dl {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

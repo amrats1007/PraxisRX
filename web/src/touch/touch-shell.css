@@ -34,7 +34,9 @@ html:is([data-device="phone"], [data-device="tablet"]) {
 }
 
 html:is([data-device="phone"], [data-device="tablet"])
-  :is(button, a, [role="button"], summary, label, select) {
+  :is(button, a, [role="button"], summary, label, select):not(
+    .reception-reorder-grip
+  ) {
   touch-action: manipulation;
 }
 
@@ -69,7 +71,7 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
   padding-block: 3px calc(3px + var(--touch-safe-bottom));
   padding-inline: max(8px, var(--touch-safe-start))
     max(8px, var(--touch-safe-end));
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  background: color-mix(in srgb, var(--surface) 98%, transparent);
   -webkit-backdrop-filter: saturate(1.5) blur(18px);
   backdrop-filter: saturate(1.5) blur(18px);
   border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
@@ -128,7 +130,7 @@ html:is([data-device="phone"], [data-device="tablet"]) .touch-nav {
 
 .touch-tab-label {
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-align: center;
 }
 
@@ -234,7 +236,7 @@ html:is([data-device="phone"], [data-device="tablet"])
 /* Loading and toast messages float above the tab bar, not over it. */
 html:is([data-device="phone"], [data-device="tablet"])
   body:has(.touch-nav)
-  .global-data-loading {
+  :is(.global-data-loading, .resource-data-loading, .state.data-loading-fallback) {
   inset-block-end: calc(var(--touch-nav-offset) + 12px);
 }
 
@@ -448,7 +450,7 @@ html[data-device="tablet"] .touch-sheet {
   justify-content: space-between;
   gap: 12px;
   padding: 2px 16px 8px;
-  padding-block-start: 20px;
+  padding-block-start: 28px;
   border-block-end: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 78%, var(--teal-soft));
   border-start-start-radius: inherit;
@@ -465,7 +467,7 @@ html[data-device="tablet"] .touch-sheet {
   inset: 0 0 auto;
   display: grid;
   place-items: center;
-  height: 20px;
+  height: 32px;
   touch-action: none;
   cursor: grab;
 }
@@ -486,6 +488,8 @@ html[data-device="tablet"] .touch-sheet-head {
 }
 
 .touch-sheet-close {
+  position: relative;
+  z-index: 1;
   display: grid;
   flex: none;
   place-items: center;
@@ -639,7 +643,7 @@ html[dir="rtl"] .touch-sheet-cell[aria-current="page"] {
   display: grid;
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .touch-sheet-text small {
@@ -698,6 +702,39 @@ html[dir="rtl"] .touch-sheet-cell[aria-current="page"] {
 
 .touch-sheet-account small {
   color: var(--muted);
+}
+
+.touch-sheet-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.touch-sheet-quick-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.touch-sheet-quick-action[data-danger="true"] {
+  color: var(--danger);
+}
+
+.touch-sheet-quick-action[aria-pressed="true"] {
+  background: var(--teal-soft);
+  border-color: color-mix(in srgb, var(--teal) 35%, transparent);
+  color: var(--teal);
 }
 
 html[data-touch-sheet="open"] body {

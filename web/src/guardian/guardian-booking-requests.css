@@ -255,8 +255,10 @@
   width: 8rem;
   margin-inline-start: auto;
 }
-html:is([data-device="phone"], [data-device="tablet"]) .guardian-confirmed-date {
-  width: min(10rem, 100%);
+html[data-finger]:is([data-device="phone"], [data-device="tablet"]) .guardian-confirmed-date {
+  --date-touch-size: 44px;
+  --date-touch-padding: 44px;
+  width: min(11.5rem, 100%);
 }
 .guardian-confirmed-date .numeric-date-control {
   min-height: var(--date-touch-size, 0px);
@@ -271,6 +273,13 @@ html:is([data-device="phone"], [data-device="tablet"]) .guardian-confirmed-date 
   color: var(--teal);
   font-size: var(--font-size-small);
   font-weight: 600;
+}
+html[data-finger]:is([data-device="phone"], [data-device="tablet"])
+  .guardian-confirmed-date
+  .numeric-date-control
+  > input[type="text"] {
+  height: 44px;
+  min-height: 44px;
 }
 .guardian-confirmed-date .numeric-date-control > button {
   inset-block: 50% auto;
@@ -420,7 +429,7 @@ html:is([data-device="phone"], [data-device="tablet"]) .guardian-confirmed-date 
   gap: 10px;
   padding: 14px;
   padding-inline-start: 16px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .guardian-booking-request-item[data-status="pending"] {
   --status-tone: var(--warning-text);
@@ -628,6 +637,23 @@ html:is([data-device="phone"], [data-device="tablet"]) .guardian-confirmed-date 
   }
 }
 
+html:is([data-device="phone"], [data-device="tablet"])
+  .guardian-booking-request-actions
+  > button.system-action {
+  --action-height: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .guardian-booking-cancel {
+  min-height: 44px;
+}
+
+@media (max-width: 360px) {
+  .guardian-booking-request-actions {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* -------------------------------------------------------------- Responsive */
 @media (min-width: 1101px) {
   .guardian-booking-side[data-follow-scroll] {
@@ -635,11 +661,23 @@ html:is([data-device="phone"], [data-device="tablet"]) .guardian-confirmed-date 
     /* Let tall lists scroll through the viewport before they stick. */
     top: min(20px, calc(100dvh - var(--booking-lists-height) - 20px));
   }
+  html[data-device="tablet"] .guardian-booking-side[data-follow-scroll] {
+    top: min(
+      calc(var(--system-header-height, 64px) + 12px),
+      calc(
+        100dvh - var(--booking-lists-height) - var(--touch-nav-offset, 0px) -
+          16px
+      )
+    );
+  }
 }
 @media (min-width: 1101px) and (min-height: 760px) {
   .guardian-booking-form-card {
     position: sticky;
     top: 20px;
+  }
+  html[data-device="tablet"] .guardian-booking-form-card {
+    top: calc(var(--system-header-height, 64px) + 12px);
   }
 }
 @media (max-width: 1100px) {

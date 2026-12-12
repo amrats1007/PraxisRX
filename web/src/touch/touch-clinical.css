@@ -58,6 +58,20 @@ html:is([data-device="phone"], [data-device="tablet"])
   padding: 3px;
   border: 0;
   background: transparent;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 12px,
+    #000 calc(100% - 12px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 12px,
+    #000 calc(100% - 12px),
+    transparent 100%
+  );
 }
 
 .clinical-section-picker {
@@ -80,7 +94,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   justify-content: flex-start;
   min-height: 44px;
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .clinical-section-options > button[aria-pressed="true"] {
@@ -117,7 +131,15 @@ html:is([data-device="phone"], [data-device="tablet"])
     .form-actions:not(
       .prescription-actions .form-actions,
       [role="dialog"] .form-actions,
-      dialog .form-actions
+      dialog .form-actions,
+      summary .form-actions,
+      .visit-result-card .form-actions,
+      .clinical-test-request-form .form-actions,
+      .clinical-ordered-test-heading .form-actions,
+      .clinical-test-result-actions .form-actions,
+      .external-result-heading-actions .form-actions,
+      .external-result-actions .form-actions,
+      .result-upload-actions
     ),
     .prescription-actions
   ) {
@@ -144,13 +166,49 @@ html:is([data-device="phone"], [data-device="tablet"])
     .form-actions:not(
       .prescription-actions .form-actions,
       [role="dialog"] .form-actions,
-      dialog .form-actions
+      dialog .form-actions,
+      summary .form-actions,
+      .visit-result-card .form-actions,
+      .clinical-test-request-form .form-actions,
+      .clinical-ordered-test-heading .form-actions,
+      .clinical-test-result-actions .form-actions,
+      .external-result-heading-actions .form-actions,
+      .external-result-actions .form-actions,
+      .result-upload-actions
     ),
     .prescription-actions
   )
   :is(button, .button) {
   flex: var(--touch-form-action-flex, 1 1 0);
   min-height: 48px;
+}
+
+@media (max-height: 500px) {
+  html:is([data-device="phone"], [data-device="tablet"])
+    body:has(.touch-nav)
+    :is(
+      .clinical-section-navigation,
+      .clinical-tabbed-surface > .clinical-workflow-tabs,
+      .clinical-tabbed-surface
+        :is(
+          .form-actions:not(
+            .prescription-actions .form-actions,
+            [role="dialog"] .form-actions,
+            dialog .form-actions,
+            summary .form-actions,
+            .visit-result-card .form-actions,
+            .clinical-test-request-form .form-actions,
+            .clinical-ordered-test-heading .form-actions,
+            .clinical-test-result-actions .form-actions,
+            .external-result-heading-actions .form-actions,
+            .external-result-actions .form-actions,
+            .result-upload-actions
+          ),
+          .prescription-actions
+        )
+    ) {
+    position: static;
+  }
 }
 
 /* ---------- Visit summary: every value in full ---------- */
@@ -165,7 +223,21 @@ html[data-finger]
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+html[data-finger] body:has(.touch-nav) .clinical-plan-summary > div {
+  contain: none;
+}
+
+html[data-finger]
+  body:has(.touch-nav)
+  .clinical-patient-summary
+  .clinical-plan-summary
+  .clinical-summary-preview[data-fill] {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
 }
 
 html[data-finger]
@@ -187,7 +259,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   .clinical-room-name
   > strong {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 html:is([data-device="phone"], [data-device="tablet"]) .clinical-finish-action {
@@ -429,8 +501,19 @@ html:is([data-device="phone"], [data-device="tablet"])
   html[data-device="tablet"]
     body:has(.touch-nav)
     .clinical-workspace:has(> .clinical-patient-panels)
-    .clinical-intake-layout {
+    :is(
+      .clinical-intake-layout,
+      .medical-history-assessment-forms,
+      .prescription-workspace
+    ) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .clinical-workspace:has(> .clinical-patient-panels)
+    :is(.growth-overview, .configured-examination-form .examination-fields-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -772,7 +855,7 @@ html[data-device="tablet"] .vaccination-schedule-table > tbody > tr > td {
   border: 0;
   background: none;
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 html[data-device="tablet"]
   .vaccination-schedule-table

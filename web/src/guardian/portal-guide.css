@@ -141,7 +141,7 @@
 .portal-guide-step li::marker {
   color: var(--teal);
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .portal-guide {
     padding: 20px;
   }
@@ -168,5 +168,11 @@
     width: 44px;
     height: 44px;
     border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-guide-step-title svg {
+    transition: none;
   }
 }

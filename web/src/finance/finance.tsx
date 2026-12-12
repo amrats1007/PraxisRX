@@ -629,10 +629,12 @@ export function Finance({
                   can("payments.record") &&
                   allocationPayment &&
                   allocationPayment.selectedPatientId === patientId && (
-                    <PaymentAllocations
-                      payment={allocationPayment}
-                      charges={charges.data || []}
-                    />
+                    <div data-touch-detail="">
+                      <PaymentAllocations
+                        payment={allocationPayment}
+                        charges={charges.data || []}
+                      />
+                    </div>
                   )}
                 {patientId &&
                   !guardian &&

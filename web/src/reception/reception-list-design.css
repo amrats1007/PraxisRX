@@ -899,7 +899,7 @@
 
 .reception-appointment-attendance [role="alert"] {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .reception-desk
@@ -1927,13 +1927,18 @@
   }
 
   .reception-desk
-    .reception-queue-panel
+    :is(.reception-queue-panel, .reception-booking-panel)
     .reception-list-table.reception-queue-table[data-presentation="ledger"]
     td:is(
       [data-column="age"],
       [data-column="gender"],
       [data-column="phone"],
-      [data-column="identity"]
+      [data-column="identity"],
+      [data-column="slot"],
+      [data-column="roomEntry"],
+      [data-column="roomExit"],
+      [data-column="arrival"],
+      [data-column="cancellation"]
     )::before {
     content: attr(data-label);
     display: block;
@@ -1972,7 +1977,7 @@
     .reception-fact
     > span {
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .reception-desk

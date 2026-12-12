@@ -294,3 +294,35 @@ html[data-device="phone"]
   > td:nth-child(2):last-child {
   grid-column: 1 / -1;
 }
+
+/* Keep horizontal scroll affordance visible while native scrollbars stay hidden. */
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(.table-wrap, .report-table-scroll, .admin-table):not(
+    :has(> table[data-touch-cards])
+  ) {
+  background-image:
+    linear-gradient(to right, var(--surface) 30%, transparent),
+    linear-gradient(to left, var(--surface) 30%, transparent),
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--navy) 14%, transparent),
+      transparent 16px
+    ),
+    linear-gradient(
+      to left,
+      color-mix(in srgb, var(--navy) 14%, transparent),
+      transparent 16px
+    );
+  background-position:
+    left center,
+    right center,
+    left center,
+    right center;
+  background-size:
+    36px 100%,
+    36px 100%,
+    16px 100%,
+    16px 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}

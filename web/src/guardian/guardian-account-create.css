@@ -87,3 +87,9 @@
     flex-wrap: wrap;
   }
 }
+
+@media (max-width: 480px) {
+  .portal-guardian-credential-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

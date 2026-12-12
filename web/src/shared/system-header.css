@@ -496,6 +496,49 @@ html {
   }
 }
 
+html:is([data-device="phone"], [data-device="tablet"])
+  .system-header:is(.topbar, .public-header) {
+  padding-top: max(10px, env(safe-area-inset-top));
+  padding-inline-start: max(16px, env(safe-area-inset-inline-start));
+  padding-inline-end: max(16px, env(safe-area-inset-inline-end));
+}
+
+@media (max-width: 480px) {
+  .system-header.public-header {
+    flex-wrap: nowrap;
+    padding: max(10px, env(safe-area-inset-top)) 14px 10px;
+    gap: 8px;
+  }
+
+  .system-header.public-header .system-header-identity {
+    flex: 1 1 0;
+    flex-basis: 0;
+    min-width: 0;
+  }
+
+  .system-header.public-header .clinic-header-brand {
+    gap: 8px;
+  }
+
+  .system-header.public-header .clinic-header-mark {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .system-header.public-header .clinic-header-name {
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .system-header.public-header .system-header-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+}
+
 @media print {
   .system-header {
     display: none !important;

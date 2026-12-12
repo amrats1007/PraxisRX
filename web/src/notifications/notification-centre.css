@@ -159,7 +159,7 @@
   font-size: var(--font-size-small);
   line-height: 1.7;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .notification-item[data-read="true"] strong {
   font-weight: 500;
@@ -283,8 +283,56 @@
   }
   .notification-panel .notification-mark-read.system-action,
   .notification-panel .notification-close.system-action {
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .notification-panel .notification-read-all.system-action,
+  .notification-pagination button {
+    min-height: 44px;
+  }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .notification-panel
+  :is(
+    .notification-mark-read.system-action,
+    .notification-close.system-action
+  ) {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .notification-panel
+  :is(.notification-read-all.system-action, .notification-pagination button) {
+  min-height: 44px;
+}
+
+@media (max-height: 500px) and (pointer: coarse) {
+  .notifications .notification-panel {
+    position: fixed;
+    top: calc(var(--system-header-height, 54px) + 6px);
+    inset-inline: max(12px, var(--touch-safe-right, 0px));
+    width: auto;
+    max-width: min(460px, calc(100vw - 24px));
+    margin-inline-start: auto;
+    max-height: calc(100dvh - var(--system-header-height, 54px) - 12px);
+  }
+  .notification-panel-heading {
+    padding: 8px 12px 6px;
+  }
+  .notification-heading-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .notification-panel-actions {
+    padding: 0 12px 8px;
+  }
+  .notification-panel .notification-pagination {
+    padding: 6px 12px;
   }
 }

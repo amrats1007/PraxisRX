@@ -20,6 +20,14 @@
   max-height: none;
   overflow: visible;
 }
+html[data-device="tablet"] body:has(.touch-nav) .file-visits-layout .file-visits-list {
+  top: calc(var(--system-header-height, 64px) + 12px);
+  max-height: calc(
+    100dvh - var(--system-header-height, 64px) - var(--touch-nav-offset, 0px) -
+      24px
+  );
+  overflow-y: auto;
+}
 @media (max-width: 1100px) {
   .file-visits-layout .file-visits-list {
     position: static;
@@ -90,7 +98,7 @@
   font-size: 0.86rem;
   line-height: 1.7;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-align: start;
 }
 .patient-file .file-visits-layout .file-visit-option-meta {

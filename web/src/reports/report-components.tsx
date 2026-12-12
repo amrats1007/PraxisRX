@@ -105,7 +105,11 @@ export function ReportDailyChart({ rows, ar }: { rows: Row[]; ar: boolean }) {
       </p>
     );
   const maximum = Math.max(1, ...rows.map((row) => Number(row.visits) || 0));
-  const left = Math.max(54, String(maximum).length * 17 + 18),
+  const ticks = [...new Set([0, Math.ceil(maximum / 2), maximum])];
+  const longestTick = Math.max(
+    ...ticks.map((tick) => reportNumber(tick, ar).length),
+  );
+  const left = Math.max(64, longestTick * 20 + 22),
     right = 780,
     top = 18,
     bottom = 194;
@@ -118,7 +122,6 @@ export function ReportDailyChart({ rows, ar }: { rows: Row[]; ar: boolean }) {
   const path = points
     .map(([x, y], index) => `${index ? "L" : "M"}${x},${y}`)
     .join(" ");
-  const ticks = [...new Set([0, Math.ceil(maximum / 2), maximum])];
   return (
     <figure className="report-daily-chart">
       <svg

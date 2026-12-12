@@ -538,15 +538,42 @@ export function ReceptionActionMenu({
     const anchor = trigger.current?.getBoundingClientRect();
     const menu = panel.current?.getBoundingClientRect();
     if (anchor && menu) {
+      const viewport = window.visualViewport;
+      const vvLeft = viewport?.offsetLeft ?? 0;
+      const vvTop = viewport?.offsetTop ?? 0;
+      const vvWidth = viewport?.width ?? innerWidth;
+      const vvHeight = viewport?.height ?? innerHeight;
+      const rootStyles = getComputedStyle(document.documentElement);
+      const bodyStyles = getComputedStyle(document.body);
+      const safeTop =
+        Number.parseFloat(rootStyles.getPropertyValue("--touch-safe-top")) || 0;
+      const navOffset =
+        Number.parseFloat(
+          bodyStyles.getPropertyValue("--touch-nav-offset"),
+        ) || 0;
+      const headerBottom =
+        document.querySelector<HTMLElement>(".system-header")
+          ?.getBoundingClientRect().bottom ?? 0;
+      const navTop =
+        document.querySelector<HTMLElement>(".touch-nav")?.getBoundingClientRect()
+          .top ?? vvTop + vvHeight;
+      const topFloor = Math.max(vvTop + 8, headerBottom + 8, vvTop + safeTop + 8);
+      const bottomLimit = Math.min(
+        vvTop + vvHeight - 8,
+        vvTop + vvHeight - navOffset - 8,
+        navTop - 8,
+      );
+      const leftFloor = vvLeft + 8;
+      const rightLimit = Math.max(leftFloor, vvLeft + vvWidth - menu.width - 8);
+      const prefersBelow = anchor.bottom + menu.height + 5 <= bottomLimit;
       setPosition({
-        left: Math.max(
-          8,
-          Math.min(anchor.right - menu.width, innerWidth - menu.width - 8),
-        ),
-        top:
-          anchor.bottom + menu.height + 8 <= innerHeight
-            ? anchor.bottom + 5
-            : Math.max(8, anchor.top - menu.height - 5),
+        left: Math.max(leftFloor, Math.min(anchor.right - menu.width, rightLimit)),
+        top: prefersBelow
+          ? anchor.bottom + 5
+          : Math.max(
+              topFloor,
+              Math.min(anchor.top - menu.height - 5, bottomLimit - menu.height),
+            ),
       });
     }
     panel.current

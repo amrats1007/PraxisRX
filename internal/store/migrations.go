@@ -9,7 +9,7 @@ import (
 
 // SchemaVersion is the newest schema this executable writes. It equals the
 // last entry of migrations; raise it only by appending a migration.
-const SchemaVersion = 4
+const SchemaVersion = 5
 
 // MinimumSchemaVersion is the oldest recorded schema this executable migrates.
 // Version 1 marks every database written before the migration ledger,
@@ -40,6 +40,7 @@ var migrations = []migration{
 	{version: 2, name: "legacy-baseline", prepare: backupBeforeMeasurementCatalog, up: applyLegacyBaseline},
 	{version: 3, name: "message-test-files", up: applyMessageTestFiles},
 	{version: 4, name: "notification-curation", up: applyNotificationCuration},
+	{version: 5, name: "portal-messages-application", up: applyPortalMessagesAccessUpgrade},
 }
 
 func validateMigrations(list []migration) error {

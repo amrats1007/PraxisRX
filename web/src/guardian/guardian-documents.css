@@ -27,7 +27,7 @@
 .guardian-document-details {
   flex: 1 1 12rem;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .guardian-document-details h3,
 .guardian-document-details p {
@@ -45,4 +45,10 @@
   .guardian-document > button {
     width: 100%;
   }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .guardian-document
+  > button {
+  min-height: 44px;
 }

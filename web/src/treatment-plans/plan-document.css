@@ -1,5 +1,5 @@
 .plan-document {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .plan-document p {
   min-height: 1.6em;
@@ -23,6 +23,9 @@
   padding: 4px 6px;
   border: 1px dashed var(--border);
   vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  min-width: 0;
 }
 .plan-document table[data-borders] td {
   border: 1px solid currentColor;
@@ -30,6 +33,7 @@
 .plan-document-editor {
   min-height: 240px;
   max-height: 70vh;
+  max-height: 70dvh;
   padding: 12px;
   overflow-y: auto;
   border: 1px solid var(--border);
@@ -38,4 +42,18 @@
 }
 .plan-document-editor[aria-disabled="true"] {
   opacity: 0.85;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .plan-document-editor {
+  font-size: max(16px, 1em);
+  max-height: min(60dvh, 420px);
+}
+
+@media (max-width: 599.98px) {
+  .plan-document p[style*="margin-inline-start"] {
+    margin-inline-start: min(var(--plan-indent, 0mm), 24px) !important;
+  }
+  .plan-document col:nth-child(n + 3) {
+    min-width: 0;
+  }
 }

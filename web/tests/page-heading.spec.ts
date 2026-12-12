@@ -219,6 +219,7 @@ const surfaces = [
       "/staff/admin/team?section=new",
       "/staff/admin/hours?section=workday",
       "/staff/admin/security",
+      "/staff/admin/portal-messages",
       "/staff/admin/diagnoses",
       "/staff/admin/print-templates",
       "/staff/admin/clinic?section=identity",

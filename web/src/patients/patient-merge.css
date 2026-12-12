@@ -643,3 +643,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .patient-merge
+  .merge-comparison-table
+  th:first-child {
+  width: auto;
+  min-width: 92px;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .patient-merge
+  .merge-clear-file {
+  width: 44px;
+  min-height: 44px;
+}

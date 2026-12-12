@@ -1,4 +1,5 @@
 import { fileDate } from "../patients/patient-file-date";
+import { useFingerInput } from "../shared/device-class";
 import { useOperationFeedback, useOperationNotice } from "../shared/operation-feedback";
 import { ActionButton } from "../shared/action-button";
 import { RequiredMark } from "../shared/required-mark";
@@ -298,6 +299,7 @@ export function GuardianBookingRequests({
       notify,
     } = useApp(),
     ar = lang === "ar",
+    touchBookingView = useFingerInput(),
     owner = useRef(actor?.id).current;
   const [now, setNow] = useState(() => new Date());
   const [selectedDay, setDay] = useState(() => day()),
@@ -818,8 +820,17 @@ export function GuardianBookingRequests({
               portal="guardian"
               className="guardian-booking-test-results"
             />
-            {!cancelled && row.reason && (
-              <p className="guardian-booking-request-reason">{row.reason}</p>
+            {((!cancelled && row.reason) || (touchBookingView && cancellationReason)) && (
+              <p className="guardian-booking-request-reason">
+                {cancelled ? (
+                  <>
+                    <strong>{ar ? "سبب الإلغاء:" : "Cancellation Reason:"}</strong>{" "}
+                    <bdi>{cancellationReason}</bdi>
+                  </>
+                ) : (
+                  row.reason
+                )}
+              </p>
             )}
             {row.effectiveStatus === "pending" && (
               <div className="guardian-booking-request-actions">

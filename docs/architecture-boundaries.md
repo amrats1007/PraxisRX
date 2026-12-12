@@ -66,7 +66,11 @@ clinical profiles, guardians/children/bindings/child requests, finance charges/
 register/payments/refunds, reports, attachments and print artifacts. The audit
 label contains the route category and optionally the bounded path ID; it never
 contains query search text or response bodies. These are admitted read attempts,
-not claims that every response subsequently completed. File/artifact/export
+not claims that every response subsequently completed. Authority is rechecked
+on every read, but a repeated `data.read` of the same label by the same actor
+within 15 minutes of a recorded row (`core.ReadAuditWindow`) adds no row, so
+pages that reload on every clinic update do not grow the audit per reload.
+Downloads, exports and prints are recorded every time. File/artifact/export
 handlers separately audit and recheck delivery where implemented.
 
 The durable audit table is not currently a tamper-evident chain anchored to an

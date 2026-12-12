@@ -195,7 +195,7 @@
   margin: 0;
   font-size: var(--font-size-label);
   line-height: var(--line-heading);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .holiday-entry-kind {
   display: block;
@@ -315,7 +315,7 @@
 .holiday-preview-names {
   margin-block: var(--space-3);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .holiday-preview-status {
   flex-wrap: wrap;
@@ -373,7 +373,7 @@
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .holiday-booking-details bdi {
   color: var(--muted);
@@ -419,4 +419,8 @@
   .holiday-delete {
     margin-inline-start: auto;
   }
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(.holiday-add, .holiday-delete) {
+  min-height: 44px;
 }

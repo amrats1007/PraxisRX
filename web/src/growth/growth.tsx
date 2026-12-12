@@ -267,8 +267,11 @@ export function GrowthPlot({
             </g>
           );
         })}
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => {
-          const value = xMin + (i / 6) * (xMax - xMin);
+        {(() => {
+          const count = width < 420 ? 5 : 7;
+          return Array.from({ length: count }, (_, i) => i / (count - 1));
+        })().map((fraction, i) => {
+          const value = xMin + fraction * (xMax - xMin);
           return (
             <g key={i}>
               <line
@@ -381,38 +384,51 @@ export function GrowthPlot({
           </g>
         )}
         {visible.map((p) => (
-          <circle
-            key={p.visitId}
-            cx={x(p.age)}
-            cy={y(p.value)}
-            r={
-              p.visitId === selectedVisitId
-                ? 8
-                : p.visitId === currentVisitId
-                  ? 6
-                  : 5
-            }
-            className={`growth-point${p.visitId === currentVisitId ? " growth-current" : ""}${p.visitId === selectedVisitId ? " growth-selected" : ""}${p.visitId === draftVisitId ? " growth-draft" : ""}`}
-            data-growth-point={p.visitId}
-            data-value={p.value}
-            data-selected={p.visitId === selectedVisitId}
-            data-draft={p.visitId === draftVisitId}
-            tabIndex={0}
-            role="button"
-            aria-pressed={p.visitId === selectedVisitId}
-            aria-label={`${fileDate(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${unit}`}
-            data-tooltip={`${fileDate(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${unit}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect?.(p);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
+          <g key={p.visitId} className="growth-point-group">
+            <circle
+              cx={x(p.age)}
+              cy={y(p.value)}
+              r={22}
+              fill="transparent"
+              className="growth-point-hitarea"
+              aria-hidden="true"
+              onClick={(e) => {
+                e.stopPropagation();
                 onSelect?.(p);
+              }}
+            />
+            <circle
+              cx={x(p.age)}
+              cy={y(p.value)}
+              r={
+                p.visitId === selectedVisitId
+                  ? 8
+                  : p.visitId === currentVisitId
+                    ? 6
+                    : 5
               }
-            }}
-          />
+              className={`growth-point${p.visitId === currentVisitId ? " growth-current" : ""}${p.visitId === selectedVisitId ? " growth-selected" : ""}${p.visitId === draftVisitId ? " growth-draft" : ""}`}
+              data-growth-point={p.visitId}
+              data-value={p.value}
+              data-selected={p.visitId === selectedVisitId}
+              data-draft={p.visitId === draftVisitId}
+              tabIndex={0}
+              role="button"
+              aria-pressed={p.visitId === selectedVisitId}
+              aria-label={`${fileDate(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${unit}`}
+              data-tooltip={`${fileDate(p.measuredAt, lang as "ar" | "en")} · ${p.value} ${unit}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect?.(p);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect?.(p);
+                }
+              }}
+            />
+          </g>
         ))}
       </svg>
       <div className="growth-legend" dir="ltr">

@@ -103,6 +103,7 @@ const applicationSettings: Record<string, string> = {
   team: "users",
   administrators: "users",
   security: "workflow",
+  "portal-messages": "workflow",
   vitals: "vitals",
   "growth-standards": "growthStandards",
   medications: "clinicalMasterData",
@@ -650,7 +651,11 @@ function SettingEditor({
               disabled={
                 !!actor?.applicationLevels &&
                 !canEdit &&
-                (values._versions?.security || 0) > 0
+                hasSavedSetting(
+                  values,
+                  "security",
+                  applicationId || "security",
+                )
               }
               reset={false}
               onSubmit={(v) =>
@@ -729,7 +734,7 @@ function SettingEditor({
             </CommandForm>
           </Card>
         )}
-        {applicationId === "security" && (
+        {applicationId === "portal-messages" && (
           <GuardianMessagingSettings
             security={values.security}
             version={values._versions?.security ?? 0}
@@ -737,13 +742,16 @@ function SettingEditor({
             locked={
               !!actor?.applicationLevels &&
               !canEdit &&
-              (values._versions?.security || 0) > 0
+              hasSavedSetting(values, "security", "portal-messages")
             }
             hasWorkingHours={
-              (values.schedule?.weeklyHours?.length ?? 0) > 0 ||
-              ((values.schedule?.days?.length ?? 0) > 0 &&
-                !!values.schedule?.opens &&
-                !!values.schedule?.closes)
+              !actor?.applicationLevels ||
+              (actor.applicationLevels.hours || 0) >= 1
+                ? (values.schedule?.weeklyHours?.length ?? 0) > 0 ||
+                  ((values.schedule?.days?.length ?? 0) > 0 &&
+                    !!values.schedule?.opens &&
+                    !!values.schedule?.closes)
+                : true
             }
             onSave={(value) => update("security", value)}
           />

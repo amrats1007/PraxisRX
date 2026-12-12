@@ -438,6 +438,20 @@
   .vaccination-current-list button {
     width: 100%;
   }
+  .vaccination-target-age {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .vaccination-schedule-table tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(.vaccination-schedule-table button, .vaccination-current-list button) {
+  min-height: 44px;
 }
 /* Recorded notes mirror the notes box of the Register Vaccination dialog:
    their own full-width row under the other administration fields, at least

@@ -203,8 +203,8 @@
 }
 @media (max-width: 850px) {
   .portal-entry .portal-entry-grid {
-    gap: 25px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .portal-entry .portal-login-card {
     padding: 26px;
@@ -270,7 +270,7 @@
   .portal-login-intro {
     display: none;
   }
-  .portal-entry .portal-login-card:not(.portal-signup-card) {
+  .portal-entry .portal-login-card {
     padding: 16px;
   }
   .portal-login-heading {
@@ -290,7 +290,7 @@
 .portal-entry-signup > .portal-guide {
   margin-top: 0;
 }
-@media (min-width: 601px) {
+@media (min-width: 851px) {
   .portal-entry .portal-entry-signup {
     /* The card spans both rows; 1fr keeps it from stretching the story row. */
     grid-template-rows: auto 1fr;

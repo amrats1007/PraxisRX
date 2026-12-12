@@ -105,3 +105,24 @@
     padding: 0 12px 12px;
   }
 }
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .payment-method-actions
+  button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 420px) {
+  .payment-method-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .payment-method-fields
+    > :is(.field, .check, .system-toggle, .payment-method-actions) {
+    grid-column: 1;
+  }
+  .payment-method-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}

@@ -759,6 +759,16 @@
   background: var(--surface);
   gap: 4px;
 }
+html[data-device="tablet"]
+  body:has(.touch-nav)
+  .patient-file[data-design="visits"]
+  .patient-file-medical-tabs {
+  top: calc(var(--system-header-height, 64px) + 12px);
+  max-height: calc(
+    100dvh - var(--system-header-height, 64px) - var(--touch-nav-offset, 0px) -
+      24px
+  );
+}
 .patient-file[data-design="visits"] .patient-file-medical-tabs > button {
   flex: 0 0 auto;
   justify-content: flex-start;

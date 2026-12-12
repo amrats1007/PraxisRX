@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Existing grants authorize editing. Creation and removal are independent.
@@ -611,10 +612,28 @@ func (e *Engine) AuditAccess(ctx context.Context, a Actor, required PermissionRe
 		return E("invalid_input", 400)
 	}
 	return e.authorizeRead(ctx, a, required, levels, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES(?,?,?,?,?,?)", ID(), a.ID, action, resource, Time(e.Now()), RequestID(ctx))
+		now := e.Now()
+		if action == "data.read" {
+			// Pages reload the same data on every clinic update. Authority is
+			// still rechecked above on every read, but a repeat by the same actor
+			// of a resource already recorded within the window adds no row.
+			var recorded bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM audit WHERE resource=? AND action=? AND created_at>=? AND created_at<=? AND actor_id=?)", resource, action, Time(now.Add(-ReadAuditWindow)), Time(now), a.ID).Scan(&recorded); err != nil {
+				return err
+			}
+			if recorded {
+				return nil
+			}
+		}
+		_, err := tx.ExecContext(ctx, "INSERT INTO audit(id,actor_id,action,resource,created_at,request_id) VALUES(?,?,?,?,?,?)", ID(), a.ID, action, resource, Time(now), RequestID(ctx))
 		return err
 	})
 }
+
+// ReadAuditWindow is how long one data.read row covers repeated reads of the
+// same resource by the same actor. Downloads, exports and prints are always
+// recorded.
+const ReadAuditWindow = 15 * time.Minute
 
 func (e *Engine) authorizeRead(ctx context.Context, a Actor, required PermissionRequirements, levels map[string]int, after func(*sql.Tx) error) error {
 	if err := e.mu.Lock(ctx); err != nil {

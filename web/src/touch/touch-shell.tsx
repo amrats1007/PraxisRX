@@ -198,7 +198,11 @@ function useEdgeSwipeBack(enabled: boolean, rtl: boolean) {
     const down = (event: TouchEvent) => {
       start = null;
       if (event.touches.length !== 1) return;
-      if (document.documentElement.dataset.touchSheet === "open") return;
+      if (
+        document.documentElement.dataset.touchSheet === "open" ||
+        document.querySelector("dialog[open]")
+      )
+        return;
       const touch = event.touches[0];
       const fromEdge = rtl ? window.innerWidth - touch.clientX : touch.clientX;
       if (fromEdge > edge) return;
@@ -326,6 +330,8 @@ export function TouchNavigation({
   const moreLabel = ar ? "المزيد" : "More";
   const searchable = overflow.length >= 7;
   const search = searchable ? normalizeApplicationSearch(query) : "";
+  const compactQuickActions = !search && searchable;
+  const quickActions = compactQuickActions ? moreActions.flat() : [];
   const matching = search
     ? overflow.filter((item) =>
         normalizeApplicationSearch(title(item.id)).includes(search),
@@ -422,6 +428,27 @@ export function TouchNavigation({
             {moreHeader}
           </div>
         )}
+        {quickActions.length > 0 && (
+          <div className="touch-sheet-quick-actions">
+            {quickActions.map((action) => (
+              <button
+                key={action.id}
+                type="button"
+                className="touch-sheet-quick-action"
+                data-danger={action.danger || undefined}
+                aria-pressed={action.pressed}
+                disabled={action.disabled}
+                onClick={() => {
+                  setOpen(false);
+                  action.onSelect();
+                }}
+              >
+                <action.icon size={17} aria-hidden="true" />
+                <span>{action.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {matching.length > 0 && (
           <div className="touch-sheet-group touch-sheet-apps">
             {matching.map((item) => (
@@ -451,6 +478,7 @@ export function TouchNavigation({
           </p>
         )}
         {!search &&
+          !compactQuickActions &&
           moreActions
             .filter((group) => group.length)
             .map((group, index) => (

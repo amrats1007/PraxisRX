@@ -17,7 +17,7 @@
   text-align: start;
   gap: 5px;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .examination-field-card {
   display: grid;
@@ -217,7 +217,7 @@
 }
 .examination-boolean > :is(.examination-boolean-label, small) {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .examination-boolean-label {
   font-size: var(--font-size-label);
@@ -268,7 +268,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-control, 10px);
   background: var(--surface);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 .configured-examination-form .examination-choices .check:has(input:checked) {
@@ -303,7 +303,7 @@
   border: 1px solid var(--border);
   border-radius: 9px;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .examination-saved-fields p {
   white-space: pre-wrap;
@@ -330,4 +330,20 @@
   .examination-definition {
     padding: 12px;
   }
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .examination-field-card {
+  grid-template-columns: minmax(0, 1fr) 48px;
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .examination-field-order
+  > button {
+  width: 44px;
+  min-height: 44px;
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .examination-option-row
+  > button {
+  min-width: 44px;
+  min-height: 44px;
 }

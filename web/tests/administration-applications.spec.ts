@@ -28,6 +28,8 @@ const applicationIds = [
   "investigations",
   "policies",
   "notifications",
+  "portal-messages",
+  "workflow-mode",
   "report-visits",
   "collections",
   "report-queue",
@@ -314,12 +316,44 @@ async function administration(
         kinds: [],
         serverNow: "2026-10-23T10:00:00Z",
       };
-    else if (workflowState && path.endsWith("/staff/workflow-mode")) {
-      if (method === "PUT") {
+    else if (path.endsWith("/staff/workflow-mode")) {
+      if (workflowState && method === "PUT") {
         workflowState.mode = body.mode;
         data = { mode: body.mode };
-      } else data = workflowState;
-    } else if (path.endsWith("/staff/settings")) data = settings;
+      } else
+        data = workflowState || {
+          mode: "separate",
+          accounts: {
+            administrators: 1,
+            staff: 1,
+            separate: 1,
+            combined: 0,
+          },
+        };
+    } else if (path.endsWith("/staff/settings/internet-access"))
+      data = {
+        version: 0,
+        value: {
+          mode: "single",
+          staffEnabled: false,
+          guardianEnabled: false,
+          localPort: 9081,
+        },
+        status: {
+          available: true,
+          listener: "off",
+          token: { configured: false },
+          tunnel: {
+            state: "off",
+            connections: 0,
+            restarts: 0,
+            since: "2026-11-23T00:00:00Z",
+          },
+        },
+        listener: "lan",
+        canChange: true,
+      };
+    else if (path.endsWith("/staff/settings")) data = settings;
     else if (method === "PUT" && path.includes("/staff/settings/")) {
       const key = path.split("/").at(-1)!;
       settings[key] = body.section
@@ -739,6 +773,11 @@ for (const lang of ["ar", "en"] as const) {
       lang === "ar" ? "تشغيل بوابة ولي الأمر" : "Enable Guardian Portal",
       { exact: true },
     );
+    await expect(
+      page.getByLabel(lang === "ar" ? "حالة الرسائل" : "Messages Status", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
     const portalForm = page.locator("form").filter({ has: control });
     await expect(control).toHaveValue("false");
     await portalForm
@@ -792,22 +831,26 @@ for (const lang of ["ar", "en"] as const) {
 }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} administration controls guardian portal messages from the security app`, async ({
+  test(`${lang} administration controls guardian portal messages from the portal-messages app`, async ({
     page,
   }) => {
     const f = await administration(page, {
       lang,
-      path: "/staff/admin/security",
+      path: "/staff/admin/portal-messages",
     });
     const ar = lang === "ar";
+    await expect(
+      page.getByLabel(
+        ar ? "تشغيل بوابة ولي الأمر" : "Enable Guardian Portal",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
     const mode = page.getByLabel(ar ? "حالة الرسائل" : "Messages Status", {
       exact: true,
     });
     const form = page.locator("form").filter({ has: mode });
     await expect(mode).toHaveValue("enabled");
-    await form
-      .getByRole("button", { name: ar ? "تعديل" : "Edit", exact: true })
-      .click();
+    // guardianMessages is initially absent, so the form starts unlocked for first creation.
     await form
       .getByLabel(ar ? "الرسائل الصوتية" : "Voice Messages", { exact: true })
       .selectOption("false");
@@ -851,6 +894,45 @@ for (const lang of ["ar", "en"] as const) {
     });
   });
 }
+
+test("portal-messages and security admit only their own scoped grants", async ({
+  page,
+}) => {
+  const pmFixture = await administration(page, {
+    levels: { "portal-messages": 3 },
+    scopesConfigured: true,
+  });
+  await expect(application(page, "portal-messages")).toBeVisible();
+  await expect(application(page, "security")).toHaveCount(0);
+  await application(page, "portal-messages").click();
+  await expect(page).toHaveURL(/\/staff\/admin\/portal-messages$/);
+  const mode = page.getByLabel("Messages Status", { exact: true });
+  const form = page.locator("form").filter({ has: mode });
+  await mode.selectOption("readOnly");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => pmFixture.settings.security.guardianMessages?.mode)
+    .toBe("readOnly");
+  expect(
+    pmFixture.requests
+      .filter(
+        (r) =>
+          r.path === "/api/v1/staff/settings/security" && r.method === "PUT",
+      )
+      .map((r) => r.scope),
+  ).toEqual(["administration/portal-messages"]);
+  expect(pmFixture.settings.security).toMatchObject({
+    sessionMinutes: 480,
+    guardianSessionMinutes: 240,
+  });
+
+  await administration(page, {
+    levels: { security: 3 },
+    scopesConfigured: true,
+  });
+  await expect(application(page, "security")).toBeVisible();
+  await expect(application(page, "portal-messages")).toHaveCount(0);
+});
 
 function application(page: Page, id: string) {
   return page.locator(`.administration-tool[data-application-id="${id}"]`);
@@ -1126,17 +1208,17 @@ for (const scenario of [
     );
   });
 
-test("the authorized administration directory contains exactly 32 applications in six groups", async ({
+test("the authorized administration directory contains exactly 35 applications in six groups", async ({
   page,
 }) => {
   const { requests } = await administration(page);
-  await expect(cards(page)).toHaveCount(32);
+  await expect(cards(page)).toHaveCount(applicationIds.length);
   await expect(page.locator(".administration-group")).toHaveCount(6);
   const ids = await cards(page).evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-application-id")),
   );
   expect(ids.slice().sort()).toEqual(applicationIds.slice().sort());
-  expect(new Set(ids).size).toBe(32);
+  expect(new Set(ids).size).toBe(applicationIds.length);
   await expect(page.getByRole("banner")).toContainText("Synthetic clinic");
   await expect(page.getByRole("banner")).toContainText(
     "Administration Workspace",
@@ -1197,12 +1279,12 @@ test("directory search filters applications and clearing it restores the full di
   });
   await search.fill("portal");
   await expect(application(page, "booking-capacity")).toBeVisible();
-  expect(await cards(page).count()).toBeLessThan(32);
+  expect(await cards(page).count()).toBeLessThan(applicationIds.length);
   await expect(application(page, "print-templates")).toHaveCount(0);
   await search.fill("synthetic-no-matching-application");
   await expect(cards(page)).toHaveCount(0);
   await search.fill("");
-  await expect(cards(page)).toHaveCount(32);
+  await expect(cards(page)).toHaveCount(applicationIds.length);
 });
 
 for (const lang of ["ar", "en"] as const) {
@@ -1236,12 +1318,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(applicationIds.length);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(30);
+    await expect(cards(page)).toHaveCount(applicationIds.length);
   });
 }
 
@@ -1312,12 +1394,12 @@ for (const lang of ["ar", "en"] as const) {
         timeout: 15000,
       });
       await expect(page).toHaveURL(/\/staff\/admin$/);
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(applicationIds.length);
     }
     expect(protectedRequests(requests)).toEqual([]);
     await page.reload();
     await expect(page).toHaveURL(/\/staff\/admin$/);
-    await expect(cards(page)).toHaveCount(30);
+    await expect(cards(page)).toHaveCount(applicationIds.length);
   });
 }
 
@@ -1356,7 +1438,7 @@ test("clinic navigation exposes only its own children and browser back restores 
   await expect(page).toHaveURL(/\/staff\/admin\/clinic$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/admin$/);
-  await expect(cards(page)).toHaveCount(30);
+  await expect(cards(page)).toHaveCount(applicationIds.length);
 });
 
 test("opening an application from the bottom of the directory starts at its header", async ({
@@ -1674,7 +1756,7 @@ for (const lang of ["ar", "en"] as const) {
         "dir",
         lang === "ar" ? "rtl" : "ltr",
       );
-      await expect(cards(page)).toHaveCount(30);
+      await expect(cards(page)).toHaveCount(applicationIds.length);
       const capture =
         test.info().project.name === "chromium" &&
         [390, 1440].includes(width) &&

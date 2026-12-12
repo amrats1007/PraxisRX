@@ -69,7 +69,13 @@ export function ResultHistoryCard({
       className={`visit-result-card${external ? " external-result-card" : ""}${clinical ? " clinical-external-result" : ""}`}
     >
       <details className="visit-result-details" open={defaultOpen}>
-        <summary className="visit-result-heading">
+        <summary
+          className="visit-result-heading"
+          onClick={(event) => {
+            if ((event.target as Element).closest("button"))
+              event.preventDefault();
+          }}
+        >
           {visitSymbol ? (
             <bdi className="visit-result-symbol" dir="ltr" aria-hidden="true">
               {visitSymbol}

@@ -108,3 +108,33 @@
 .holiday-error {
   color: var(--text, #15384a);
 }
+
+@media (max-width: 480px) {
+  .holiday-date-time {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .holiday-calendar-heading
+  button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .holiday-calendar-grid
+  button {
+  min-width: 0;
+  min-height: 40px;
+}
+
+html[data-device="phone"] .holiday-calendar-grid button {
+  min-height: 38px;
+  padding: 0.15rem;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .holiday-status button {
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+}

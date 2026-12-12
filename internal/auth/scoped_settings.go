@@ -14,7 +14,7 @@ import (
 // means preserve; removing saved catalog items is represented inside that field.
 // The ordinary expected-version check inside Command rejects concurrent saves.
 func (s *Service) mergeManagedSetting(r *http.Request, a core.Actor, key string, incoming json.RawMessage) (json.RawMessage, error) {
-	if a.ApplicationLevels == nil || key != "schedule" && key != "clinicalMasterData" {
+	if a.ApplicationLevels == nil || key != "schedule" && key != "clinicalMasterData" && key != "security" {
 		return incoming, nil
 	}
 	var patch map[string]json.RawMessage

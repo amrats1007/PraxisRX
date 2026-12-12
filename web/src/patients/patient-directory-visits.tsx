@@ -56,6 +56,7 @@ export function PatientDirectoryVisits({
                   <PatientVisitDetails
                     visit={visit}
                     clinic={clinic}
+                    singleColumnBelow={560}
                     {...details}
                   />
                 )}

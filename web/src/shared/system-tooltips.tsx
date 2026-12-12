@@ -35,7 +35,9 @@ export function SystemTooltips({ lang }: { lang: string }) {
   }, [close]);
   useEffect(() => {
     let pointerFocus = false;
-    const show = (anchor: Element, delay: number) => {
+    let touchLongPress: Element | null = null;
+    let clearTouchLongPress: ReturnType<typeof setTimeout> | undefined;
+    const show = (anchor: Element, delay: number, fromTouch = false) => {
       clearTimeout(opening.current);
       if (!textFor(anchor) || suppressed.current === anchor) return;
       if (active.current?.anchor === anchor) return;
@@ -52,6 +54,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
           !anchor.getClientRects().length
         )
           return;
+        if (fromTouch) touchLongPress = anchor;
         const next = { anchor, text: textFor(anchor) };
         active.current = next;
         setHint(next);
@@ -122,20 +125,38 @@ export function SystemTooltips({ lang }: { lang: string }) {
     };
     let touch: { x: number; y: number } | undefined;
     const down = (event: PointerEvent) => {
-      pointerFocus = event.pointerType !== "touch";
+      pointerFocus = true;
       if (event.pointerType !== "touch") return;
+      clearTimeout(clearTouchLongPress);
+      touchLongPress = null;
       prepareHints(event.target);
       const anchor = triggerFor(event.target);
       if (!anchor) return;
       touch = { x: event.clientX, y: event.clientY };
       suppressed.current = null;
-      show(anchor, 500);
+      show(anchor, 500, true);
     };
     const cancelTouch = () => {
       if (touch) {
         clearTimeout(opening.current);
         pending.current = null;
         touch = undefined;
+      }
+      if (touchLongPress) {
+        clearTimeout(clearTouchLongPress);
+        clearTouchLongPress = setTimeout(() => {
+          touchLongPress = null;
+        }, 450);
+      }
+    };
+    const suppressTouchClick = (event: MouseEvent) => {
+      if (!touchLongPress) return;
+      const anchor = triggerFor(event.target);
+      if (anchor === touchLongPress && event.detail !== 0) {
+        touchLongPress = null;
+        clearTimeout(clearTouchLongPress);
+        event.preventDefault();
+        event.stopImmediatePropagation();
       }
     };
     const move = (event: PointerEvent) => {
@@ -173,10 +194,12 @@ export function SystemTooltips({ lang }: { lang: string }) {
     document.addEventListener("pointerup", cancelTouch, true);
     document.addEventListener("pointercancel", cancelTouch, true);
     document.addEventListener("pointermove", move, true);
+    document.addEventListener("click", suppressTouchClick, true);
     document.addEventListener("keydown", key, true);
     window.addEventListener("blur", leaveWindow);
     return () => {
       clearTimeout(opening.current);
+      clearTimeout(clearTouchLongPress);
       document.removeEventListener("pointerover", over, true);
       document.removeEventListener("pointerout", out, true);
       document.removeEventListener("focusin", focus, true);
@@ -185,6 +208,7 @@ export function SystemTooltips({ lang }: { lang: string }) {
       document.removeEventListener("pointerup", cancelTouch, true);
       document.removeEventListener("pointercancel", cancelTouch, true);
       document.removeEventListener("pointermove", move, true);
+      document.removeEventListener("click", suppressTouchClick, true);
       document.removeEventListener("keydown", key, true);
       window.removeEventListener("blur", leaveWindow);
     };

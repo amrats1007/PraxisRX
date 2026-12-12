@@ -148,11 +148,14 @@
   stroke-width: 2;
   fill: none;
 }
+.growth-point,
+.growth-point-hitarea {
+  cursor: pointer;
+}
 .growth-point {
   fill: var(--surface);
   stroke: var(--teal);
   stroke-width: 2;
-  cursor: pointer;
 }
 .growth-current {
   fill: var(--teal);

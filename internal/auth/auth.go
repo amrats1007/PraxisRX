@@ -1058,7 +1058,7 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 	}
 	key := r.PathValue("key")
 	a := core.ActorFrom(r.Context())
-	if a.ApplicationLevels != nil && b.Section == "" && (key == "schedule" || key == "clinicalMasterData") {
+	if a.ApplicationLevels != nil && b.Section == "" && (key == "schedule" || key == "clinicalMasterData" || key == "security") {
 		r = r.WithContext(core.WithCommandPayloadIdentity(r.Context(), "settings.update", b))
 	}
 	if b.Section == "" {
@@ -1180,6 +1180,9 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 		if key == "clinic" {
 			changes = clinicPermissionChanges([]byte(previous), value)
 		}
+		if key == "security" {
+			changes = securityPermissionChanges([]byte(previous), value)
+		}
 		return changes.Requirements("settings.create", "settings.manage", "settings.delete"), nil
 	})
 	ctx = core.WithApplicationScopes(ctx, func(*sql.Tx) ([]string, error) { return affectedApplications, nil })
@@ -1238,6 +1241,39 @@ func (s *Service) saveSetting(w http.ResponseWriter, r *http.Request) {
 	})
 	core.Handle(w, r, projectSettingResult(a, key, result), err)
 }
+// First-time creation of an owned partition inside the shared security setting
+// (guardianMessages vs session/portal security) is a create operation rather
+// than an edit of existing values.
+func securityPermissionChanges(previous, incoming []byte) core.PermissionChanges {
+	oldMap, _ := core.DecodeJSON(previous).(map[string]any)
+	nextMap, _ := core.DecodeJSON(incoming).(map[string]any)
+	var out core.PermissionChanges
+	merge := func(other core.PermissionChanges) {
+		out.Create = out.Create || other.Create
+		out.Update = out.Update || other.Update
+		out.Delete = out.Delete || other.Delete
+	}
+	partition := func(fields ...string) {
+		before, after := map[string]any{}, map[string]any{}
+		for _, f := range fields {
+			if v, ok := oldMap[f]; ok {
+				before[f] = v
+			}
+			if v, ok := nextMap[f]; ok {
+				after[f] = v
+			}
+		}
+		if len(before) == 0 && len(after) > 0 {
+			out.Create = true
+			return
+		}
+		merge(core.JSONChanges(before, after))
+	}
+	partition("guardianPortalEnabled", "sessionMinutes", "guardianSessionMinutes", "remoteStaffEnabled", "remoteGuardianEnabled")
+	partition("guardianMessages")
+	return out
+}
+
 // guardianMessagingChanged compares the effective guardian messaging policy of
 // two stored security values; an unreadable previous value counts as a change.
 func guardianMessagingChanged(previous string, next json.RawMessage) bool {

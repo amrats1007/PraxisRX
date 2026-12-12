@@ -156,7 +156,7 @@
   margin-block: 0;
 }
 
-@media (min-width: 851px) {
+@media (min-width: 961px) {
   .admin-editor-layout.admin-editor-layout-compact {
     grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
   }
@@ -469,7 +469,7 @@
 .administration-design .admin-table .row-select {
   text-align: start;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .administration-design .metrics {
@@ -569,7 +569,7 @@
   outline-offset: -3px;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 960px) {
   .admin-editor-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
@@ -611,4 +611,25 @@
   .administration-design .administration-tool {
     transition: none;
   }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .admin-disclosure-actions
+  > button {
+  min-height: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .admin-record-order
+  > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .admin-editor-layout-compact
+  .admin-editor-navigation
+  .admin-table
+  .row-select {
+  min-block-size: 44px;
 }

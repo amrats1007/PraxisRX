@@ -34,8 +34,8 @@ export function guardianMessagingSetting(value: any): GuardianMessagingSetting {
 }
 
 /**
- * Administration controls for the guardian portal's Messages application. The
- * value is saved inside the security setting next to the portal switch.
+ * Administration controls for the guardian portal's Messages application
+ * (`portal-messages`). The value is saved inside the shared `security` setting.
  */
 export function GuardianMessagingSettings({
   security,
@@ -79,9 +79,10 @@ export function GuardianMessagingSettings({
     <Card>
       <CommandForm
         editFirst={canEdit}
-        editKey={"guardian-messages:" + version}
+        editKey={"portal-messages:" + version}
         disabled={locked}
         reset={false}
+        onCancel={() => setMode(saved.mode)}
         onSubmit={(v) =>
           onSave({
             ...security,
@@ -105,7 +106,7 @@ export function GuardianMessagingSettings({
       >
         <AdministrationSection
           className="wide administration-settings-group"
-          title={ar ? "رسائل بوابة ولي الأمر" : "Guardian Portal Messages"}
+          title={ar ? "إعدادات الرسائل" : "Messaging Settings"}
           description={
             ar
               ? "تحكم في تطبيق الرسائل داخل مساحة ولي الأمر: تشغيله، والمرفقات المسموحة، ومواعيد الإرسال."

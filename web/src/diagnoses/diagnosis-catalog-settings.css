@@ -1,7 +1,7 @@
 .diagnosis-catalog-levels {
   display: grid;
   gap: var(--space-1);
-  max-block-size: 55vh;
+  max-block-size: 55dvh;
   overflow-y: auto;
   margin: 0;
   padding: var(--space-1);
@@ -52,7 +52,7 @@
 
 .diagnosis-branch-label {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .diagnosis-branch-toggle,
@@ -170,12 +170,12 @@
 
 .diagnosis-catalog-results .card-title h2 {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .diagnosis-catalog-results .admin-record-name {
   min-inline-size: 9rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .diagnosis-catalog-form {
@@ -191,7 +191,7 @@
 
 @media (max-width: 850px) {
   .diagnosis-catalog-levels {
-    max-block-size: 36vh;
+    max-block-size: 36dvh;
   }
 }
 
@@ -202,5 +202,26 @@
 
   .diagnosis-catalog-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .diagnosis-branch-select {
+  min-block-size: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .diagnosis-branch-toggle {
+  inline-size: 44px;
+  block-size: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .diagnosis-catalog-breadcrumb
+  button {
+  min-block-size: 44px;
+}
+
+@media (max-width: 640px) {
+  .diagnosis-catalog-levels > li {
+    margin-inline-start: min(calc(var(--diagnosis-depth, 0) * var(--space-2)), 48px);
   }
 }

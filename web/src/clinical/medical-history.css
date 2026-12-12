@@ -432,7 +432,9 @@
   .medical-history-column-headings {
     display: none;
   }
-  .medical-history-entry-table .medical-history-entry-row {
+  .medical-history-entry-table .medical-history-entry-row,
+  .medical-history-entry-table[data-kind="condition"]
+    .medical-history-entry-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .medical-history-column-label {
@@ -456,4 +458,12 @@
   .medical-history-form .form-submit-hint {
     width: 100%;
   }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .medical-history-row-actions
+  > button {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
 }

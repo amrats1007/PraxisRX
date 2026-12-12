@@ -25,3 +25,28 @@
   height: 58dvh;
   border: 0;
 }
+.result-attachment-preview-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--teal-soft) 35%, var(--surface));
+  color: var(--text);
+  font-size: var(--font-size-small);
+  line-height: var(--line-body);
+}
+.result-attachment-preview-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px;
+  border-block-start: 1px solid var(--border);
+}
+.result-attachment-preview-footer > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--action-height);
+}

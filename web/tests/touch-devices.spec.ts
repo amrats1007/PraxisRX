@@ -898,3 +898,249 @@ test("doctor home shows the banner above shortcuts on phones and tablets", async
     expect(narrowGaps.verticalOffset).toBeLessThanOrEqual(1);
   }
 });
+
+test("placeholder select keeps at least 16px text size on touch devices", async ({
+  page,
+}) => {
+  await serveRegistrationBuild(page);
+  await bookingRequestFixture(page, { guardian: true, arabic: true });
+  const visitType = page.getByLabel("نوع الزيارة", { exact: true });
+  await expect(visitType).toBeVisible();
+  const hasPlaceholder = await visitType.evaluate((el) =>
+    el.matches("select:has(> option[data-field-placeholder]:checked)"),
+  );
+  expect(hasPlaceholder).toBe(true);
+  const selectFontSize = await visitType.evaluate((el) =>
+    Number.parseFloat(getComputedStyle(el).fontSize),
+  );
+  expect(selectFontSize).toBeGreaterThanOrEqual(16);
+});
+
+test("NumericDateInput safely formats digits and handles blocked showPicker on touch", async ({
+  page,
+}) => {
+  await serveRegistrationBuild(page);
+  await receptionFixture(page, { lang: "en", permissions: ["*"] });
+  await page
+    .locator(".reception-heading-actions")
+    .getByRole("button", { name: "New Patient", exact: true })
+    .tap();
+  const dialog = page.getByRole("dialog", {
+    name: "Register Patient",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+
+  await dialog
+    .getByRole("radio", { name: "Use Date of Birth", exact: true })
+    .tap();
+  const dob = dialog.getByLabel("Date of Birth", { exact: true });
+  await dob.tap();
+  await dob.pressSequentially("12052020");
+  await expect(dob).toHaveValue("12/05/2020");
+
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.evaluate(() => {
+    HTMLInputElement.prototype.showPicker = () => {
+      throw new DOMException("blocked", "NotAllowedError");
+    };
+  });
+  await dialog.getByRole("button", { name: /Open .*calendar/i }).tap();
+  expect(errors).toEqual([]);
+  await expect(dialog).toBeVisible();
+});
+
+test("public landing header stays single-row at 320px without horizontal overflow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await serveRegistrationBuild(page);
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({ json: { data: {} } }),
+  );
+  await page.route("**/api/v1/setup", (route) =>
+    route.fulfill({ json: { data: { required: false, development: true } } }),
+  );
+  await page.route("**/api/v1/public/clinic", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          configured: true,
+          clinic: {
+            nameAr: "عيادة اختبار الأطفال",
+            nameEn: "Synthetic children's clinic",
+            phone: "+201000000001",
+            services: [],
+          },
+          schedule: {
+            opens: "09:00",
+            closes: "17:00",
+            days: [0],
+            weeklyHours: [],
+          },
+          visitTypes: [],
+          paymentChannels: [],
+          refundPolicy: {},
+          policies: [],
+          guardianPortalEnabled: true,
+        },
+      },
+    }),
+  );
+  await page.goto("/");
+  const header = page.locator(".system-header.public-header");
+  await expect(header).toBeVisible();
+  const metrics = await page.evaluate(() => {
+    const h = document.querySelector(".system-header.public-header")!;
+    return {
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      height: h.getBoundingClientRect().height,
+    };
+  });
+  expect(metrics.overflow).toBeLessThanOrEqual(0);
+  expect(metrics.height).toBeLessThanOrEqual(72);
+  await shot(page, "landing-320-verified");
+});
+
+test("opening account profile from More pushes history and supports browser back", async ({
+  page,
+}) => {
+  await serveRegistrationBuild(page);
+  await receptionFixture(page, {
+    lang: "en",
+    permissions: ["*"],
+    path: "/staff/reception",
+  });
+  await touchTab(page, "More").tap();
+  const account = page.locator(".touch-sheet-account");
+  await expect(account).toBeVisible();
+  await account.tap();
+  await expect(page.locator(".account-profile")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".account-profile")).toHaveCount(0);
+  await expect(page.locator(".touch-nav")).toBeVisible();
+});
+
+test("admin registration policy sticky save bar clears bottom navigation", async ({
+  page,
+}) => {
+  await serveRegistrationBuild(page);
+  await receptionFixture(page, {
+    role: "admin",
+    lang: "en",
+    permissions: ["*"],
+    path: "/staff/admin",
+  });
+  await page.route("**/api/v1/staff/settings", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          clinic: { nameAr: "عيادة", nameEn: "Synthetic clinic" },
+          schedule: { weeklyHours: [], visitTypes: [] },
+          security: {},
+          registrationPolicy: { blockBookingWithOpenVisit: true },
+          _versions: { registrationPolicy: 1 },
+        },
+      },
+    }),
+  );
+  await page.goto("/staff/admin/registration-policy");
+  const actions = page.locator(".registration-policy-form .form-actions");
+  const nav = page.locator(".touch-nav");
+  await expect(actions).toBeVisible();
+  await expect(nav).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 120));
+  const actionsBox = (await actions.boundingBox())!;
+  const navBox = (await nav.boundingBox())!;
+  expect(actionsBox.y + actionsBox.height).toBeLessThanOrEqual(navBox.y + 1);
+  await shot(page, "admin-registration-policy");
+});
+
+test("guardian messages composer and thread remain usable in phone landscape", async ({
+  page,
+}) => {
+  test.skip(expected(page) !== "phone", "Phone landscape check");
+  await page.setViewportSize({ width: 667, height: 375 });
+  await guardianWorkspaceFixture(page, { lang: "en" });
+  const messages = Array.from({ length: 8 }, (_, index) => ({
+    id: `m-${index}`,
+    seq: index + 1,
+    authorId: "synthetic-guardian",
+    authorPortal: "guardian",
+    body: `Landscape message ${index + 1}`,
+    createdAt: "2026-10-12T08:00:00Z",
+    own: index % 2 === 0,
+  }));
+  await page.route(/\/api\/v1\/guardian\/messages(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          conversation: { id: "thread-land", lastSeq: 8 },
+          children: [],
+          messages,
+          hasMore: false,
+          readSeq: 8,
+          counterpartReadSeq: 0,
+          unread: 0,
+        },
+      },
+    }),
+  );
+  await page.goto("/guardian/messages");
+  const thread = page.locator(".message-thread");
+  const composerInput = page.locator(".message-composer textarea");
+  await expect(thread).toBeVisible();
+  await expect(composerInput).toBeVisible();
+  await expect(composerInput).toBeInViewport();
+  const threadBox = (await thread.boundingBox())!;
+  expect(threadBox.height).toBeGreaterThanOrEqual(180);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await shot(page, "guardian-messages-landscape");
+});
+
+test("touch reorder grip opens tappable Move Up, Move Down, Confirm, and Cancel controls", async ({
+  page,
+}) => {
+  await serveRegistrationBuild(page);
+  await receptionFixture(page, {
+    lang: "en",
+    permissions: ["*"],
+    prepareDay: (day) => ({
+      ...day,
+      rows: [
+        day.rows[0],
+        {
+          ...day.rows[0],
+          id: "appointment:a2",
+          visitId: "v2",
+          patientId: "p2",
+          patientName: "Little Adam",
+          queueOrder: 2,
+          slotAt: "2026-10-13T09:20:00Z",
+          arrivedAt: "2026-10-13T08:55:00Z",
+        },
+      ],
+    }),
+  });
+  const grip = page.locator(".reception-queue-panel .reception-reorder-grip").first();
+  await expect(grip).toBeEnabled();
+  await grip.tap();
+  const controls = page.locator(".reception-queue-panel .reception-reorder-controls");
+  await expect(controls).toBeVisible();
+  const moveDown = controls.getByRole("button", { name: "Move Down", exact: true });
+  const confirm = controls.getByRole("button", { name: "Confirm Move", exact: true });
+  const cancelBtn = controls.getByRole("button", { name: "Cancel", exact: true });
+  for (const btn of [moveDown, confirm, cancelBtn]) {
+    const box = (await btn.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(confirm).toBeDisabled();
+  await moveDown.tap();
+  await expect(confirm).toBeEnabled();
+  await cancelBtn.tap();
+  await expect(controls).toHaveCount(0);
+});

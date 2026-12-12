@@ -85,6 +85,8 @@ func legacyApplicationScopes(ctx context.Context, a Actor, action, resource stri
 		switch resource {
 		case "schedule":
 			return []string{"hours", "visit-types", "booking-capacity"}, nil
+		case "security":
+			return []string{"security", "portal-messages"}, nil
 		case "clinicalMasterData":
 			return []string{"medications", "diagnoses", "investigations", "examination", "clinical-tabs", "medical-history", "allergy-conditions", "vaccinations", "treatment-plans"}, nil
 		}

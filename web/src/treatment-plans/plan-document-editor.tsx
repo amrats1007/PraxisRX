@@ -16,8 +16,10 @@ function paragraphElement(paragraph: PlanParagraph) {
   element.dir = paragraph.rtl ? "rtl" : "ltr";
   element.style.textAlign =
     paragraph.align || (paragraph.rtl ? "right" : "left");
-  if (paragraph.indent)
+  if (paragraph.indent) {
     element.style.marginInlineStart = `${paragraph.indent}mm`;
+    element.style.setProperty("--plan-indent", `${paragraph.indent}mm`);
+  }
   for (const run of paragraph.runs || []) {
     const span = document.createElement("span");
     span.textContent = run.text;

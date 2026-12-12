@@ -93,6 +93,13 @@ select:not([multiple]):not([size]):has(
   font-weight: 400 !important;
 }
 
+html:is([data-device="phone"], [data-device="tablet"])
+  select:not([multiple]):not([size]):has(
+    > option[data-field-placeholder]:checked
+  ) {
+  font-size: max(16px, 1em) !important;
+}
+
 /* Opening an empty select must show actual choices in their normal appearance. */
 select:has(> option[data-field-placeholder]) > option {
   color: var(--text);

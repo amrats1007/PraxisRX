@@ -57,8 +57,21 @@ export function Landing({ clinic }: { clinic: Row }) {
     const dismissOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setGuardianTooltipOpen(false);
     };
+    const dismissOutside = (event: PointerEvent) => {
+      if (
+        !(
+          event.target instanceof Element &&
+          event.target.closest(".landing-guardian-entry")
+        )
+      )
+        setGuardianTooltipOpen(false);
+    };
     document.addEventListener("keydown", dismissOnEscape);
-    return () => document.removeEventListener("keydown", dismissOnEscape);
+    document.addEventListener("pointerdown", dismissOutside);
+    return () => {
+      document.removeEventListener("keydown", dismissOnEscape);
+      document.removeEventListener("pointerdown", dismissOutside);
+    };
   }, [guardianTooltipOpen]);
   const arabic = lang === "ar";
   const name = field(clinic, arabic ? "nameAr" : "nameEn") || t("systemName");
@@ -147,6 +160,10 @@ export function Landing({ clinic }: { clinic: Row }) {
                   onBlur={() => {
                     guardianHover.cancel();
                     setGuardianTooltipOpen(false);
+                  }}
+                  onClick={() => {
+                    guardianHover.cancel();
+                    setGuardianTooltipOpen((open) => !open);
                   }}
                 >
                   <button

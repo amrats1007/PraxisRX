@@ -282,7 +282,7 @@
 .booking-test-result-dialog-layout section > p {
   padding: 10px 12px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   min-height: var(--control-height);
 }
 .booking-test-result-dialog-layout section > ul {
@@ -371,4 +371,14 @@
 .team-recorded-results-heading > svg {
   flex: none;
   color: var(--teal);
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(
+    .booking-test-result-remove,
+    .booking-test-result-add,
+    .booking-test-result-summary > button,
+    .booking-test-result-files button
+  ) {
+  min-height: 44px;
 }

@@ -82,7 +82,7 @@
 }
 .investigation-picker-chip > bdi {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .investigation-picker-chip > button {
   display: grid;
@@ -200,7 +200,7 @@
   margin-top: 5px;
   color: var(--teal);
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .investigation-picker-empty {
   display: grid;
@@ -211,4 +211,22 @@
   font-size: var(--font-size-small);
   line-height: 1.7;
   text-align: center;
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .investigation-picker-control
+  > button {
+  width: 44px;
+  min-height: 44px;
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .investigation-picker-control
+  input {
+  padding-inline: 42px 50px;
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .investigation-picker-chip
+  > button {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
 }

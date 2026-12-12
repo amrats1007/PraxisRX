@@ -144,7 +144,7 @@
 }
 .patient-tests-table td > strong {
   display: block;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .patient-tests-table td > small {
   display: flex;
@@ -262,7 +262,7 @@
 }
 .patient-test-dialog .patient-test-fields dd {
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 /* Results and files read like the result screen: each label above its
    value, the value in its own bordered box, all at the dialog's full width. */
@@ -303,7 +303,7 @@
   background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
   line-height: var(--line-body);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 /* The guardian's files sit inside their result block: no second label gap. */
 .patient-test-dialog
@@ -323,4 +323,12 @@
   border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
   border-radius: 10px;
   background: color-mix(in srgb, var(--teal-soft) 30%, var(--surface));
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(
+    .patient-tests-filters > button,
+    .patient-tests-select > select,
+    .patient-tests-search > input
+  ) {
+  min-height: 44px;
 }

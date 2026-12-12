@@ -40,6 +40,8 @@ func (a *App) managedApplicationEventWithApplications(ctx context.Context, user 
 			switch event.Resource {
 			case "schedule":
 				applications = []string{"hours", "visit-types", "booking-capacity"}
+			case "security":
+				applications = []string{"security", "portal-messages"}
 			case "clinicalMasterData":
 				applications = []string{"medications", "diagnoses", "investigations", "examination", "clinical-tabs", "medical-history", "vaccinations", "treatment-plans"}
 			default:

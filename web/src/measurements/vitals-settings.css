@@ -245,6 +245,9 @@ html[dir="rtl"] .vitals-settings-details input:not([type="checkbox"]) {
   .vitals-settings h2 {
     font-size: var(--font-size-section);
   }
+  .vitals-settings-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .vitals-system-catalog {

@@ -486,6 +486,16 @@
     min-height: 0;
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
+  html[data-device="tablet"]
+    body:has(.touch-nav)
+    .administration-print-templates
+    .print-template-preview {
+    top: calc(var(--system-header-height, 54px) + 8px);
+    height: calc(
+      100dvh - var(--system-header-height, 54px) -
+        var(--touch-nav-offset, 56px) - 16px
+    );
+  }
   .administration-print-templates .print-template-preview-stage {
     min-height: 0;
     max-height: none;

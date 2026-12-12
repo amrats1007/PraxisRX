@@ -41,7 +41,7 @@ html[data-device="phone"]
 html[data-device="phone"] .guardian-children .guardian-child-actions button {
   min-width: 0;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Clinic help: the map link is a real tap target. */

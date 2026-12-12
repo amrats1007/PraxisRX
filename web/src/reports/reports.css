@@ -428,3 +428,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+html:is([data-device="phone"], [data-device="tablet"]) .report-presets button {
+  min-height: 44px;
+}

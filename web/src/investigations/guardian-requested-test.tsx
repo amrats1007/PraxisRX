@@ -132,7 +132,11 @@ export function GuardianRequestedTest({
                   primary
                   type="button"
                   disabled={!online}
-                  onClick={() => setEditing(true)}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setEditing(true);
+                  }}
                 >
                   {t("edit")}
                 </ActionButton>

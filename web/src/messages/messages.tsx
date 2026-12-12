@@ -1099,7 +1099,8 @@ function ConversationThread({
     if (
       event.key === "Enter" &&
       !event.shiftKey &&
-      !event.nativeEvent.isComposing
+      !event.nativeEvent.isComposing &&
+      !document.documentElement.hasAttribute("data-finger")
     ) {
       event.preventDefault();
       void send();
@@ -1581,16 +1582,50 @@ function useTouchFill() {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || device === "desktop") return;
+    let frame = 0;
+    let settleTimer = 0;
     const fit = () => {
-      const tabBar = document.querySelector(".touch-nav");
-      const bottom = tabBar ? tabBar.getBoundingClientRect().top : innerHeight;
+      const vv = window.visualViewport;
+      const viewportBottom = vv ? vv.offsetTop + vv.height : innerHeight;
+      const keyboardOpen = vv ? vv.height < innerHeight - 120 : false;
+      const tabBar = !keyboardOpen
+        ? document.querySelector<HTMLElement>(".touch-nav")
+        : null;
+      const bottom = tabBar
+        ? Math.min(viewportBottom, tabBar.getBoundingClientRect().top)
+        : viewportBottom;
       const top = element.getBoundingClientRect().top;
-      element.style.height = Math.max(360, bottom - top - 12) + "px";
+      const available = Math.floor(bottom - top - 8);
+      element.style.height = Math.max(180, available) + "px";
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
     };
     fit();
-    addEventListener("resize", fit);
+    // Re-measure after .workspace-main[data-touch-enter] (240ms translateY) settles.
+    settleTimer = window.setTimeout(schedule, 260);
+    const observer = new ResizeObserver(schedule);
+    for (const selector of [
+      ".system-header",
+      ".touch-nav",
+      ".offline-banner",
+    ]) {
+      const node = document.querySelector(selector);
+      if (node) observer.observe(node);
+    }
+    addEventListener("resize", schedule);
+    addEventListener("orientationchange", schedule);
+    window.visualViewport?.addEventListener("resize", schedule);
+    window.visualViewport?.addEventListener("scroll", schedule);
     return () => {
-      removeEventListener("resize", fit);
+      cancelAnimationFrame(frame);
+      clearTimeout(settleTimer);
+      observer.disconnect();
+      removeEventListener("resize", schedule);
+      removeEventListener("orientationchange", schedule);
+      window.visualViewport?.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("scroll", schedule);
       element.style.height = "";
     };
   }, [device]);
@@ -1684,6 +1719,16 @@ function GuardianPicker({
     "append",
     { applicationScope: scope, keepPreviousDataFor: "message-guardians" },
   );
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
   return (
     <div
       className="message-picker"
@@ -1705,7 +1750,7 @@ function GuardianPicker({
         <Search size={17} aria-hidden="true" />
         <input
           type="search"
-          autoFocus
+          autoFocus={!document.documentElement.hasAttribute("data-finger")}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={

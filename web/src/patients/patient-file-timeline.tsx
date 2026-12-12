@@ -212,6 +212,7 @@ export function PatientFileTimeline({
                     <PatientVisitDetails
                       visit={row}
                       clinic={clinic}
+                      singleColumnBelow={560}
                       {...details}
                     />
                   ) : (

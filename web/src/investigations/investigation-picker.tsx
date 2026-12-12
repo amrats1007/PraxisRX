@@ -240,20 +240,42 @@ export function InvestigationPicker({
     const position = () => {
       const margin = 8,
         gap = 6,
-        anchor = anchorControl.getBoundingClientRect();
+        anchor = anchorControl.getBoundingClientRect(),
+        vv = window.visualViewport,
+        vh = vv ? vv.height : innerHeight,
+        vTop = vv ? vv.offsetTop : 0,
+        vLeft = vv ? vv.offsetLeft : 0,
+        vw = vv ? vv.width : innerWidth,
+        rootStyle = getComputedStyle(document.documentElement),
+        headerHeight =
+          parseFloat(rootStyle.getPropertyValue("--system-header-height")) || 0,
+        keyboardOpen = vv ? vv.height < innerHeight - 120 : false,
+        tabBar =
+          !keyboardOpen && document.querySelector<HTMLElement>(".touch-nav"),
+        navClearance = tabBar
+          ? Math.max(0, innerHeight - tabBar.getBoundingClientRect().top)
+          : 0,
+        safeTop = Math.max(margin, headerHeight + margin),
+        safeBottom = vTop + vh - Math.max(margin, navClearance + margin);
       panel.style.width = `${anchor.width}px`;
-      const below = innerHeight - anchor.bottom - gap - margin;
-      const above = anchor.top - gap - margin;
+      const below = Math.max(0, safeBottom - anchor.bottom - gap);
+      const above = Math.max(0, anchor.top - gap - Math.max(vTop + margin, safeTop));
       const down = below >= Math.min(panel.scrollHeight, 360) || below >= above;
       panel.style.maxHeight = `${Math.max(0, Math.min(360, down ? below : above))}px`;
       const bounds = panel.getBoundingClientRect();
       const left = ar ? anchor.right - bounds.width : anchor.left;
       const top = down ? anchor.bottom + gap : anchor.top - gap - bounds.height;
-      panel.style.left = `${Math.max(margin, Math.min(left, innerWidth - bounds.width - margin))}px`;
-      panel.style.top = `${Math.max(margin, Math.min(top, innerHeight - bounds.height - margin))}px`;
+      const minLeft = vLeft + margin;
+      const maxLeft = Math.max(minLeft, vLeft + vw - bounds.width - margin);
+      const minTop = Math.max(vTop + margin, safeTop);
+      const maxTop = Math.max(minTop, safeBottom - bounds.height);
+      panel.style.left = `${Math.max(minLeft, Math.min(left, maxLeft))}px`;
+      panel.style.top = `${Math.max(minTop, Math.min(top, maxTop))}px`;
     };
     position();
     window.addEventListener("resize", position);
+    window.visualViewport?.addEventListener("resize", position);
+    window.visualViewport?.addEventListener("scroll", position);
     document.addEventListener("scroll", position, true);
     const observer = new ResizeObserver(position);
     observer.observe(panel);
@@ -261,6 +283,8 @@ export function InvestigationPicker({
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", position);
+      window.visualViewport?.removeEventListener("resize", position);
+      window.visualViewport?.removeEventListener("scroll", position);
       document.removeEventListener("scroll", position, true);
       if (panel.matches(":popover-open")) panel.hidePopover();
     };

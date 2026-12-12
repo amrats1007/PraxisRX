@@ -753,6 +753,7 @@ function App() {
       if (next.page === "clinical") setClinicalContext(selected);
       if (next.page === "patient-file")
         setPatientFileReset((value) => value + 1);
+      setProfileOpen(target.state?.praxisrxProfile === true);
       setView(next);
     };
     window.addEventListener("popstate", pop);
@@ -818,7 +819,7 @@ function App() {
     device !== "desktop" &&
     !!actor &&
     !actor.mustChangePassword &&
-    !profileOpen &&
+    !policyReviewRequired &&
     history.state?.praxisrxOpened === true &&
     (Number(history.state?.praxisrxIndex) || 0) > 0;
   useEffect(() => {
@@ -1496,6 +1497,7 @@ function App() {
     actor &&
     device !== "desktop" &&
     !actor.mustChangePassword &&
+    !policyReviewRequired &&
     nav.length > 0 ? (
       <TouchNavigation
         device={device}
@@ -1528,6 +1530,21 @@ function App() {
             className="touch-sheet-account touch-sheet-cell"
             onClick={async () => {
               if (!(await confirmLeaveSettings(lang))) return;
+              if (!profileOpen) {
+                const token = crypto.randomUUID();
+                historyEntry.current = token;
+                historyIndex.current += 1;
+                history.pushState(
+                  {
+                    praxisrxEntry: token,
+                    praxisrxIndex: historyIndex.current,
+                    praxisrxOpened: true,
+                    praxisrxProfile: true,
+                  },
+                  "",
+                  window.location.href,
+                );
+              }
               setProfileOpen(true);
             }}
           >

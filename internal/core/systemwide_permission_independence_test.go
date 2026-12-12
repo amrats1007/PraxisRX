@@ -61,7 +61,6 @@ func TestSystemwideCommandsKeepIndependentApplicationAuthority(t *testing.T) {
 		{"notifications", "notifications", `{"enabled":false}`, `{"enabled":true}`},
 		{"vitals", "vitals", `{"fields":[{"key":"weight","required":false}]}`, `{"fields":[{"key":"weight","required":true}]}`},
 		{"growthStandards", "growth-standards", `{"defaultReference":"who"}`, `{"defaultReference":"cdc"}`},
-		{"security", "security", `{"sessionMinutes":30}`, `{"sessionMinutes":60}`},
 		{"backup", "backups-local", `{"directory":"before"}`, `{"directory":"after"}`},
 		{"r2", "backups-cloud", `{"enabled":false}`, `{"enabled":true}`},
 		{"registrationSources", "registration-sources", `[{"id":"source","nameEn":"Before"}]`, `[{"id":"source","nameEn":"After"}]`},
@@ -84,6 +83,8 @@ func TestSystemwideCommandsKeepIndependentApplicationAuthority(t *testing.T) {
 		{"clinicalMasterData", "clinicalTabs", "clinical-tabs"},
 		{"clinicalMasterData", "medicalHistoryFields", "medical-history"},
 		{"clinicalMasterData", "vaccinationSchedule", "vaccinations"},
+		{"security", "sessionMinutes", "security"},
+		{"security", "guardianMessages", "portal-messages"},
 	} {
 		before := map[string]any{field.field: "before"}
 		after := map[string]any{field.field: "after"}

@@ -26,6 +26,9 @@
   border-color: var(--border);
   font-size: var(--font-size-small);
 }
+html:is([data-device="phone"], [data-device="tablet"]) .measurement-clear {
+  min-height: 44px;
+}
 .measurement-linked-group .field > span {
   white-space: normal;
 }
@@ -38,11 +41,14 @@
   color: var(--muted);
   font-size: var(--font-size-small);
 }
-@media (max-width: 400px) {
+@media (max-width: 540px) {
   .measurement-linked-group {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
+}
+html[data-device="tablet"] body:has(.touch-nav) .clinical-workspace:has(> .clinical-patient-panels) .measurement-linked-group {
+  grid-template-columns: minmax(0, 1fr);
 }
 .field > small.measurement-warning {
   display: block;

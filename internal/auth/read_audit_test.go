@@ -36,7 +36,8 @@ func TestSensitiveReadAuditOmitsSearchAndFailsClosed(t *testing.T) {
 	if _, err := f.svc.e.DB.Exec("CREATE TRIGGER fail_disclosure_audit BEFORE INSERT ON audit WHEN NEW.action='data.read' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END"); err != nil {
 		t.Fatal(err)
 	}
-	out := f.request(reader, "GET", "/api/v1/staff/patients", "", "")
+	// A second reader has no row inside the repeat window, so this read must insert one.
+	out := f.request(f.actor("second-read-auditor", "staff", []string{"patients.read"}), "GET", "/api/v1/staff/patients", "", "")
 	wantStatus(t, out, 500)
 	if strings.Contains(out.Body.String(), "private medical data") {
 		t.Fatal("data disclosed despite audit failure")

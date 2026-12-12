@@ -135,7 +135,7 @@
   border: 0;
   border-radius: 50%;
   background: var(--teal);
-  color: #fff;
+  color: var(--on-primary);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
   cursor: pointer;
 }
@@ -374,14 +374,42 @@
     grid-auto-rows: 1fr;
   }
   .account-identity-avatar {
-    width: 88px;
-    height: 88px;
-    font-size: 36px;
+    width: 96px;
+    height: 96px;
+    font-size: 38px;
     margin-top: 0;
   }
   .account-identity dl {
     margin-top: 22px;
   }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .account-identity-avatar-wrap
+  > :is(.account-avatar-edit, .account-avatar-remove) {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  bottom: -2px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .account-identity-avatar-wrap
+  > .account-avatar-edit {
+  inset-inline-end: -2px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .account-identity-avatar-wrap
+  > .account-avatar-remove {
+  inset-inline-start: -2px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .account-preferences-actions
+  > button {
+  min-height: 44px;
 }
 @media (max-width: 600px) {
   .account-identity,

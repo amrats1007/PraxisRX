@@ -89,7 +89,7 @@ html[data-theme="dark"] .landing {
   font-size: var(--font-size-body);
   line-height: var(--line-body);
   margin: 0 0 20px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   white-space: pre-line;
 }
 .landing-identity .clinic-specialty {
@@ -102,7 +102,7 @@ html[data-theme="dark"] .landing {
   margin: 0 0 4px;
   font-size: var(--font-size-page);
   line-height: var(--line-heading);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .landing-description {
   max-width: 540px;
@@ -571,7 +571,7 @@ html[data-theme="dark"] .landing {
   border-radius: 11px;
   color: var(--teal);
   background: var(--teal-soft);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .landing-services li svg {
   flex-shrink: 0;
@@ -589,7 +589,7 @@ html[data-theme="dark"] .landing {
     padding: 20px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .landing {
     gap: 22px;
     margin-top: 0;

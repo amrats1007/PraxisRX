@@ -124,7 +124,7 @@ export function AccountAvatar({
           )}
           {busy && (
             <span className="account-avatar-busy" aria-hidden="true">
-              <LoaderCircle size={28} />
+              <LoaderCircle size={28} className="spin" />
             </span>
           )}
         </div>

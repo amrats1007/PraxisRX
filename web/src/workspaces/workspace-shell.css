@@ -37,6 +37,17 @@
     --workspace-heading-gap: var(--space-4);
   }
 }
+
+html:is([data-device="phone"], [data-device="tablet"])
+  body:not(:has(.touch-nav))
+  .offline-banner.system-connection-banner {
+  inline-size: auto;
+  max-width: calc(
+    100% - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right))
+  );
+  margin-inline: max(16px, env(safe-area-inset-inline-start))
+    max(16px, env(safe-area-inset-inline-end));
+}
 @media print {
   .app-shell {
     --workspace-heading-gap: 0px;

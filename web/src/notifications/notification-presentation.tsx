@@ -1,5 +1,5 @@
 import { ActionButton } from "../shared/action-button";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BellRing, Volume2 } from "lucide-react";
 import { api } from "../shared/api";
@@ -86,6 +86,8 @@ export function NotificationPresentation({
   const [alerts, setAlerts] = useState<NotificationItem[]>([]);
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [enabling, setEnabling] = useState(false);
+  const [popoverTarget, setPopoverTarget] = useState<HTMLElement | null>(null);
+  const stack = useRef<HTMLDivElement>(null);
   const baseline = useRef<number | null>(null);
   const alive = useRef(false);
   const generation = useRef(0);
@@ -198,9 +200,40 @@ export function NotificationPresentation({
       (currentItem) => currentItem.id === item.id && currentItem.delivery.popup,
     ),
   );
-  if (!actor || (!shown.length && !soundBlocked)) return null;
+  useLayoutEffect(() => {
+    const update = () => {
+      const dialogs = Array.from(
+        document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
+      );
+      setPopoverTarget(dialogs.at(-1) || document.body);
+    };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["open"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const element = stack.current;
+    if (!element || typeof element.showPopover !== "function") return;
+    if (!element.isConnected || !actor || (!shown.length && !soundBlocked))
+      return;
+    element.showPopover();
+    return () => {
+      if (element.matches(":popover-open")) element.hidePopover();
+    };
+  }, [popoverTarget, actor, shown.length, soundBlocked]);
+
+  if (!popoverTarget || !actor || (!shown.length && !soundBlocked)) return null;
   return createPortal(
     <div
+      ref={stack}
+      popover="manual"
       className="notification-alert-stack"
       aria-label={ar ? "تنبيهات الإشعارات" : "Notification Alerts"}
     >
@@ -268,6 +301,6 @@ export function NotificationPresentation({
         </div>
       )}
     </div>,
-    document.body,
+    popoverTarget,
   );
 }

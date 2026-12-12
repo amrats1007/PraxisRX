@@ -69,7 +69,7 @@
   font-size: var(--font-size-small);
   line-height: var(--line-label);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .guardian-signup-steps li.current .guardian-signup-step-title,
 .guardian-signup-steps li.done .guardian-signup-step-title {
@@ -360,7 +360,7 @@
   font-size: var(--font-size-small);
 }
 .guardian-signup-policy .check {
-  min-height: 40px;
+  min-height: 44px;
 }
 
 /* Back to sign-in */

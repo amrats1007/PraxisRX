@@ -366,7 +366,7 @@ function AccountPreferences({ path }: { path: string }) {
           onClick={save}
         >
           {busy ? (
-            <LoaderCircle size={16} aria-hidden="true" />
+            <LoaderCircle size={16} className="spin" aria-hidden="true" />
           ) : (
             <Save size={16} aria-hidden="true" />
           )}

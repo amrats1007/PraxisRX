@@ -280,7 +280,12 @@
 }
 @container (max-width: 560px) {
   .guardian-home .guardian-child-grid {
-    grid-template-columns: minmax(0, max-content);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guardian-home
+    .guardian-child-grid
+    > .guardian-child-card:last-child:nth-child(odd) {
+    justify-self: stretch;
   }
 }
 .guardian-home .guardian-child-card {
@@ -879,5 +884,32 @@
   .guardian-help {
     padding: 18px;
     gap: 16px;
+  }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .guardian-home
+  .guardian-text-action {
+  min-height: 44px;
+}
+
+@media (max-width: 360px) {
+  .guardian-glance {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .guardian-glance > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .guardian-hours-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .guardian-hours-list > div {
+    gap: 4px;
+  }
+  .guardian-hours-list dd {
+    grid-column: 1;
+    text-align: start;
+    white-space: normal;
   }
 }

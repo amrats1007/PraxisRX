@@ -21,7 +21,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   .administration-home
   .administration-tool {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Page arrows under every catalog and list: full-size tap targets. */
@@ -115,7 +115,7 @@ html:is([data-device="phone"], [data-device="tablet"])
   .print-template-name
   > strong {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Numbered settings: the position sits in the card's corner, with the switch and
@@ -274,7 +274,14 @@ html[data-device="phone"]
     .collections-view-details {
     gap: 0;
     font-size: 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
   }
+}
+
+html[data-device="tablet"] .collections-report .table-wrap {
+  touch-action: pan-x pan-y;
 }
 
 /* Growth standards: each age is one block, with its label beside each value. */

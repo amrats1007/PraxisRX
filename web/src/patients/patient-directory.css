@@ -427,6 +427,21 @@
 @media (max-width: 1050px) {
   .reception-patients .master-detail {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+  html[data-device="tablet"] .reception-patients .patient-directory-rows,
+  html[data-device="tablet"]
+    .reception-patients
+    .patient-directory-rows
+    .table-wrap {
+    height: auto;
+  }
+  html[data-device="tablet"] .app-shell .reception-patients .patient-profile {
+    contain: none;
+    overflow: visible;
+  }
+  html[data-device="tablet"] .reception-patients .patient-directory-visit-list {
+    max-block-size: 65dvh;
   }
 }
 

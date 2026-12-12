@@ -124,6 +124,10 @@
 }
 
 @media screen {
+  html:is([data-device="phone"], [data-device="tablet"])[data-modal-open] body {
+    overflow: hidden;
+  }
+
   html:is([data-device="phone"], [data-device="tablet"]) .app-modal[open] {
     --touch-dialog-gutter: 16px;
     --touch-dialog-top: max(var(--touch-dialog-gutter), var(--touch-safe-top));
@@ -150,6 +154,29 @@
     --touch-dialog-gutter: 8px;
     inline-size: 100%;
     margin-block: auto 0;
+  }
+
+  html[data-device="phone"] .app-modal > .modal-heading {
+    block-size: auto !important;
+    min-block-size: 64px !important;
+    padding: 10px 16px !important;
+  }
+
+  html[data-device="phone"] .app-modal > .modal-heading .modal-subtitle {
+    white-space: normal;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  @media (max-height: 500px) {
+    html:is([data-device="phone"], [data-device="tablet"])
+      .app-modal
+      > .modal-heading {
+      block-size: auto !important;
+      min-block-size: 54px !important;
+      padding: 8px 16px !important;
+    }
   }
 
   html:is([data-device="phone"], [data-device="tablet"])

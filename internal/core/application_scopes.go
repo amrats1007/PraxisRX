@@ -9,6 +9,10 @@ import (
 	"strings"
 )
 
+// securitySettingFields splits the security setting between session and portal
+// security and the guardian portal's Messages controls.
+var securitySettingFields = map[string]string{"guardianPortalEnabled": "security", "sessionMinutes": "security", "guardianSessionMinutes": "security", "remoteStaffEnabled": "security", "remoteGuardianEnabled": "security", "guardianMessages": "portal-messages"}
+
 // SettingsApplications classifies changed definitions, not the applications that
 // read those definitions. Call it with the same canonical values used for CRUD
 // authorization. A shared settings key must not couple otherwise separate apps.
@@ -24,6 +28,8 @@ func SettingsApplications(key string, previous, incoming any) []string {
 		fields = map[string]string{"opens": "hours", "closes": "hours", "days": "hours", "weeklyHours": "hours", "workday": "hours", "holidayCalendar": "hours", "visitTypes": "visit-types", "dailyLimits": "booking-capacity", "portalLimits": "booking-capacity"}
 	case "clinicalMasterData":
 		fields = map[string]string{"medications": "medications", "diagnoses": "diagnoses", "allergens": "allergens", "investigations": "investigations", "investigationCategories": "investigations", "examinationFields": "examination", "clinicalTabs": "clinical-tabs", "medicalHistoryFields": "medical-history", "vaccinationHistoryFields": "vaccinations", "vaccinationAdministrationFields": "vaccinations", "vaccinationSchedule": "vaccinations", "treatmentPlans": "treatment-plans"}
+	case "security":
+		fields = securitySettingFields
 	case "registrationSources":
 		return []string{"registration-sources"}
 	case "registrationPolicy":
@@ -31,7 +37,7 @@ func SettingsApplications(key string, previous, incoming any) []string {
 	case "paymentMethods":
 		return []string{"payment-methods"}
 	default:
-		application := map[string]string{"notifications": "notifications", "clinic": "clinic", "vitals": "vitals", "growthStandards": "growth-standards", "security": "security", "backup": "backups-local", "r2": "backups-cloud"}[key]
+		application := map[string]string{"notifications": "notifications", "clinic": "clinic", "vitals": "vitals", "growthStandards": "growth-standards", "backup": "backups-local", "r2": "backups-cloud"}[key]
 		if application == "" {
 			return nil // Unknown keys are rejected by settings validation.
 		}

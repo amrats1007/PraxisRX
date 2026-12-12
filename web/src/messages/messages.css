@@ -696,7 +696,7 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
 .message-text {
   margin: 0;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   line-height: 1.6;
   font-size: 15px;
   text-align: start;
@@ -716,7 +716,7 @@ html[data-theme="dark"] .message-avatar[data-hue="5"] {
   font-size: 15px;
   font-weight: 700;
   line-height: 1.6;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-align: start;
 }
 .message-test-result-section {
@@ -1099,7 +1099,7 @@ html[data-theme="dark"] .message-file-icon {
   inline-size: max-content;
   min-inline-size: 100%;
   max-inline-size: min(300px, calc(100vw - 32px));
-  max-block-size: min(280px, 40vh);
+  max-block-size: min(280px, 40dvh);
   padding: 4px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -1123,7 +1123,7 @@ html[data-theme="dark"] .message-file-icon {
 }
 .message-subject-list > [role="option"] > bdi {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .message-subject-list > [role="option"] > svg {
   flex: none;
@@ -1332,10 +1332,41 @@ html[dir="rtl"] .message-send svg {
     display: none;
   }
 }
-@media (max-width: 560px) {
+html:is([data-device="phone"], [data-device="tablet"]) .message-icon-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  .message-composer
+  .message-attachment-chip
+  > button {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+
+html:is([data-device="phone"], [data-device="tablet"]) .message-filters button {
+  min-height: 44px;
+}
+
+@media (max-width: 1100px) {
+  html[data-device="tablet"] .message-composer:has(> .message-composer-context) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 599.98px) {
   .messages-app,
   .messages-app[data-portal="guardian"] {
-    height: calc(100dvh - 150px);
+    height: calc(
+      100dvh - var(--system-header-height, 54px) - var(--touch-nav-offset, 62px) -
+        24px
+    );
     border-radius: 0;
     border-inline: 0;
     box-shadow: none;
@@ -1351,8 +1382,16 @@ html[dir="rtl"] .message-send svg {
     flex-wrap: wrap;
     row-gap: 4px;
   }
+  .message-bubble {
+    max-width: 88%;
+    min-width: 0;
+  }
+  .message-file {
+    min-width: 0;
+    max-width: 100%;
+  }
   .message-children {
-    max-inline-size: 33%;
+    max-inline-size: 100%;
   }
   .message-avatar[data-size="large"] {
     width: 42px;
@@ -1367,5 +1406,26 @@ html[dir="rtl"] .message-send svg {
   .message-send {
     width: 44px;
     height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .message-thread-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+
+@media (max-height: 500px) {
+  html:is([data-device="phone"], [data-device="tablet"])
+    .message-thread-header {
+    padding-block: 6px;
+  }
+  html:is([data-device="phone"], [data-device="tablet"]) .message-composer {
+    padding-block: 6px;
+  }
+  html:is([data-device="phone"], [data-device="tablet"]) .message-input-row {
+    min-height: 44px;
   }
 }

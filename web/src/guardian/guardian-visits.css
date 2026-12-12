@@ -263,3 +263,24 @@
     display: none;
   }
 }
+
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(.guardian-visit-filter button, .guardian-visit-back) {
+  min-height: 44px;
+}
+
+@media (max-width: 600px) {
+  .guardian-visit-details-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guardian-visit-summary > header {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .guardian-visit-summary h2 {
+    max-inline-size: 100%;
+  }
+  .guardian-visit-summary .guardian-booking-tags {
+    justify-content: flex-start;
+  }
+}

@@ -30,20 +30,41 @@ export function TooltipPopup({
       const box = anchor.getBoundingClientRect(),
         size = element.getBoundingClientRect();
       const width = document.documentElement.clientWidth;
-      const below = innerHeight - box.bottom - 16,
-        above = box.top - 16;
+      const rootStyle = getComputedStyle(document.documentElement);
+      const cssPx = (name: string) =>
+        parseFloat(rootStyle.getPropertyValue(name)) || 0;
+      const hasTouchNav = Boolean(document.querySelector(".touch-nav"));
+      const safeTop = cssPx("--touch-safe-top");
+      const safeBottom = cssPx("--touch-safe-bottom");
+      const safeLeft = cssPx("--touch-safe-left");
+      const safeRight = cssPx("--touch-safe-right");
+      const topPad =
+        safeTop +
+        (hasTouchNav && box.top >= cssPx("--system-header-height")
+          ? cssPx("--system-header-height")
+          : 0);
+      const bottomPad = safeBottom + (hasTouchNav ? cssPx("--touch-nav-offset") : 0);
+      const minTop = Math.max(8, topPad + 8);
+      const maxBottom = innerHeight - Math.max(8, bottomPad + 8);
+      const below = maxBottom - box.bottom - 8,
+        above = box.top - minTop - 8;
       const top =
         below >= size.height || below >= above
           ? box.bottom + 8
           : box.top - size.height - 8;
+      const minLeft = Math.max(12, safeLeft + 12);
+      const maxLeft = Math.max(
+        minLeft,
+        width - size.width - Math.max(12, safeRight + 12),
+      );
       const next = {
-        top: Math.max(8, Math.min(top, innerHeight - size.height - 8)),
+        top: Math.max(
+          Math.max(8, safeTop + 8),
+          Math.min(top, Math.max(minTop, maxBottom - size.height)),
+        ),
         left: Math.max(
-          12,
-          Math.min(
-            lang === "ar" ? box.right - size.width : box.left,
-            width - size.width - 12,
-          ),
+          minLeft,
+          Math.min(lang === "ar" ? box.right - size.width : box.left, maxLeft),
         ),
       };
       setPosition((current) =>

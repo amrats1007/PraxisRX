@@ -10,6 +10,7 @@ for (const id of [
   "payment-methods",
   "booking-capacity",
   "security",
+  "portal-messages",
   "vitals",
   "growth-standards",
   "medications",

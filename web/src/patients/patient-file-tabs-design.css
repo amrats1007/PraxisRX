@@ -29,7 +29,7 @@
   border-block-end: none;
 }
 .patient-file .file-timeline-panel > .card-title {
-  justify-content: right;
+  justify-content: flex-end;
 }
 .patient-file
   :is(.file-details-layout, .file-account-ledgers, .file-timeline-panel)
@@ -324,7 +324,7 @@
   font-size: 0.92rem;
   line-height: 1.8;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .patient-file .file-ledger-card [data-field="amountMinor"] {
   padding-block: 8px;
@@ -408,4 +408,12 @@
   .patient-file .file-account-layout .file-account-metrics {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(
+    .patient-file .file-timeline-filters button,
+    .patient-file .file-timeline-panel .file-timeline-entry > button
+  ) {
+  min-height: 44px;
 }

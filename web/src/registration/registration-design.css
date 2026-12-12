@@ -1148,3 +1148,82 @@
     min-height: 44px;
   }
 }
+
+html:is([data-device="phone"], [data-device="tablet"])
+  #reception-registration-dialog.registration-design[open],
+html:is([data-device="phone"], [data-device="tablet"])
+  #reception-registration-dialog.registration-design.registration-design--patient-only[open] {
+  width: min(
+    880px,
+    calc(100% - var(--touch-dialog-start, 16px) - var(--touch-dialog-end, 16px))
+  );
+  max-width: calc(
+    100% - var(--touch-dialog-start, 16px) - var(--touch-dialog-end, 16px)
+  );
+  max-height: calc(
+    100dvh - var(--touch-dialog-top, 16px) - var(--touch-dialog-bottom, 16px)
+  );
+  border-radius: 16px;
+}
+
+html[data-device="phone"]
+  #reception-registration-dialog.registration-design[open],
+html[data-device="phone"]
+  #reception-registration-dialog.registration-design.registration-design--patient-only[open] {
+  width: 100%;
+  max-width: calc(
+    100% - var(--touch-dialog-start, 8px) - var(--touch-dialog-end, 8px)
+  );
+  margin-block: auto 0;
+  border-radius: 16px;
+}
+
+html[data-device="phone"]
+  #reception-registration-dialog.registration-design
+  .patient-age-values
+  input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+html[data-device="phone"]
+  #reception-registration-dialog.registration-design
+  .patient-age-values
+  input[type="number"]::-webkit-inner-spin-button,
+html[data-device="phone"]
+  #reception-registration-dialog.registration-design
+  .patient-age-values
+  input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+html[data-device="phone"]
+  #reception-registration-dialog.registration-design
+  > .reception-dialog-footer {
+  padding: 10px 14px;
+  gap: 8px;
+}
+
+html[data-device="phone"]
+  #reception-registration-dialog.registration-design
+  > .reception-dialog-footer
+  > small {
+  line-height: 1.35;
+}
+
+@media (max-height: 500px) {
+  html:is([data-device="phone"], [data-device="tablet"])
+    #reception-registration-dialog.registration-design
+    > .reception-dialog-footer {
+    padding: 8px 14px;
+    gap: 6px;
+  }
+
+  html:is([data-device="phone"], [data-device="tablet"])
+    #reception-registration-dialog.registration-design
+    > .reception-dialog-footer
+    > small {
+    display: none;
+  }
+}

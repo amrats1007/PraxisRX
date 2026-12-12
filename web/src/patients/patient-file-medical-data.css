@@ -137,7 +137,7 @@
 }
 .file-medical-data .clinical-history-summary-content .state-error-copy > span {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .file-medical-data .clinical-summary-view {
   display: inline-flex;
@@ -205,7 +205,7 @@
     line-clamp: var(--summary-fill-lines, 1);
     overflow: hidden;
     white-space: pre-line;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 @container file-medical-data (min-width: 900px) {
@@ -256,7 +256,7 @@
     > .file-medical-data-vaccine-fields
   ) {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .file-medical-data-vaccine-name {
   display: block;
@@ -277,11 +277,16 @@
 }
 .file-medical-data-vaccine-fields > span {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .file-medical-data-vaccine-fields > span > strong {
   font-weight: 700;
 }
 .file-medical-data-vaccine-separator {
   margin-inline: 6px;
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .file-medical-data
+  .clinical-summary-view {
+  min-height: 44px;
 }

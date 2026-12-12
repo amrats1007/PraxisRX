@@ -21,6 +21,7 @@ import {
   History,
   KeyRound,
   LayoutPanelTop,
+  MessageSquare,
   Pill,
   Printer,
   SlidersHorizontal,
@@ -260,8 +261,8 @@ export const administrationApplications: AdministrationApplication[] = [
     "team",
     ["أمان الجلسات والوصول", "Session & Access Security"],
     [
-      "تشغيل بوابة ولي الأمر ورسائلها والجلسات والوصول الخارجي",
-      "Guardian portal and its messages, sessions and remote access",
+      "تشغيل بوابة ولي الأمر والجلسات والوصول الخارجي",
+      "Guardian portal, sessions and remote access",
     ],
     KeyRound,
   ),
@@ -412,6 +413,16 @@ export const administrationApplications: AdministrationApplication[] = [
       ),
     ],
     ["إشعارات تهمّ فريقك", "Notifications that matter to your team"],
+  ),
+  app(
+    "portal-messages",
+    "workflow",
+    ["رسائل بوابة ولي الأمر", "Guardian Portal Messages"],
+    [
+      "تشغيل الرسائل والمرفقات المسموحة ومواعيد الإرسال",
+      "Availability, allowed attachments and sending hours",
+    ],
+    MessageSquare,
   ),
   app(
     "workflow-mode",

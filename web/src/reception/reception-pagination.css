@@ -28,3 +28,11 @@
   font-size: var(--font-size-small);
   font-variant-numeric: tabular-nums;
 }
+html:is([data-device="phone"], [data-device="tablet"])
+  .reception-pagination
+  button {
+  min-width: 44px;
+  width: auto;
+  min-height: 44px;
+  padding-inline: 10px;
+}

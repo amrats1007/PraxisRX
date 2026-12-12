@@ -253,7 +253,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .external-result-heading-actions > .form-actions {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
   .visit-result-heading:has(.external-result-heading-actions > .form-actions)
     > .visit-result-name {
@@ -267,6 +267,13 @@
     > .visit-result-chevron {
     grid-column: 3;
   }
+}
+
+html[data-device="phone"]
+  :is(.visit-results, .visit-test-groups)
+  .visit-result-details[open]
+  > .visit-result-content {
+  padding: 12px;
 }
 /* Each separator sits in the gap before its detail, and the row clips at its
    edges, so a detail that starts a wrapped line shows no "·" or leading space. */
@@ -545,6 +552,8 @@
     padding-inline: 6px;
     gap: 5px;
     font-size: var(--font-size-small);
+    white-space: normal;
+    line-height: 1.3;
   }
   :root :is(.visit-results, .visit-test-groups) .visit-result-heading {
     padding: 14px 12px;
@@ -660,6 +669,23 @@
   .visit-results-footer {
     margin: 0 -14px -18px;
     padding: 14px 18px;
+  }
+}
+
+html:is([data-device="phone"], [data-device="tablet"])
+  :is(.visit-results-tabs > button, .result-upload-file-control) {
+  min-height: 44px;
+}
+
+@media (max-width: 650px) {
+  :root .visit-results-tabs > button {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 420px) {
+  .visit-results-tabs {
+    flex-wrap: wrap;
   }
 }
 .visit-results-guardian {

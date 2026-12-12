@@ -71,7 +71,7 @@
   align-items: baseline;
   gap: 0 var(--space-2);
   line-height: var(--line-label);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .draft-recovery-rows > li + li {
   margin-block-start: var(--space-2);
@@ -147,7 +147,10 @@
 }
 .draft-comparison-scroll td {
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   min-width: 10rem;
   vertical-align: top;
+}
+html:is([data-device="phone"], [data-device="tablet"]) .draft-conflict button {
+  min-height: 44px;
 }

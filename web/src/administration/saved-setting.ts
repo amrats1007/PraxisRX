@@ -31,8 +31,17 @@ export function hasSavedSetting(
     return (
       value?.dailyLimits !== undefined || value?.portalLimits !== undefined
     );
+  if (applicationId === "security")
+    return [
+      "guardianPortalEnabled",
+      "sessionMinutes",
+      "guardianSessionMinutes",
+      "remoteStaffEnabled",
+      "remoteGuardianEnabled",
+    ].some((field) => value?.[field] !== undefined);
   const fields: Record<string, string> = {
     "visit-types": "visitTypes",
+    "portal-messages": "guardianMessages",
     medications: "medications",
     "treatment-plans": "treatmentPlans",
     examination: "examinationFields",

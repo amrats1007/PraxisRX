@@ -1007,6 +1007,20 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
 .reception-reorder-feedback > button {
   margin: 0 14px 10px;
 }
+.reception-reorder-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 14px 10px;
+}
+.reception-reorder-controls > button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: var(--font-size-control);
+}
 @media (pointer: coarse) {
   .reception-reorder-grip {
     flex-basis: 44px;
@@ -1334,8 +1348,9 @@ html[data-theme="dark"] .reception-view-buttons button:focus-visible {
   }
 }
 @media (pointer: coarse) {
-  .app-shell:is([data-reception="true"], [data-application="patients"]) button,
-  .app-modal[id^="reception-"] button {
+  .app-shell:is([data-reception="true"], [data-application="patients"])
+    button:not(.holiday-calendar-grid button),
+  .app-modal[id^="reception-"] button:not(.holiday-calendar-grid button) {
     min-height: 44px;
     min-width: 44px;
   }

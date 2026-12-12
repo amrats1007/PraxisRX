@@ -10,7 +10,7 @@ import (
 	"io"
 )
 
-// Guardian messaging modes chosen by administration in the security settings.
+// Guardian messaging modes chosen by administration in the portal-messages application.
 const (
 	GuardianMessagingEnabled  = "enabled"
 	GuardianMessagingReadOnly = "readOnly"

@@ -6,7 +6,7 @@
 .daily-capacity-sidebar {
   --admin-list-status-width: 112px;
 }
-@media (min-width: 851px) {
+@media (min-width: 961px) {
   .daily-capacity-settings > .admin-editor-layout > .admin-editor-navigation {
     --workweek-sticky-offset: var(--space-4);
     position: sticky;
@@ -24,6 +24,16 @@
       var(--system-header-height) + var(--space-4)
     );
   }
+  html:is([data-device="phone"], [data-device="tablet"])
+    body:has(.touch-nav)
+    .daily-capacity-settings
+    > .admin-editor-layout
+    > .admin-editor-navigation {
+    max-block-size: calc(
+      100dvh - var(--workweek-sticky-offset) - var(--touch-nav-offset, 0px) -
+        var(--space-4)
+    );
+  }
 }
 .administration-design .daily-capacity-sidebar > .card-title {
   margin-block-end: var(--space-2);
@@ -37,7 +47,7 @@
   display: grid;
   gap: 2px;
   color: var(--muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .daily-capacity-summary bdi {
   color: var(--text);
@@ -241,7 +251,7 @@
   }
 }
 .daily-capacity-type-title strong {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .daily-capacity-actions {
   display: flex;
@@ -272,7 +282,7 @@
   direction: ltr;
   text-align: right;
 }
-@media (max-width: 850px) {
+@media (max-width: 960px) {
   .daily-capacity-actions {
     position: sticky;
     inset-block-end: 0;
@@ -297,6 +307,18 @@
     min-block-size: 44px;
   }
   .daily-capacity-type-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+html:is([data-device="phone"], [data-device="tablet"])
+  .administration-design
+  .daily-capacity-sidebar
+  .admin-table
+  .daily-capacity-day-select {
+  min-block-size: 44px;
+}
+@media (max-width: 420px) {
+  .daily-capacity-inputs {
     grid-template-columns: minmax(0, 1fr);
   }
 }
