@@ -20,16 +20,16 @@ func TestA5BilingualPDFAndOverflow(t *testing.T) {
 	if !bytes.HasPrefix(p, []byte("%PDF-1.4")) {
 		t.Fatal("ActualText requires the PDF 1.4 marked-content protocol")
 	}
-	if !bytes.Contains(p, []byte("FPDF")) {
+	if !bytes.Contains(pdfContent(p), []byte("FPDF")) {
 		t.Fatal("approved fpdf serializer missing")
 	}
-	if !bytes.Contains(p, []byte("419.53 595.28")) {
+	if !bytes.Contains(pdfContent(p), []byte("419.53 595.28")) {
 		t.Fatal("not actual A5")
 	}
-	if !bytes.Contains(p, []byte("/ActualText <FEFF")) {
+	if !bytes.Contains(pdfContent(p), []byte("/ActualText <FEFF")) {
 		t.Fatal("logical search layer missing")
 	}
-	if bytes.Count(p, []byte(" Tj")) < 2 {
+	if bytes.Count(pdfContent(p), []byte(" Tj")) < 2 {
 		t.Fatal("mixed search language runs must use separate text operands")
 	}
 	if !strings.Contains(svg, "<path") {
@@ -54,7 +54,7 @@ func TestEnteredLineBreaksRemainSeparateInSVGAndPDF(t *testing.T) {
 				t.Fatalf("entered lines collapsed in SVG: %s", svg[:min(len(svg), 250)])
 			}
 			for _, line := range []string{"القاهرة", "الطابق الثاني"} {
-				if !bytes.Contains(pdf, []byte("/ActualText <FEFF"+utf16hex(line)+">")) {
+				if !bytes.Contains(pdfContent(pdf), []byte("/ActualText <FEFF"+utf16hex(line)+">")) {
 					t.Fatalf("printed logical line missing: %s", line)
 				}
 			}
@@ -86,7 +86,7 @@ func TestDefaultPrescriptionPreservesPatientAndEnteredMedicines(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"أحمد", "Amoxicillin 5 ml twice daily", "CBC", "After meals"} {
-		if !bytes.Contains(p, []byte(utf16hex(text))) {
+		if !bytes.Contains(pdfContent(p), []byte(utf16hex(text))) {
 			t.Fatalf("clinical field omitted: %s", text)
 		}
 	}
@@ -101,7 +101,7 @@ func TestCustomLandscapePaperUsesRealPDFAndSVGGeometry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(p, []byte("595.28 419.53")) || !strings.Contains(svg, `viewBox="0 0 210 148"`) {
+	if !bytes.Contains(pdfContent(p), []byte("595.28 419.53")) || !strings.Contains(svg, `viewBox="0 0 210 148"`) {
 		t.Fatal("page dimensions ignored")
 	}
 	l.WidthMm = 501

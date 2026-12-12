@@ -80,7 +80,7 @@ func TestRequestedTestNamesUseTemplateLanguageAndPreserveFallbacks(t *testing.T)
 	}
 	artifact := dataID(t, h.call("staff", "POST", "records/rx-language-tests/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
-	if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("1. Blood count"))) {
+	if pdf.Code != 200 || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex("1. Blood count"))) {
 		t.Fatalf("issued PDF ignored language: %d", pdf.Code)
 	}
 	var original string

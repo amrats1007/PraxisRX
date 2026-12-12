@@ -78,11 +78,11 @@ func TestSavedPrescriptionStyleReachesCanonicalPreviewAndIssuedPDF(t *testing.T)
 		t.Fatalf("issued PDF: %d", pdf.Code)
 	}
 	for _, line := range []string{"1. Alpha", "2. Beta", "0 — ml", "Entered general instruction"} {
-		if !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(line))) {
+		if !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex(line))) {
 			t.Fatalf("issued PDF omitted %s", line)
 		}
 	}
-	if bytes.Contains(pdf.Body.Bytes(), []byte("/Subtype /Image")) {
+	if bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte("/Subtype /Image")) {
 		t.Fatal("reference paper printed")
 	}
 }

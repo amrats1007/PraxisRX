@@ -94,7 +94,7 @@ func TestPrescriptionDoseDirectionSurvivesFlowAndWrapping(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, line := range got {
-		if !strings.Contains(svg, line.SVGPath) || !bytes.Contains(pdf, []byte(line.PDFPath)) {
+		if !strings.Contains(svg, line.SVGPath) || !bytes.Contains(pdfContent(pdf), []byte(line.PDFPath)) {
 			t.Fatal("preview and issued PDF must use the same shaped outlines")
 		}
 	}

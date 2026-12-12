@@ -181,18 +181,18 @@ func TestPrescriptionFlowPagesRepeatPaperAndStaticFieldsWithoutLosingContent(t *
 	for i := range items {
 		text := fmt.Sprintf("%d. Medicine %03d", i+1, i+1)
 		scene.labelled(t, text)
-		if !bytes.Contains(pdf, []byte(utf16hex(text))) {
+		if !bytes.Contains(pdfContent(pdf), []byte(utf16hex(text))) {
 			t.Fatalf("PDF omitted %q", text)
 		}
 	}
 	for _, text := range instructions {
 		scene.labelled(t, text)
-		if !bytes.Contains(pdf, []byte(utf16hex(text))) {
+		if !bytes.Contains(pdfContent(pdf), []byte(utf16hex(text))) {
 			t.Fatalf("PDF omitted %q", text)
 		}
 	}
 	pageCount := regexp.MustCompile(`/Type /Page\b`).FindAll(pdf, -1)
-	if len(pageCount) != scene.count || bytes.Contains(pdf, []byte("/Subtype /Image")) {
+	if len(pageCount) != scene.count || bytes.Contains(pdfContent(pdf), []byte("/Subtype /Image")) {
 		t.Fatalf("PDF sheets=%d SVG sheets=%d", len(pageCount), scene.count)
 	}
 }
@@ -513,7 +513,7 @@ func TestPrescriptionFlowLongArabicInstructionsPreserveTextInPortraitAndLandscap
 			if left < 14.999 || top < 49.999 || right > l.WidthMm-7.999 || bottom > l.HeightMm-7.999 {
 				t.Fatalf("Arabic instruction outside body: landscape=%t bounds=%g,%g,%g,%g", landscape, left, top, right, bottom)
 			}
-			if !bytes.Contains(pdf, []byte(utf16hex(text))) {
+			if !bytes.Contains(pdfContent(pdf), []byte(utf16hex(text))) {
 				t.Fatalf("PDF omitted Arabic instruction: %s", text)
 			}
 		}

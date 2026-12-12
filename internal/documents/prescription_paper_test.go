@@ -48,7 +48,7 @@ func TestPreprintedPrescriptionRendersOnlyClinicalContent(t *testing.T) {
 	h.s.e.DB.Exec(`INSERT INTO records(id,patient_id,kind,body,status,signed_by,signed_at,created_by,created_at) VALUES('preprinted-rx','patient','prescription','{"medicines":[{"name":"Test medicine","amount":2,"unit":"ml","schedule":"Entered frequency","instructions":"Entered instruction"}]}','saved','staff',?,'staff',?)`, core.Now(), core.Now())
 	artifact := dataID(t, h.call("staff", "POST", "records/preprinted-rx/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
-	if pdf.Code != 200 || bytes.Contains(pdf.Body.Bytes(), []byte("/Subtype /Image")) {
+	if pdf.Code != 200 || bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte("/Subtype /Image")) {
 		t.Fatal(pdf.Code)
 	}
 	if !strings.Contains(medicineText([]any{map[string]any{"name": "Test", "instructions": "Entered instruction"}}), "Entered instruction") {

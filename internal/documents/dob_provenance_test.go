@@ -29,10 +29,10 @@ func TestPrintedRecordRetainsDateOfBirthEstimate(t *testing.T) {
 			if estimated {
 				expected += " (تقريبي / Approx.)"
 			}
-			if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte("/ActualText <FEFF"+utf16hex(expected)+">")) {
+			if pdf.Code != 200 || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte("/ActualText <FEFF"+utf16hex(expected)+">")) {
 				t.Fatalf("printed DOB provenance missing: %d %s", pdf.Code, expected)
 			}
-			if !estimated && bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("Approx."))) {
+			if !estimated && bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex("Approx."))) {
 				t.Fatal("known DOB was relabelled as estimated")
 			}
 		})

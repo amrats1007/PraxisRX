@@ -42,7 +42,7 @@ func TestFormattedTreatmentPlanPrintsEveryWordAcrossPages(t *testing.T) {
 	artifact := dataID(t, h.call("staff", "POST", "records/plan/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil).Body.Bytes()
 	for _, word := range words {
-		if !bytes.Contains(pdf, []byte(utf16hex(word))) {
+		if !bytes.Contains(pdfContent(pdf), []byte(utf16hex(word))) {
 			t.Fatalf("printed plan omitted %q", word)
 		}
 	}

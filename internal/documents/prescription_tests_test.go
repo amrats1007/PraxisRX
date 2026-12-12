@@ -63,7 +63,7 @@ func TestRequestedTestsUseAuthoritativePrescriptionVisitAndRetainArtifacts(t *te
 	}
 	artifact := dataID(t, h.call("staff", "POST", "records/rx-tests/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
-	if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("1. CBC"))) {
+	if pdf.Code != 200 || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex("1. CBC"))) {
 		t.Fatalf("visit request missing from issued PDF: %d", pdf.Code)
 	}
 	before := append([]byte(nil), pdf.Body.Bytes()...)
@@ -227,7 +227,7 @@ func TestRequestedTestsSelectionMatchesPreviewAndIssuedOutput(t *testing.T) {
 				for _, selected := range tc.want {
 					want = want || selected == name
 				}
-				if strings.Contains(preview.Body.String(), name) != want || bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(name))) != want {
+				if strings.Contains(preview.Body.String(), name) != want || bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex(name))) != want {
 					t.Errorf("%s presence should be %t in preview and issued PDF", name, want)
 				}
 			}

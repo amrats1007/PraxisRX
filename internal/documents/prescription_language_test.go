@@ -94,7 +94,7 @@ func TestPrescriptionDisplayLanguagesPersistAndReachCanonicalOutput(t *testing.T
 	artifact := dataID(t, h.call("staff", "POST", "records/language-rx/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
 	for _, want := range []string{"دواء عربي .1", "English dose — 2 — ml — Entered schedule"} {
-		if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(want))) {
+		if pdf.Code != 200 || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex(want))) {
 			t.Fatalf("issued PDF missing %q: %d", want, pdf.Code)
 		}
 	}
@@ -171,7 +171,7 @@ func TestPrescriptionDisplayLanguageDefaultMatchesPreviewAndIssuedPDF(t *testing
 				artifact := dataID(t, call("records/display-rx/print", map[string]any{"templateId": id, "version": 1}))
 				pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
 				for _, want := range []string{numbered, doseName + " — 0 — ml — Entered schedule"} {
-					if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(want))) {
+					if pdf.Code != 200 || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex(want))) {
 						t.Fatalf("localized PDF missing %q: %d", want, pdf.Code)
 					}
 				}

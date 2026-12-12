@@ -62,7 +62,7 @@ func TestPrescriptionFontsReachPreviewAndPDF(t *testing.T) {
 		if len(pdf) == 0 || !strings.Contains(svg, "<svg") {
 			t.Fatalf("font %q produced empty document", name)
 		}
-		if !strings.Contains(string(pdf), utf16hex("جرعة يومية")) {
+		if !strings.Contains(string(pdfContent(pdf)), utf16hex("جرعة يومية")) {
 			t.Fatalf("font %q lost Arabic text in PDF", name)
 		}
 	}

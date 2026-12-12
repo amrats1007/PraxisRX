@@ -186,7 +186,7 @@ func TestPrescriptionItemOverridesSavedPreviewIssueAndReset(t *testing.T) {
 	}
 	artifact := dataID(t, h.call("staff", "POST", "records/rx-item-overrides/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
-	if pdf.Code != 200 || bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("Beta note"))) || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("Alpha note"))) {
+	if pdf.Code != 200 || bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex("Beta note"))) || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex("Alpha note"))) {
 		t.Fatalf("issued notes differ from saved preview: %d", pdf.Code)
 	}
 }
@@ -264,7 +264,7 @@ func TestPrescriptionItemOverridesMixedWidthPaginationMatchesPDF(t *testing.T) {
 		}
 		p["format"] = "pdf"
 		pdf := h.call("staff", "POST", "print-templates/preview", p)
-		if pdf.Code != 200 || len(regexp.MustCompile(`/Type /Page\b`).FindAll(pdf.Body.Bytes(), -1)) != scene.count {
+		if pdf.Code != 200 || len(regexp.MustCompile(`/Type /Page\b`).FindAll(pdfContent(pdf.Body.Bytes()), -1)) != scene.count {
 			t.Errorf("%s: PDF page allocation differs from SVG", kind)
 		}
 	}

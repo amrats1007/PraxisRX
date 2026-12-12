@@ -1,6 +1,7 @@
 package documents
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -12,6 +13,7 @@ import (
 	"github.com/misktech/praxisrx/internal/config"
 	"github.com/misktech/praxisrx/internal/core"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -459,12 +461,22 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		core.Fail(w, r, core.E("vault_unavailable", 503))
 		return
 	}
-	blob, err := s.v.Put(pdf)
+	digest := sha256.Sum256(pdf)
+	hash := hex.EncodeToString(digest[:])
+	// A reprint of the same record version with the same template renders the
+	// same document apart from its creation timestamp. It records its own
+	// artifact row but shares the file already stored instead of adding a copy.
+	blob, shared, err := s.reprintedBlob(r.Context(), plan, pdf)
 	if err != nil {
 		core.Fail(w, r, err)
 		return
 	}
-	digest := sha256.Sum256(pdf)
+	if shared != "" {
+		hash = shared
+	} else if blob, err = s.v.Put(pdf); err != nil {
+		core.Fail(w, r, err)
+		return
+	}
 	s.command(w, r, "record.print", p, func(tx *sql.Tx) (any, error) {
 		current, err := loadPreparedPrint(tx, r, p, s.e.Now())
 		if err != nil {
@@ -473,10 +485,46 @@ func (s *Service) printRecord(w http.ResponseWriter, r *http.Request) {
 		if current.fingerprint() != fingerprint {
 			return nil, core.E("conflict", 409)
 		}
-		artifact := Artifact{core.ID(), plan.PatientID, plan.RecordID, plan.Template.ID, plan.Template.Version, plan.RecordVersion, hex.EncodeToString(digest[:]), core.Time(s.e.Now())}
+		if shared != "" {
+			// The shared file stays only while another artifact still references it.
+			var held bool
+			if err = tx.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM print_artifacts WHERE blob_key=? AND hash=?)", blob, hash).Scan(&held); err != nil {
+				return nil, err
+			}
+			if !held {
+				return nil, core.E("conflict", 409)
+			}
+		}
+		artifact := Artifact{core.ID(), plan.PatientID, plan.RecordID, plan.Template.ID, plan.Template.Version, plan.RecordVersion, hash, core.Time(s.e.Now())}
 		_, err = tx.ExecContext(r.Context(), "INSERT INTO print_artifacts(id,patient_id,record_id,template_id,template_version,record_version,hash,blob_key,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", artifact.ID, artifact.PatientID, artifact.RecordID, artifact.TemplateID, artifact.TemplateVersion, artifact.RecordVersion, artifact.Hash, blob, actor.ID, artifact.CreatedAt)
 		return artifact, err
 	})
+}
+
+// reprintedBlob returns the stored file and hash of the latest earlier print of
+// the same record version and template when it matches pdf in everything but
+// the PDF creation and modification dates.
+func (s *Service) reprintedBlob(ctx context.Context, plan *preparedPrintPlan, pdf []byte) (string, string, error) {
+	var blob, hash string
+	err := s.e.DB.QueryRowContext(ctx, "SELECT blob_key,hash FROM print_artifacts WHERE record_id=? AND record_version=? AND template_id=? AND template_version=? ORDER BY created_at DESC,id DESC LIMIT 1", plan.RecordID, plan.RecordVersion, plan.Template.ID, plan.Template.Version).Scan(&blob, &hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	stored, err := s.v.Get(blob)
+	if err != nil || !bytes.Equal(withoutPDFDates(stored), withoutPDFDates(pdf)) {
+		// A missing or different earlier file is not an error: store this one.
+		return "", "", nil
+	}
+	return blob, hash, nil
+}
+
+var pdfDates = regexp.MustCompile(`/(CreationDate|ModDate) \(D:[0-9]{14}\)`)
+
+func withoutPDFDates(pdf []byte) []byte {
+	return pdfDates.ReplaceAll(pdf, []byte("/$1 ()"))
 }
 
 func patientDOBText(dob string, estimated bool) string {

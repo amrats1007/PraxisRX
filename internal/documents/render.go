@@ -568,7 +568,7 @@ func makePDF(pages [][]drawnLine, dimensions ...float64) ([]byte, error) {
 		paperWidth, paperHeight = dimensions[0], dimensions[1]
 	}
 	p := fpdf.NewCustom(&fpdf.InitType{OrientationStr: "P", UnitStr: "mm", Size: fpdf.SizeType{Wd: paperWidth, Ht: paperHeight}})
-	p.SetCompression(false)
+	p.SetCompression(true)
 	p.SetProducer("FPDF 0.12.0", false)
 	p.SetAutoPageBreak(false, 0)
 	fontBytes, err := fonts.ReadFile("fonts/Amiri-Regular.ttf")

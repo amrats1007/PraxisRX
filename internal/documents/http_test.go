@@ -165,7 +165,7 @@ func TestSavedClinicMultilineFieldsAndAllPhonesReachPreviewAndIssuedPDF(t *testi
 	artifact := dataID(t, h.call("staff", "POST", "records/clinic-print/print", map[string]any{"templateId": id, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+artifact, nil)
 	for _, line := range []string{"طب الأطفال", "صحة الطفل", "First street", "Second floor", "Clinic Street", "English address", "Reception: \u200e+201000000001\u200e", "Office: \u200e0220000002\u200e", "Messages: \u200e+201000000003\u200e"} {
-		if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte("/ActualText <FEFF"+utf16hex(line)+">")) {
+		if pdf.Code != 200 || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte("/ActualText <FEFF"+utf16hex(line)+">")) {
 			t.Fatalf("issued PDF line missing: %s (%d)", line, pdf.Code)
 		}
 	}
@@ -305,7 +305,7 @@ func TestPrescriptionPaperUsesCairoDateWithoutRewritingSignature(t *testing.T) {
 	}
 	id := dataID(t, h.call("staff", "POST", "records/cairo-rx/print", map[string]any{"templateId": template, "version": 1}))
 	pdf := h.call("staff", "GET", "print-artifacts/"+id, nil)
-	if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("2026-10-07"+core.DateTimeSeparator+"00:31"))) {
+	if pdf.Code != 200 || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex("2026-10-07"+core.DateTimeSeparator+"00:31"))) {
 		t.Fatal("paper date is not Cairo civil time")
 	}
 	var signed string

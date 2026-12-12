@@ -100,22 +100,22 @@ func TestFlowPrescriptionPreviewAndIssuedPDFPreserveEveryPageAndPublishedLayout(
 	if pdf.Code != 200 {
 		t.Fatalf("issued flow PDF: %d %s", pdf.Code, pdf.Body.String())
 	}
-	count := regexp.MustCompile(`/Count\s+(\d+)\b`).FindSubmatch(pdf.Body.Bytes())
+	count := regexp.MustCompile(`/Count\s+(\d+)\b`).FindSubmatch(pdfContent(pdf.Body.Bytes()))
 	if len(count) != 2 || string(count[1]) != strconv.Itoa(preview.Count) {
 		t.Fatalf("preview/PDF page count mismatch: preview=%d PDF=%q", preview.Count, count)
 	}
 	for index := range medicines {
 		line := fmt.Sprintf("%d. Medicine %02d", index+1, index+1)
-		if !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(line))) {
+		if !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex(line))) {
 			t.Fatalf("issued PDF omitted medicine: %s", line)
 		}
 	}
 	for _, line := range instructionLines {
-		if !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(line))) {
+		if !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex(line))) {
 			t.Fatalf("issued PDF omitted instruction: %s", line)
 		}
 	}
-	if bytes.Contains(pdf.Body.Bytes(), []byte("/Subtype /Image")) || bytes.Count(pdf.Body.Bytes(), []byte(utf16hex("Clinic reference"))) != preview.Count {
+	if bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte("/Subtype /Image")) || bytes.Count(pdfContent(pdf.Body.Bytes()), []byte(utf16hex("Clinic reference"))) != preview.Count {
 		t.Fatal("PDF printed the reference image or failed to repeat the header")
 	}
 	var storedAfter string

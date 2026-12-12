@@ -61,7 +61,7 @@ func TestSavedPrescriptionPrintsWithoutSigningAndRetainsEachSnapshot(t *testing.
 	}
 	first := dataID(t, print())
 	pdf := savedPrescriptionRequest(h, permissions, "GET", "print-artifacts/"+first, nil)
-	if pdf.Code != 200 || !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex("Saved prescriber"))) {
+	if pdf.Code != 200 || !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex("Saved prescriber"))) {
 		t.Fatalf("saved author context missing: %d %s", pdf.Code, pdf.Body.String())
 	}
 	original := append([]byte{}, pdf.Body.Bytes()...)

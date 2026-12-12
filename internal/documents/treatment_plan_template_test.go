@@ -41,7 +41,7 @@ func TestTreatmentPlanTemplatePrintsPlansWithTitleAndRefusesOtherRecords(t *test
 		t.Fatalf("plan PDF: %d %s", pdf.Code, pdf.Body.String())
 	}
 	for _, text := range []string{"Treatment Plan", "Rest for three days"} {
-		if !bytes.Contains(pdf.Body.Bytes(), []byte(utf16hex(text))) {
+		if !bytes.Contains(pdfContent(pdf.Body.Bytes()), []byte(utf16hex(text))) {
 			t.Fatalf("plan PDF omitted %q", text)
 		}
 	}

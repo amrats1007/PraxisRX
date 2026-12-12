@@ -220,10 +220,10 @@ func TestPrescriptionIndependentTextFormattingInSVGAndPDF(t *testing.T) {
 			if !strings.Contains(svg, `data-decoration="underline"`) {
 				t.Fatal("dose underline absent")
 			}
-			if !strings.Contains(string(pdf), utf16hex("Medicine")) || !strings.Contains(string(pdf), utf16hex("جرعة يومية")) {
+			if !strings.Contains(string(pdfContent(pdf)), utf16hex("Medicine")) || !strings.Contains(string(pdfContent(pdf)), utf16hex("جرعة يومية")) {
 				t.Fatal("PDF lost logical searchable medicine or dose")
 			}
-			if !strings.Contains(string(pdf), "1.00000 0.95294 0.63922 rg") || !strings.Contains(string(pdf), "1.00000 0.83922 0.90588 rg") {
+			if !strings.Contains(string(pdfContent(pdf)), "1.00000 0.95294 0.63922 rg") || !strings.Contains(string(pdfContent(pdf)), "1.00000 0.83922 0.90588 rg") {
 				t.Fatal("PDF highlight colors differ from preview")
 			}
 		}
@@ -256,7 +256,7 @@ func TestPrescriptionTextFormattingPersistsInIssuedPDFSnapshot(t *testing.T) {
 	}
 	first := dataID(t, h.call("staff", "POST", "records/formatted-rx/print", map[string]any{"templateId": template, "version": 1}))
 	original := h.call("staff", "GET", "print-artifacts/"+first, nil)
-	if original.Code != 200 || !bytes.Contains(original.Body.Bytes(), []byte("1.00000 0.95294 0.63922 rg")) || !bytes.Contains(original.Body.Bytes(), []byte("1.00000 0.83922 0.90588 rg")) {
+	if original.Code != 200 || !bytes.Contains(pdfContent(original.Body.Bytes()), []byte("1.00000 0.95294 0.63922 rg")) || !bytes.Contains(pdfContent(original.Body.Bytes()), []byte("1.00000 0.83922 0.90588 rg")) {
 		t.Fatal("saved formatting missing from issued artifact", original.Code)
 	}
 	if _, err := h.s.e.DB.Exec(`UPDATE records SET body=?,version=2 WHERE id='formatted-rx'`, `{"medicines":[{"name":"Saved medicine","instructions":"Daily dose"}]}`); err != nil {
